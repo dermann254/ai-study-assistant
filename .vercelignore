@@ -1,0 +1,12 @@
+# Large directories that should not be deployed
+study materials/
+data/
+.cache/
+node_modules/
+tests/
+docs/
+supabase/
+*.log
+*.tsbuildinfo
+.env.local
+.env

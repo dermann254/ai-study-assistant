@@ -1,0 +1,709 @@
+"use client";
+
+import type { LanguageRef, SpeakResponse } from "@/lib/types";
+import type { VoiceGender } from "@/lib/voices";
+import { getBrowserLocale, getVoiceEntryOrOther } from "@/src/config/voices";
+
+/* ------------------------------------------------------------------ */
+/* Audio output                                                        */
+/* ------------------------------------------------------------------ */
+
+const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+
+let audioEl: HTMLAudioElement | null = null;
+let activeFinish: (() => void) | null = null;
+let speechSeq = 0;
+
+function getAudio(): HTMLAudioElement | null {
+  if (typeof window === "undefined") return null;
+  if (!audioEl) {
+    audioEl = new Audio();
+    audioEl.preload = "auto";
+  }
+  return audioEl;
+}
+
+function finishActive(): void {
+  const finish = activeFinish;
+  activeFinish = null;
+  if (finish) finish();
+}
+
+/** Stop any WAV or device-voice playback and mark callbacks as finished. */
+export function stopPlayback(): void {
+  if (typeof window === "undefined") return;
+  speechSeq += 1;
+  if (audioEl) {
+    try {
+      audioEl.onended = null;
+      audioEl.onerror = null;
+      audioEl.pause();
+      audioEl.currentTime = 0;
+    } catch {
+      // ignore
+    }
+  }
+  try {
+    window.speechSynthesis?.cancel();
+  } catch {
+    // ignore
+  }
+  finishActive();
+}
+
+/** Call from the first user gesture so later tutor audio can play. */
+export function unlockAudio(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const audio = getAudio();
+    if (!audio) return;
+    if (!audio.paused && audio.src && audio.src !== SILENT_WAV) return;
+    audio.volume = 0;
+    audio.src = SILENT_WAV;
+    const promise = audio.play();
+    if (promise && typeof promise.catch === "function") {
+      promise.catch(() => {
+        // Autoplay may still be blocked; Play buttons cover that case.
+      });
+    }
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Play a WAV data URL at normal or slow speed with the pitch preserved.
+ * Resolves true when playback starts, false when the browser blocks it.
+ */
+export function playWav(dataUrl: string, options: { rate?: number; onEnd?: () => void } = {}): Promise<boolean> {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  stopPlayback();
+  const audio = getAudio();
+  if (!audio) {
+    options.onEnd?.();
+    return Promise.resolve(false);
+  }
+
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (activeFinish === finish) activeFinish = null;
+    options.onEnd?.();
+  };
+  activeFinish = finish;
+
+  try {
+    audio.onended = finish;
+    audio.onerror = finish;
+    audio.volume = 1;
+    audio.src = dataUrl;
+    const pitched = audio as HTMLAudioElement & { webkitPreservesPitch?: boolean };
+    audio.preservesPitch = true;
+    pitched.webkitPreservesPitch = true;
+    audio.playbackRate = options.rate ?? 1;
+    const promise = audio.play();
+    if (!promise) return Promise.resolve(true);
+    return promise
+      .then(() => true)
+      .catch(() => {
+        finish();
+        return false;
+      });
+  } catch {
+    finish();
+    return Promise.resolve(false);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Device voice (window.speechSynthesis)                               */
+/* ------------------------------------------------------------------ */
+
+function synthAvailable(): boolean {
+  return typeof window !== "undefined" && "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance !== "undefined";
+}
+
+async function loadDeviceVoices(): Promise<SpeechSynthesisVoice[]> {
+  if (!synthAvailable()) return [];
+  const synth = window.speechSynthesis;
+  let voices = synth.getVoices();
+  if (voices.length > 0) return voices;
+  await new Promise<void>((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      try {
+        synth.removeEventListener("voiceschanged", finish);
+      } catch {
+        // ignore
+      }
+      resolve();
+    };
+    try {
+      synth.addEventListener("voiceschanged", finish);
+    } catch {
+      // ignore
+    }
+    window.setTimeout(finish, 1200);
+  });
+  voices = synth.getVoices();
+  return voices;
+}
+
+function normalizeLang(value: string): string {
+  return value.toLowerCase().replace(/_/g, "-");
+}
+
+function deviceVoiceGender(voice: SpeechSynthesisVoice): VoiceGender | null {
+  const name = (voice.name || "").toLowerCase();
+  if (/female|woman/.test(name)) return "female";
+  if (/\bmale\b|\bman\b/.test(name)) return "male";
+  return null;
+}
+
+/** Exact locale match, then primary language, else the default voice. Prefer the requested gender when known. */
+export function pickDeviceVoice(
+  voices: SpeechSynthesisVoice[],
+  locale: string | null,
+  gender?: VoiceGender | null,
+): SpeechSynthesisVoice | null {
+  if (voices.length === 0) return null;
+  let pool = voices;
+  const wanted = locale ? normalizeLang(locale) : null;
+  if (wanted) {
+    const primary = wanted.split("-")[0];
+    const sameLanguage = voices.filter((voice) => normalizeLang(voice.lang || "").split("-")[0] === primary);
+    if (sameLanguage.length > 0) pool = sameLanguage;
+  }
+  const exact = wanted ? pool.find((voice) => normalizeLang(voice.lang || "") === wanted) : undefined;
+  if (gender) {
+    const gendered = pool.filter((voice) => deviceVoiceGender(voice) === gender);
+    if (gendered.length > 0) {
+      if (exact && gendered.includes(exact)) return exact;
+      const exactGendered = wanted ? gendered.find((voice) => normalizeLang(voice.lang || "") === wanted) : undefined;
+      return exactGendered ?? gendered[0];
+    }
+  }
+  return exact ?? pool.find((voice) => voice.default) ?? pool[0] ?? null;
+}
+
+/**
+ * Read text with the browser's built-in voice. Returns "unavailable" when the
+ * browser has no speech synthesis or no voice for the language.
+ */
+export async function speakInBrowser(
+  text: string,
+  locale: string | null,
+  options: { rate?: number; onEnd?: () => void; gender?: VoiceGender | null } = {},
+): Promise<"started" | "unavailable"> {
+  const trimmed = text?.trim();
+  if (!trimmed || !synthAvailable()) {
+    options.onEnd?.();
+    return "unavailable";
+  }
+
+  stopPlayback();
+  const seq = speechSeq;
+  const voices = await loadDeviceVoices();
+  if (seq !== speechSeq) {
+    // A newer playback request replaced this one.
+    return "unavailable";
+  }
+  const voice = pickDeviceVoice(voices, locale, options.gender ?? null);
+  if (!voice) {
+    options.onEnd?.();
+    return "unavailable";
+  }
+
+  const synth = window.speechSynthesis;
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (activeFinish === finish) activeFinish = null;
+    options.onEnd?.();
+  };
+  activeFinish = finish;
+
+  try {
+    const utterance = new SpeechSynthesisUtterance(trimmed);
+    utterance.voice = voice;
+    utterance.lang = locale || voice.lang || "en-US";
+    utterance.rate = options.rate ?? 1;
+    utterance.pitch = 1;
+    utterance.onend = finish;
+    utterance.onerror = finish;
+    synth.cancel();
+    synth.speak(utterance);
+    return "started";
+  } catch {
+    finish();
+    return "unavailable";
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Server speech request and combined "Hear it" helper                 */
+/* ------------------------------------------------------------------ */
+
+export async function fetchSpeech(text: string, language: LanguageRef, gender?: VoiceGender | null): Promise<SpeakResponse> {
+  const response = await fetch("/api/speak", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: text.slice(0, 600), language, ...(gender ? { gender } : {}) }),
+  });
+  if (!response.ok) {
+    let message = "Speech failed.";
+    try {
+      const data = (await response.json()) as { error?: { message?: string } };
+      if (data?.error?.message) message = data.error.message;
+    } catch {
+      // ignore
+    }
+    throw new Error(message);
+  }
+  const data = (await response.json()) as SpeakResponse;
+  if (!data || (data.tts !== "magpie" && data.tts !== "browser" && data.tts !== "none")) {
+    throw new Error("Speech failed.");
+  }
+  return data;
+}
+
+export type SpokenWith = "magpie" | "browser" | "none";
+
+interface TtsApiResponse {
+  fallback?: boolean;
+  audio?: string | null;
+  locale?: string;
+  tts?: string;
+  ttsVoice?: string | null;
+}
+
+export interface SpeakTextInput {
+  text: string;
+  language: LanguageRef | string;
+  gender?: VoiceGender | null;
+  rate?: number;
+  onEnd?: () => void;
+}
+
+function asLanguageRef(language: LanguageRef | string): LanguageRef {
+  if (typeof language !== "string") return language;
+  const entry = getVoiceEntryOrOther(language);
+  return { code: language, name: entry.name, locale: entry.locale };
+}
+
+/**
+ * Unified TTS helper. Cancels current audio, asks /api/tts for native Magpie
+ * audio, and falls back to window.speechSynthesis (matching locale + gender)
+ * when /api/tts returns fallback:true or the network request fails.
+ */
+export async function speakText({
+  text,
+  language,
+  gender,
+  rate = 1,
+  onEnd,
+}: SpeakTextInput): Promise<SpokenWith> {
+  const trimmed = text?.trim();
+  stopPlayback();
+  if (!trimmed) {
+    onEnd?.();
+    return "none";
+  }
+
+  const langRef = asLanguageRef(language);
+  const entry = getVoiceEntryOrOther(langRef.code);
+  let fallbackLocale =
+    langRef.code === "other" && langRef.locale ? langRef.locale : entry.browserLocale || getBrowserLocale(langRef.code);
+
+  try {
+    const response = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: trimmed.slice(0, 600),
+        language: langRef,
+        ...(gender ? { gender } : {}),
+      }),
+    });
+    if (response.ok) {
+      const data = (await response.json()) as TtsApiResponse | null;
+      if (data?.locale) fallbackLocale = data.locale;
+      if (!data?.fallback && typeof data?.audio === "string" && data.audio) {
+        const started = await playWav(data.audio, { rate, onEnd });
+        if (started) return "magpie";
+        console.error("[tts] Browser blocked audio playback; trying speechSynthesis fallback.");
+      }
+    } else {
+      console.error(`[tts] /api/tts returned HTTP ${response.status}; using speechSynthesis fallback.`);
+    }
+  } catch (error) {
+    console.error(`[tts] Request failed (${error instanceof Error ? error.name : "unknown"}); using speechSynthesis fallback.`);
+  }
+
+  const outcome = await speakInBrowser(trimmed, fallbackLocale, { rate, onEnd, gender: gender ?? null });
+  if (outcome !== "started") {
+    console.error(
+      `[tts] speechSynthesis could not speak ${fallbackLocale}. Check that a voice for this locale is installed.`,
+    );
+  }
+  return outcome === "started" ? "browser" : "none";
+}
+
+/**
+ * Compatibility wrapper: speak one phrase for a card button through the unified
+ * /api/tts + speechSynthesis helper.
+ */
+export async function speakPhrase(
+  text: string,
+  language: LanguageRef,
+  rate: number = 1,
+  gender?: VoiceGender | null,
+  options: { onEnd?: () => void } = {},
+): Promise<SpokenWith> {
+  return speakText({ text, language, gender, rate, onEnd: options.onEnd });
+}
+
+/* ------------------------------------------------------------------ */
+/* Voice input (Web Speech API)                                        */
+/* ------------------------------------------------------------------ */
+
+interface RecognitionAlternative {
+  transcript: string;
+}
+
+interface RecognitionResult {
+  isFinal: boolean;
+  length: number;
+  0: RecognitionAlternative;
+}
+
+interface RecognitionResultEvent {
+  resultIndex: number;
+  results: {
+    length: number;
+    [index: number]: RecognitionResult;
+  };
+}
+
+interface RecognitionErrorEvent {
+  error: string;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  maxAlternatives: number;
+  onresult: ((event: RecognitionResultEvent) => void) | null;
+  onerror: ((event: RecognitionErrorEvent) => void) | null;
+  onend: (() => void) | null;
+  onstart: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+
+type RecognitionConstructor = new () => SpeechRecognitionLike;
+
+function getRecognitionCtor(): RecognitionConstructor | null {
+  if (typeof window === "undefined") return null;
+  const scope = window as unknown as {
+    SpeechRecognition?: RecognitionConstructor;
+    webkitSpeechRecognition?: RecognitionConstructor;
+  };
+  return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
+}
+
+export function isRecognitionSupported(): boolean {
+  return getRecognitionCtor() !== null;
+}
+
+export function recognitionErrorMessage(error: string): string | null {
+  switch (error) {
+    case "not-allowed":
+    case "service-not-allowed":
+      return "Microphone permission was denied. Click the lock/media icon to allow access or type below.";
+    case "no-speech":
+      return "I did not hear words. Try again, or type instead.";
+    case "network": {
+      const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+      return offline
+        ? "Voice input needs an internet connection. Try again or type."
+        : "This browser's built-in voice input is unavailable here. Type instead.";
+    }
+    case "language-not-supported":
+      return "Voice input for this language is not available in this browser. Type instead.";
+    case "audio-capture":
+      return "No microphone was found. Check your microphone, or type instead.";
+    case "aborted":
+      return null;
+    default:
+      return "Voice input stopped. Try again or type.";
+  }
+}
+
+export interface RecognizerHandlers {
+  onInterim: (text: string) => void;
+  onFinal: (text: string) => void;
+  onNotice: (message: string) => void;
+  onEnd?: () => void;
+}
+
+export interface Recognizer {
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+
+export const LISTEN_MAX_MS = 120_000;
+export const LISTEN_RESTART_DELAY_MS = 200;
+const STOP_FALLBACK_MS = 2_500;
+
+/**
+ * State machine around SpeechRecognition that tolerates natural pauses.
+ *
+ * Chrome ends a recognition run when the speaker pauses. While the learner is
+ * still holding, or in hands-free mode, a new run starts and its words join
+ * the earlier ones. Only stop(), the time limit, or a fatal error finishes
+ * the turn. Final text goes to onFinal; an empty turn goes to onNotice.
+ */
+export function createRecognizer(locale: string, handlers: RecognizerHandlers): Recognizer | null {
+  const Ctor = getRecognitionCtor();
+  if (!Ctor) return null;
+
+  let instance: SpeechRecognitionLike | null = null;
+  let active = false;
+  let finished = true;
+  let stopping = false;
+  let aborted = false;
+  let fatalMessage: string | null = null;
+  let committedText = "";
+  let sessionFinal = "";
+  let sessionInterim = "";
+  let listenStartedAt = 0;
+  let restartTimer: ReturnType<typeof setTimeout> | null = null;
+  let stopTimer: ReturnType<typeof setTimeout> | null = null;
+  let maxTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearTimers = () => {
+    if (restartTimer) clearTimeout(restartTimer);
+    if (stopTimer) clearTimeout(stopTimer);
+    if (maxTimer) clearTimeout(maxTimer);
+    restartTimer = null;
+    stopTimer = null;
+    maxTimer = null;
+  };
+
+  const currentText = () =>
+    [committedText, sessionFinal, sessionInterim].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+
+  const commitSession = () => {
+    const piece = [sessionFinal, sessionInterim].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+    if (piece) committedText = [committedText, piece].filter(Boolean).join(" ");
+    sessionFinal = "";
+    sessionInterim = "";
+  };
+
+  const showProgress = () => {
+    const shown = currentText();
+    if (shown) handlers.onInterim(shown);
+  };
+
+  const detach = (rec: SpeechRecognitionLike) => {
+    rec.onresult = null;
+    rec.onerror = null;
+    rec.onend = null;
+    rec.onstart = null;
+  };
+
+  const settle = () => {
+    if (finished) return;
+    finished = true;
+    active = false;
+    clearTimers();
+    const rec = instance;
+    instance = null;
+    if (rec) detach(rec);
+    if (aborted) {
+      handlers.onEnd?.();
+      return;
+    }
+    commitSession();
+    const text = committedText.trim();
+    if (text) {
+      handlers.onFinal(text);
+    } else if (!fatalMessage) {
+      handlers.onNotice("I did not hear words. Try again, or type instead.");
+    }
+    handlers.onEnd?.();
+  };
+
+  const launch = () => {
+    if (finished || !active || stopping || fatalMessage) return;
+    let rec: SpeechRecognitionLike;
+    try {
+      rec = new Ctor();
+    } catch {
+      fatalMessage = "Voice input could not start. Try again or type.";
+      handlers.onNotice(fatalMessage);
+      settle();
+      return;
+    }
+
+    instance = rec;
+    sessionFinal = "";
+    sessionInterim = "";
+    rec.lang = locale;
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.maxAlternatives = 1;
+
+    rec.onresult = (event) => {
+      if (instance !== rec || finished) return;
+      let finals = "";
+      let interim = "";
+      const count = event.results?.length ?? 0;
+      for (let index = 0; index < count; index += 1) {
+        const result = event.results[index];
+        const transcript = result?.[0]?.transcript ?? "";
+        if (result?.isFinal) finals += `${transcript} `;
+        else interim += `${transcript} `;
+      }
+      sessionFinal = finals.trim();
+      sessionInterim = interim.trim();
+      showProgress();
+    };
+
+    rec.onerror = (event) => {
+      if (instance !== rec || finished) return;
+      const code = event?.error ?? "";
+      // Chrome reports a pause as no-speech or aborted; onend handles it.
+      if (code === "aborted" || code === "no-speech") return;
+      const message = recognitionErrorMessage(code);
+      if (message) {
+        fatalMessage = message;
+        handlers.onNotice(message);
+      }
+    };
+
+    rec.onend = () => {
+      if (instance !== rec || finished) return;
+      instance = null;
+      detach(rec);
+      if (aborted) {
+        settle();
+        return;
+      }
+      if (!stopping && !fatalMessage) {
+        // The run ended on its own (pause, silence, or a browser limit).
+        // Keep the words and start a fresh run until the learner stops.
+        commitSession();
+        showProgress();
+        if (Date.now() - listenStartedAt >= LISTEN_MAX_MS) {
+          stopping = true;
+          settle();
+          return;
+        }
+        scheduleRestart();
+        return;
+      }
+      settle();
+    };
+
+    try {
+      rec.start();
+    } catch {
+      if (instance === rec) instance = null;
+      detach(rec);
+      fatalMessage = "Voice input could not start. Try again or type.";
+      handlers.onNotice(fatalMessage);
+      settle();
+    }
+  };
+
+  const scheduleRestart = () => {
+    if (finished || !active || stopping || fatalMessage || restartTimer) return;
+    restartTimer = setTimeout(() => {
+      restartTimer = null;
+      if (finished || !active || stopping || fatalMessage) return;
+      launch();
+    }, LISTEN_RESTART_DELAY_MS);
+  };
+
+  const start = () => {
+    if (active) return;
+    finished = false;
+    active = true;
+    stopping = false;
+    aborted = false;
+    fatalMessage = null;
+    committedText = "";
+    sessionFinal = "";
+    sessionInterim = "";
+    listenStartedAt = Date.now();
+    launch();
+    maxTimer = setTimeout(() => {
+      if (active) stop();
+    }, LISTEN_MAX_MS);
+  };
+
+  const stop = () => {
+    if (!active || finished) return;
+    stopping = true;
+    if (restartTimer) {
+      clearTimeout(restartTimer);
+      restartTimer = null;
+    }
+    const rec = instance;
+    if (!rec) {
+      settle();
+      return;
+    }
+    if (stopTimer) return;
+    stopTimer = setTimeout(() => {
+      if (finished) return;
+      const pending = instance;
+      instance = null;
+      if (pending) {
+        try {
+          pending.abort();
+        } catch {
+          // ignore
+        }
+        detach(pending);
+      }
+      settle();
+    }, STOP_FALLBACK_MS);
+    try {
+      rec.stop();
+    } catch {
+      if (instance === rec) instance = null;
+      detach(rec);
+      settle();
+    }
+  };
+
+  const abort = () => {
+    if (finished) return;
+    aborted = true;
+    stopping = true;
+    clearTimers();
+    const rec = instance;
+    instance = null;
+    if (rec) {
+      try {
+        rec.abort();
+      } catch {
+        // ignore
+      }
+      detach(rec);
+    }
+    settle();
+  };
+
+  return { start, stop, abort };
+}

@@ -1,0 +1,38 @@
+{
+  "name": "say-it-again",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/validate-env.ts && next dev -H 0.0.0.0 -p 3000",
+    "postinstall": "node scripts/copy-pdf-worker.mjs",
+    "build": "node scripts/copy-pdf-worker.mjs && next build",
+    "start": "next start --hostname 127.0.0.1 --port 3000",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "build:library": "python scripts/build_library.py"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1",
+    "@supabase/supabase-js": "^2.120.1",
+    "dotenv": "^18.0.10",
+    "lucide-react": "^1.93.0",
+    "next": "16.5.2",
+    "pdf-parse": "^2.4.5",
+    "pdfjs-dist": "^6.5.438",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.5.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}

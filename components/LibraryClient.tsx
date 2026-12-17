@@ -1,0 +1,721 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowRight,
+  BookOpen,
+  FileText,
+  Headphones,
+  LoaderCircle,
+  RotateCcw,
+  Search,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { BookCover } from "@/components/BookCover";
+import { CourseReader } from "@/components/CourseReader";
+import { useLanguageContext } from "@/lib/language-context";
+import { OPEN_COURSEBOOKS } from "@/src/config/openCoursebooks";
+import type {
+  LibraryResponse,
+  LibrarySection,
+  SourceSummary,
+  TopicSummary,
+} from "@/lib/types";
+
+const LEVEL_FILTERS = ["all", "A1", "A2", "B1", "B2", "C1", "C2"] as const;
+
+const SECTIONS: Array<{ id: LibrarySection; code: string; title: string; blurb: string }> = [
+  {
+    id: "A1",
+    code: "A1",
+    title: "A1 — Beginner",
+    blurb: "Start here: first words, everyday situations and simple dialogues.",
+  },
+  {
+    id: "A2",
+    code: "A2",
+    title: "A2 — Elementary",
+    blurb: "Build everyday confidence and short conversations.",
+  },
+  {
+    id: "B1",
+    code: "B1",
+    title: "B1 — Intermediate",
+    blurb: "Longer texts, opinions, work and exam-style tasks.",
+  },
+  {
+    id: "B2",
+    code: "B2",
+    title: "B2 — Upper-Intermediate",
+    blurb: "Complex topics, connected study series and mixed exercises.",
+  },
+  {
+    id: "C1-C2",
+    code: "C1–C2",
+    title: "C1 & C2 — Advanced",
+    blurb: "Advanced grammar, style and near-native precision.",
+  },
+  {
+    id: "Reference & Grammar",
+    code: "REF",
+    title: "Reference & Grammar — All Levels",
+    blurb: "Use with any course for quick rule checks and extra exercises.",
+  },
+];
+
+type OpenCoursebook = (typeof OPEN_COURSEBOOKS)[number];
+
+interface DownloadJob {
+  jobId: string;
+  bookId: string;
+  bookTitle: string;
+  status: "queued" | "downloading_pdf" | "downloading_audio" | "done" | "error";
+  progress: number;
+  totalTracks: number;
+  completedTracks: number;
+  currentTrack?: string;
+  message: string;
+  filePath?: string;
+  audioTrackCount?: number;
+  error?: string;
+  includeAudio: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+function sectionOf(source: SourceSummary): LibrarySection {
+  if (source.section) return source.section;
+  if (source.kind === "grammar") return "Reference & Grammar";
+  if (source.level === "A1" || source.level === "A2" || source.level === "B1" || source.level === "B2") {
+    return source.level;
+  }
+  if (source.level === "C1" || source.level === "C2") return "C1-C2";
+  return "B1";
+}
+
+function matchesLevel(source: SourceSummary, filter: string): boolean {
+  if (filter === "all") return true;
+  const section = sectionOf(source);
+  if (section === "Reference & Grammar") return true;
+  if (filter === "C1" || filter === "C2") return section === "C1-C2";
+  return section === filter || source.level === filter;
+}
+
+function badgeClass(badge: string): string {
+  const key = badge.toUpperCase();
+  if (key.includes("KURSBUCH")) return "bg-sun";
+  if (key.includes("ARBEITSBUCH") || key.includes("ÜBUNGSBUCH")) return "bg-mint";
+  if (key.includes("ÜBUNGEN")) return "bg-coral text-surface";
+  if (key.includes("AUDIO")) return "bg-cobalt text-surface";
+  if (key.includes("LEHRER")) return "bg-canvas";
+  if (key.includes("GRAMMATIK")) return "bg-ink text-sun";
+  return "bg-surface";
+}
+
+function foldSearch(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/ä/g, "a")
+    .replace(/ö/g, "o")
+    .replace(/ü/g, "u")
+    .replace(/ß/g, "ss")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+export function LibraryClient({ configured }: { configured: boolean }) {
+  const language = useLanguageContext();
+  const [sources, setSources] = useState<SourceSummary[]>([]);
+  const [discoverOpen, setDiscoverOpen] = useState(false);
+  const [discoverQuery, setDiscoverQuery] = useState("");
+  const [discoverAll, setDiscoverAll] = useState(false);
+  const [includeAudio, setIncludeAudio] = useState(false);
+  const [downloadJob, setDownloadJob] = useState<DownloadJob | null>(null);
+  const [, setDownloadError] = useState<string | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [topics, setTopics] = useState<TopicSummary[]>([]);
+  const [query, setQuery] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [levelFilter, setLevelFilter] = useState<string>("all");
+
+  const [selected, setSelected] = useState<{
+    sourceId: string;
+    page: number;
+    topicTitle?: string | null;
+  } | null>(null);
+  const [chapters, setChapters] = useState<TopicSummary[]>([]);
+  const [chaptersLoading, setChaptersLoading] = useState(false);
+  const chapterRequestRef = useRef(0);
+
+  function startDownload(book: OpenCoursebook): void {
+    setDownloadError(null);
+    void (async () => {
+      try {
+        const res = await fetch("/api/materials/download-oer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: book.id, includeAudio }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json?.error?.message ?? "Download failed to start.");
+        const job = json.job as DownloadJob;
+        setDownloadJob(job);
+        startPolling(job.jobId);
+      } catch (error) {
+        setDownloadError(error instanceof Error ? error.message : "Download failed to start.");
+      }
+    })();
+  }
+
+  function startPolling(jobId: string): void {
+    stopPolling();
+    let running = true;
+    const tick = async () => {
+      if (!running) return;
+      try {
+        const res = await fetch(`/api/materials/download-oer?jobId=${encodeURIComponent(jobId)}`, {
+          cache: "no-store",
+        });
+        const json = await res.json();
+        if (res.ok && json.ok) {
+          const nextJob = json.job as DownloadJob;
+          setDownloadJob(nextJob);
+          if (nextJob.status === "done") {
+            running = false;
+            stopPolling();
+            window.location.reload();
+          } else if (nextJob.status === "error") {
+            running = false;
+            stopPolling();
+          }
+        } else {
+          running = false;
+          stopPolling();
+        }
+      } catch {
+        running = false;
+        stopPolling();
+      }
+    };
+    tick();
+    pollRef.current = setInterval(tick, 2000);
+  }
+
+  function stopPolling(): void {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      stopPolling();
+    };
+  }, []);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const saved = window.localStorage.getItem("sayitagain.libraryLevel");
+        if (saved && (LEVEL_FILTERS as readonly string[]).includes(saved)) setLevelFilter(saved);
+      } catch {
+        // ignore
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("sayitagain.libraryLevel", levelFilter);
+    } catch {
+      // ignore
+    }
+  }, [levelFilter]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const trimmed = query.trim();
+    const timer = window.setTimeout(
+      async () => {
+        setLoading(true);
+        setError(null);
+        try {
+          const url = trimmed ? `/api/library?q=${encodeURIComponent(trimmed)}` : "/api/library";
+          const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
+          if (!response.ok) throw new Error("Library request failed");
+          const data = (await response.json()) as LibraryResponse;
+          setSources(Array.isArray(data.sources) ? data.sources : []);
+          setTopics(trimmed && Array.isArray(data.topics) ? data.topics : []);
+        } catch (requestError) {
+          if ((requestError as Error).name !== "AbortError") {
+            setError("Could not load your library. Check that the app server is running, then try again.");
+          }
+        } finally {
+          if (!controller.signal.aborted) setLoading(false);
+        }
+      },
+      trimmed ? 250 : 0,
+    );
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, reloadKey]);
+
+  const sortedSources = useMemo(
+    () =>
+      sources
+        .map((source, index) => ({ source, index }))
+        .sort((a, b) => (a.source.order ?? 9999) - (b.source.order ?? 9999) || a.index - b.index)
+        .map((item) => item.source),
+    [sources],
+  );
+
+  const visibleSources = useMemo(
+    () => sortedSources.filter((source) => matchesLevel(source, levelFilter)),
+    [sortedSources, levelFilter],
+  );
+  const visibleSourceIds = useMemo(() => new Set(visibleSources.map((source) => source.id)), [visibleSources]);
+  const sourceById = useMemo(() => new Map(sources.map((source) => [source.id, source])), [sources]);
+
+  const groupedSections = useMemo(
+    () =>
+      SECTIONS.map((section) => ({
+        ...section,
+        sources: visibleSources.filter((source) => sectionOf(source) === section.id),
+      })).filter((section) => section.sources.length > 0),
+    [visibleSources],
+  );
+
+  const trimmedQuery = query.trim();
+  const matchingBooks = useMemo(() => {
+    if (!trimmedQuery) return [];
+    const needle = foldSearch(trimmedQuery);
+    return visibleSources.filter((source) => foldSearch(source.title).includes(needle));
+  }, [trimmedQuery, visibleSources]);
+
+  const matchingTopics = useMemo(
+    () => topics.filter((topic) => visibleSourceIds.has(topic.sourceId)),
+    [topics, visibleSourceIds],
+  );
+
+  const selectedSource = selected ? sourceById.get(selected.sourceId) ?? null : null;
+
+  async function openReader(sourceId: string, page = 1, topicTitle?: string | null) {
+    const requestId = ++chapterRequestRef.current;
+    setSelected({ sourceId, page: Math.max(1, page), topicTitle: topicTitle ?? null });
+    setChapters([]);
+    setChaptersLoading(true);
+    try {
+      const response = await fetch(`/api/library?source=${encodeURIComponent(sourceId)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Source request failed");
+      const data = (await response.json()) as LibraryResponse;
+      if (chapterRequestRef.current !== requestId) return;
+      setChapters(Array.isArray(data.topics) ? data.topics : []);
+    } catch {
+      if (chapterRequestRef.current === requestId) setChapters([]);
+    } finally {
+      if (chapterRequestRef.current === requestId) setChaptersLoading(false);
+    }
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function closeReader() {
+    chapterRequestRef.current += 1;
+    setSelected(null);
+    setChapters([]);
+    setChaptersLoading(false);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  if (selectedSource && selected) {
+    return (
+      <CourseReader
+        key={`${selectedSource.id}-${selected.page}`}
+        source={selectedSource}
+        chapters={chapters}
+        chaptersLoading={chaptersLoading}
+        initialPage={selected.page}
+        initialTopicTitle={selected.topicTitle}
+        configured={configured}
+        onBack={closeReader}
+      />
+    );
+  }
+
+  return (
+    <div>
+      <section className="max-w-3xl">
+        <p className="eyebrow">Library</p>
+        <h1 className="mt-4 font-display text-4xl uppercase leading-[0.95] tracking-tight sm:text-6xl">
+          Your German course shelf, A1 to C2.
+        </h1>
+        <p className="mt-4 text-base leading-relaxed text-ink-soft sm:text-lg">
+          Open any coursebook in the split-screen reader. Read the real PDF, listen to companion audio, and let the AI
+          Study Coach explain the active page.
+        </p>
+      </section>
+
+      {!configured ? (
+        <div className="mt-6 rounded-2xl border-[1.5px] border-dashed border-ink bg-surface p-4 text-sm leading-relaxed text-ink-soft" role="note">
+          <span className="font-semibold text-ink">PDF reading and audio work without a key.</span> To use the AI Study
+          Coach, add{" "}
+          <code className="rounded bg-canvas px-1 py-0.5 font-mono text-[0.85em]">NVIDIA_API_KEY=nvapi-…</code> to{" "}
+          <code className="rounded bg-canvas px-1 py-0.5 font-mono text-[0.85em]">.env.local</code> and restart the app.
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-surface p-4" role="alert">
+          <p className="text-sm font-medium">{error}</p>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReloadKey((value) => value + 1)}>
+            Try again
+          </button>
+        </div>
+      ) : null}
+
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setDiscoverOpen(true)}>
+          Discover Free Coursebooks
+        </button>
+      </div>
+
+      <form className="mt-6" role="search" onSubmit={(event) => event.preventDefault()}>
+        <label htmlFor="library-search" className="sr-only">
+          Search your study material
+        </label>
+        <div className="relative max-w-2xl">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-soft" aria-hidden="true" />
+          <input
+            id="library-search"
+            type="search"
+            className="input !rounded-[0.3rem] !py-3.5 !pl-11 !pr-11 text-base"
+            placeholder="Search a book or topic: Perfekt, Arzt, Wochenende…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            autoComplete="off"
+          />
+          {query ? (
+            <button
+              type="button"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 hover:bg-ink/10"
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+        <p className="mt-2 text-xs text-ink-soft">
+          Search understands umlauts: <span className="font-medium">Ubung</span> finds{" "}
+          <span className="font-medium">Übung</span>.
+        </p>
+      </form>
+
+      {discoverOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[80vh] w-full max-w-3xl overflow-auto rounded-2xl border-2 border-ink bg-surface p-5 shadow-hard">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-display text-xl uppercase">Discover Free Coursebooks</h2>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDiscoverOpen(false)}>Close</button>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <input className="input !rounded-[0.3rem] !py-2 text-sm" placeholder="Search" value={discoverQuery} onChange={(e) => setDiscoverQuery(e.target.value)} />
+              <label className="flex items-center gap-2 text-xs font-bold">
+                <input type="checkbox" checked={discoverAll} onChange={(e) => setDiscoverAll(e.target.checked)} />
+                All verified languages
+              </label>
+              <label className="flex items-center gap-2 text-xs font-bold">
+                <input type="checkbox" checked={includeAudio} onChange={(e) => setIncludeAudio(e.target.checked)} />
+                Include companion audio
+              </label>
+            </div>
+            <ul className="mt-4 space-y-3">
+              {OPEN_COURSEBOOKS.filter((book) => (discoverAll || book.language === language.resolveLanguage().name) && (!discoverQuery || book.title.toLowerCase().includes(discoverQuery.toLowerCase()) || book.language.toLowerCase().includes(discoverQuery.toLowerCase())))
+                .slice(0, 40)
+                .map((book) => (
+                  <li key={book.id} className="rounded-xl border-2 border-ink bg-canvas p-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="font-bold">{book.title}</p>
+                        <p className="text-xs text-ink-soft">{book.language} · {book.cefrLevel} · {book.license}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {downloadJob && downloadJob.bookId === book.id ? (
+                          <>
+                            <div className="flex flex-col items-start gap-1">
+                              <span className="text-xs font-medium text-ink-soft">{downloadJob.message}</span>
+                              {downloadJob.status === "error" && downloadJob.error ? (
+                                <span className="text-xs font-medium text-coral-deep">{downloadJob.error}</span>
+                              ) : null}
+                            </div>
+                            {downloadJob.status === "error" ? (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => startDownload(book)}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Retry
+                              </button>
+                            ) : (
+                              <button type="button" className="btn btn-primary btn-sm" onClick={() => startDownload(book)}>
+                                Download & Classify
+                              </button>
+                            )}
+                            {(downloadJob.status === "downloading_pdf" || downloadJob.status === "downloading_audio") && (
+                              <div className="w-full h-1.5 bg-surface rounded-full overflow-hidden mt-1">
+                                <div className="h-full bg-sun transition-all duration-300" style={{ width: `${downloadJob.progress}%` }} />
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => startDownload(book)}
+                          >
+                            Download & Classify
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by level">
+        <span className="mini-label">Level</span>
+        {LEVEL_FILTERS.map((level) => (
+          <button
+            key={level}
+            type="button"
+            aria-pressed={levelFilter === level}
+            onClick={() => setLevelFilter(level)}
+            className={`chip ${levelFilter === level ? "chip-active" : ""}`}
+          >
+            {level === "all" ? "ALL" : level}
+          </button>
+        ))}
+      </div>
+
+      {trimmedQuery ? (
+        <section className="mt-9" aria-labelledby="search-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 id="search-heading" className="font-display text-2xl uppercase leading-none tracking-tight sm:text-3xl">
+              Search results
+            </h2>
+            <p className="text-sm text-ink-soft" aria-live="polite">
+              {loading
+                ? "Searching…"
+                : `${matchingBooks.length + matchingTopics.length} result${
+                    matchingBooks.length + matchingTopics.length === 1 ? "" : "s"
+                  } for “${trimmedQuery}”`}
+            </p>
+          </div>
+
+          {loading && matchingBooks.length === 0 && matchingTopics.length === 0 ? (
+            <div className="mt-4 grid gap-4 md:grid-cols-2" aria-hidden="true">
+              {[0, 1].map((item) => (
+                <div key={item} className="card h-36 animate-pulse bg-surface/70" />
+              ))}
+            </div>
+          ) : matchingBooks.length === 0 && matchingTopics.length === 0 ? (
+            <div className="card mt-4 p-5 sm:p-6">
+              <p className="font-display text-xl font-semibold">No books or topics match “{trimmedQuery}”.</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
+                Try a simpler word like Perfekt, Arzt or Wochenende. Search looks in book titles, topic titles and page
+                text.
+              </p>
+              <button type="button" className="btn btn-secondary btn-sm mt-4" onClick={() => setQuery("")}>
+                Clear search
+              </button>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-8">
+              {matchingBooks.length > 0 ? (
+                <div>
+                  <h3 className="mini-label">Matching books</h3>
+                  <ul className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {matchingBooks.map((source) => (
+                      <li key={source.id}>
+                        <button
+                          type="button"
+                          className="card group flex w-full items-start gap-4 p-4 text-left transition hover:-translate-y-0.5 hover:shadow-hard"
+                          onClick={() => void openReader(source.id, 1)}
+                          aria-label={`Open ${source.title} in course reader`}
+                        >
+                          <BookCover source={source} className="h-32 w-24" compact />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <span className="tag bg-ink text-sun">{source.sublevel || source.level || "Study"}</span>
+                              {(source.badges ?? []).filter((badge) => badge !== "ALL LEVELS").map((badge) => (
+                                <span key={badge} className={`tag ${badgeClass(badge)}`}>
+                                  {badge}
+                                </span>
+                              ))}
+                            </span>
+                            <span className="mt-2 block font-display text-base leading-snug">{source.title}</span>
+                            <span className="mt-2 flex items-center gap-1 text-xs font-semibold text-cobalt">
+                              Open course reader <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {matchingTopics.length > 0 ? (
+                <div>
+                  <h3 className="mini-label">Matching topics</h3>
+                  <ul className="mt-3 grid gap-4 md:grid-cols-2">
+                    {matchingTopics.map((topic) => {
+                      const source = sourceById.get(topic.sourceId);
+                      const coverSource: SourceSummary = source ?? {
+                        id: topic.sourceId,
+                        title: topic.sourceTitle,
+                        level: topic.sourceLevel ?? null,
+                        status: topic.sourceStatus ?? "ready",
+                        topicCount: 0,
+                        topics: [],
+                        pageCount: topic.sourcePageCount ?? 1,
+                        kind: "other",
+                        section: topic.sourceSection,
+                        cover: topic.cover ?? null,
+                        badges: topic.badges ?? [],
+                      };
+                      return (
+                        <li key={topic.id} className="card flex items-start gap-4 p-4 sm:p-5">
+                          <BookCover source={coverSource} className="h-28 w-20" compact />
+                          <div className="min-w-0 flex-1">
+                            <p className="mini-label">{topic.sourceTitle}</p>
+                            <h4 className="mt-1 font-display text-base font-semibold leading-snug">{topic.title}</h4>
+                            <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-soft">{topic.preview}</p>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm mt-3"
+                              onClick={() => void openReader(topic.sourceId, topic.pageStart ?? 1, topic.title)}
+                              aria-label={`Open ${topic.title} in course reader on page ${topic.pageStart ?? 1}`}
+                            >
+                              Open page {topic.pageStart ?? 1}
+                              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </section>
+      ) : loading && sources.length === 0 ? (
+        <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
+          {[0, 1, 2].map((item) => (
+            <div key={item} className="card h-40 animate-pulse bg-surface/70" />
+          ))}
+        </div>
+      ) : groupedSections.length === 0 ? (
+        <div className="card mt-9 p-5 sm:p-6">
+          <p className="font-display text-xl font-semibold">No books in this level yet.</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
+            Pick ALL to see every coursebook, or run the library builder to refresh the content.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-9 space-y-12">
+          {groupedSections.map((section) => (
+            <section key={section.id} id={`section-${section.code.toLowerCase()}`} aria-labelledby={`section-${section.id}`}>
+              <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b-2 border-ink pb-2">
+                <div>
+                  <p className="mini-label">CEFR Level Section</p>
+                  <h2 id={`section-${section.id}`} className="mt-1 flex items-center gap-2.5 font-display text-2xl uppercase leading-none tracking-tight sm:text-3xl">
+                    <span className="rounded-[0.2rem] border-2 border-ink bg-ink px-2 py-1 text-base text-sun">
+                      {section.code}
+                    </span>
+                    {section.title}
+                  </h2>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">{section.blurb}</p>
+                </div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                  {section.sources.length} book{section.sources.length === 1 ? "" : "s"} in study order
+                </p>
+              </div>
+
+              <ul className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {section.sources.map((source) => (
+                  <li key={source.id}>
+                    <button
+                      type="button"
+                      className="card group flex h-full w-full items-start gap-4 p-4 text-left transition hover:-translate-y-0.5 hover:shadow-hard"
+                      onClick={() => void openReader(source.id, 1)}
+                      aria-label={`Open ${source.title} in course reader`}
+                    >
+                      <BookCover source={source} className="h-36 w-[6.5rem]" />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <span className="tag bg-ink text-sun">{source.sublevel || source.level || "Study"}</span>
+                          {(source.badges ?? []).filter((badge) => badge !== "ALL LEVELS").map((badge) => (
+                            <span key={badge} className={`tag ${badgeClass(badge)}`}>
+                              {badge}
+                            </span>
+                          ))}
+                        </span>
+                        <span className="mt-2 block font-display text-base leading-snug">{source.title}</span>
+                        <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
+                          <span className="inline-flex items-center gap-1">
+                            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                            {source.pageCount} pages
+                          </span>
+                          {source.status === "needs_ocr" ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-coral-deep">
+                              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                              Scanned · AI reads pages on demand
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1">
+                              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                              {source.topicCount} topic{source.topicCount === 1 ? "" : "s"}
+                            </span>
+                          )}
+                          {source.audio ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-mint-deep">
+                              <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                              {source.audio.playableCount > 0
+                                ? `${source.audio.playableCount} playable tracks`
+                                : "Audio folder included"}
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt">
+                          Open reader
+                          <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" aria-hidden="true" />
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {loading && sources.length > 0 ? (
+        <p className="mt-4 flex items-center gap-2 text-xs text-ink-soft" aria-live="polite">
+          <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          Refreshing library…
+        </p>
+      ) : null}
+    </div>
+  );
+}

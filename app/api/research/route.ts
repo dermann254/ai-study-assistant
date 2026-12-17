@@ -1,0 +1,196 @@
+import { NextResponse } from "next/server";
+import { isAiConfigured } from "@/lib/ai";
+import { apiError, originAllowed, readJson } from "@/lib/http";
+import { getNvidiaConfig } from "@/lib/ai";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+interface ResearchExercise {
+  question: string;
+  questionEn: string;
+  answer: string;
+}
+
+interface ResearchResult {
+  title: string;
+  text: string;
+  translation: string;
+  exercises: ResearchExercise[];
+  vocabulary: string[];
+  rubric?: string;
+}
+
+const CEFR_NOTES: Record<string, string> = {
+  A1: "Use very simple sentences, present tense, everyday vocabulary, short texts.",
+  A2: "Use simple connected sentences, Perfekt tense, familiar topics.",
+  B1: "Use subordinate clauses, Perfekt/Präteritum, idiomatic expressions, realistic situations.",
+  B2: "Use complex sentences, passive voice, Konjunktiv II, nuanced opinions.",
+  C1: "Use sophisticated vocabulary, complex grammar, abstract topics, exam-level style.",
+  C2: "Use near-native precision, idioms, stylistic variation.",
+};
+
+async function tavilySearch(query: string): Promise<string> {
+  const key = process.env.TAVILY_API_KEY?.trim();
+  if (!key) return "";
+  try {
+    const res = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ api_key: key, query, max_results: 4, search_depth: "basic", include_answer: false }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return "";
+    const data = await res.json();
+    const results = Array.isArray(data?.results) ? data.results : [];
+    return results
+      .map((r: { title?: string; content?: string; url?: string }) => `Source: ${r.title ?? ""} (${r.url ?? ""})\n${(r.content ?? "").slice(0, 600)}`)
+      .join("\n\n")
+      .slice(0, 2500);
+  } catch {
+    return "";
+  }
+}
+
+export async function POST(request: Request) {
+  if (!originAllowed(request)) {
+    return apiError(403, "bad_origin", "This app does not accept requests from that page.");
+  }
+  if (!isAiConfigured()) {
+    return apiError(503, "ai_not_configured", "Add NVIDIA_API_KEY to .env.local, then restart the app.");
+  }
+
+  const body = await readJson(request);
+  if (!body.ok) return apiError(400, "invalid_json", "The request was not valid JSON.");
+  const data = body.data as { level?: string; topic?: string; kind?: string; taskType?: string; sourceText?: string; language?: { code?: string; name?: string; locale?: string | null } };
+  const level = (data.level ?? "B1").toString();
+  const topic = (data.topic ?? "everyday life").toString();
+  const kind = (data.kind ?? "reading").toString();
+  const taskType = (data.taskType ?? "All").toString();
+  const sourceText = (data.sourceText ?? "").toString().slice(0, 1800);
+  const langName = data.language?.name ?? "German";
+
+  const cfg = getNvidiaConfig();
+
+  const cefr = CEFR_NOTES[level] ?? CEFR_NOTES.B1;
+
+  let researchContext = "";
+  if (process.env.TAVILY_API_KEY?.trim()) {
+    const q = kind === "reading" || kind === "listening"
+      ? `${langName} ${kind} text ${topic} ${level}`
+      : `${langName} ${kind} exam task ${topic} ${level}`;
+    researchContext = await tavilySearch(q);
+  }
+
+  const kindInstructions: Record<string, string> = {
+    listening: "Create a realistic audio script (radio news, voicemail, station announcement, or textbook dialogue) that a learner listens to. Include 4 comprehension questions with short answers.",
+    reading: "Create an authentic reading passage (news article, blog, letter, or textbook excerpt) with 4 comprehension questions with short answers.",
+    writing: taskType === "Formal Email"
+      ? "Create an authentic formal email exam task (e.g. complaint, inquiry, or request). Include addressee, subject, and required points. Put the full task in 'text' and grading criteria in 'rubric'. exercises must be an empty array."
+      : taskType === "Informal Chat"
+        ? "Create an authentic informal chat/message exam task (e.g. replying to a friend, planning, or sharing news). Include context and required points. Put the full task in 'text' and grading criteria in 'rubric'. exercises must be an empty array."
+        : taskType === "Opinion Post"
+          ? "Create an authentic opinion post/forum reply exam task. Include a statement to respond to and required arguments. Put the full task in 'text' and grading criteria in 'rubric'. exercises must be an empty array."
+          : "Create an authentic exam writing task (formal email, forum reply, complaint, or opinion essay). Put the full task in 'text' and grading criteria in 'rubric'. exercises must be an empty array.",
+    speaking: "Create an authentic exam speaking task (presentation, planning together, or describing a picture). Put the full task in 'text'. exercises must be an empty array.",
+    exercise: "Create a practice exercise set. Put instructions in 'text' and 4 items in exercises.",
+    dialogue: "Create a realistic dialogue. Put it in 'text' and 3 follow-up questions in exercises.",
+  };
+
+  const prompt = `You are an expert ${langName} language teacher and exam writer.
+
+Generate an authentic ${langName} ${kind} exercise for CEFR level ${level} about "${topic}".
+CEFR calibration: ${cefr}
+${kindInstructions[kind] ?? kindInstructions.reading}
+
+Use real-world situations (news, contracts, doctor visits, job interviews, train announcements, bureaucratic letters), not generic filler.
+NEVER use generic stories. Use authentic materials from real ${langName} sources or the provided textbook excerpt.
+Write ALL comprehension questions in ${langName}, matching the selected CEFR level. For multiple-choice, write options in ${langName}.
+Match genuine exam standards for ${level}: appropriate grammar, vocabulary, distractors, task types.
+${sourceText ? `Base the exercise on this authentic textbook excerpt (adapt to ${level}, do not copy verbatim if too hard):\n${sourceText}\n` : ""}
+
+${researchContext ? `Use these real sources as inspiration (do not copy verbatim, adapt to ${level}):\n${researchContext}\n` : ""}
+
+Return only JSON with keys:
+- title (string)
+- text (string, the ${langName} content or task)
+- translation (string, English translation of text)
+- exercises (array of objects {question, questionEn, answer}; question and answer in ${langName}; questionEn is the English translation of the question; answer is a short correct answer string; empty array if none)
+- vocabulary (array of 4-6 strings "${langName} word - English meaning")
+- rubric (string, only for writing/speaking tasks; otherwise empty string)
+
+Keep it challenging and level-appropriate.`;
+
+  const cfg2 = cfg;
+  let response: Response;
+  try {
+    response = await fetch(`${cfg2.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cfg2.apiKey}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        model: cfg2.model,
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0.7,
+        top_p: 0.95,
+        max_tokens: 1200,
+        stream: false,
+        reasoning_effort: "none",
+        response_format: { type: "json_object" },
+      }),
+      signal: AbortSignal.timeout(45_000),
+      cache: "no-store",
+    });
+  } catch {
+    return apiError(502, "research_failed", "Could not reach the tutor service.", true);
+  }
+  if (!response.ok) {
+    return apiError(502, "research_failed", "The tutor service returned an error.", true);
+  }
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    return apiError(502, "research_failed", "Unreadable response.", true);
+  }
+  const choices = (payload as { choices?: unknown })?.choices;
+  const first = Array.isArray(choices) ? (choices[0] as Record<string, unknown> | undefined) : undefined;
+  const message = first?.message as { content?: unknown } | undefined;
+  let content = "";
+  if (typeof message?.content === "string") content = message.content;
+  else if (Array.isArray(message?.content)) {
+    content = message.content.map((p) => (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string" ? (p as { text: string }).text : "")).join("");
+  }
+  let dataOut: ResearchResult | null = null;
+  try {
+    const fence = content.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fence) content = fence[1];
+    const firstBrace = content.indexOf("{");
+    const lastBrace = content.lastIndexOf("}");
+    const parsed = JSON.parse(content.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
+    const exercisesRaw = Array.isArray(parsed.exercises) ? parsed.exercises : [];
+    const exercises: ResearchExercise[] = exercisesRaw.map((e) => {
+      if (typeof e === "string") return { question: e, questionEn: "", answer: "" };
+      const o = e as Record<string, unknown>;
+      return {
+        question: typeof o.question === "string" ? o.question : (typeof o.q === "string" ? o.q : ""),
+        questionEn: typeof o.questionEn === "string" ? o.questionEn : (typeof o.question_en === "string" ? o.question_en : (typeof o.questionEnglish === "string" ? o.questionEnglish : "")),
+        answer: typeof o.answer === "string" ? o.answer : (typeof o.a === "string" ? o.a : ""),
+      };
+    }).filter((e) => e.question.trim().length > 0);
+    dataOut = {
+      title: typeof parsed.title === "string" ? parsed.title : "Exercise",
+      text: typeof parsed.text === "string" ? parsed.text : "",
+      translation: typeof parsed.translation === "string" ? parsed.translation : "",
+      exercises,
+      vocabulary: Array.isArray(parsed.vocabulary) ? parsed.vocabulary.filter((x) => typeof x === "string") as string[] : [],
+      rubric: typeof parsed.rubric === "string" ? parsed.rubric : "",
+    };
+  } catch {
+    return apiError(502, "research_failed", "The research reply was not readable.", true);
+  }
+  return NextResponse.json(dataOut);
+}
