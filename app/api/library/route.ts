@@ -55,14 +55,8 @@ export async function GET(request: Request) {
     let sources = await listMaterialSources(user?.id ?? null, language, showAll);
 
     // Add OPEN_COURSEBOOKS entries so every language has books at every level.
-    // Resolve language code (e.g. "de") to name (e.g. "German") for matching.
-    let languageName = language;
-    try {
-      const ref = languageRefFromCode(language);
-      if (ref) languageName = ref.name;
-    } catch {
-      // ignore resolution errors
-    }
+    // Resolve language code (e.g. "en") to name (e.g. "English") for matching.
+    const languageName = languageRefFromCode(language).name;
     const openSources = OPEN_COURSEBOOKS.filter((book) => {
       if (showAll) return true;
       return book.language === languageName;
