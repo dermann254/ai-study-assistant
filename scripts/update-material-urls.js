@@ -23,7 +23,7 @@ async function main() {
   // Build lookup by filename with NFC normalization
   const byFileName = {};
   for (const item of mapping) {
-    byFileName[item.file.normalize("NFC")] = item.url;
+    byFileName[item.fileName.normalize("NFC")] = item.url;
   }
 
   // Get all materials from Supabase
@@ -37,6 +37,11 @@ async function main() {
   let notFound = 0;
 
   for (const mat of materials) {
+    if (!mat.file_name) {
+      console.log(`✗ No file_name for: ${mat.title}`);
+      notFound++;
+      continue;
+    }
     const normName = mat.file_name.normalize("NFC");
     const url = byFileName[normName];
     if (url) {

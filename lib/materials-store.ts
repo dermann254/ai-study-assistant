@@ -6,6 +6,7 @@ import { LANGUAGES } from "@/lib/languages";
 import type { LibrarySource, SourceSummary, Topic, TopicSummary } from "@/lib/types";
 
 const BUILTIN_ROOT = path.join(process.cwd(), "study materials");
+const BLOB_MAPPING_PATH = path.join(process.cwd(), "scripts", "pdf-url-mapping.json");
 const AUDIO_EXTENSIONS = new Set([".mp3", ".wma", ".m4a", ".ogg", ".wav", ".aac", ".flac"]);
 
 interface SyncJob {
@@ -177,9 +178,19 @@ async function seedBuiltInMaterials(): Promise<void> {
   }
   const sources = Array.isArray(library?.sources) ? library.sources : [];
   const now = nowIso();
+
+  let blobUrlMap: Map<string, string>;
+  try {
+    const mapping = JSON.parse(await fsp.readFile(BLOB_MAPPING_PATH, "utf8"));
+    blobUrlMap = new Map(mapping.map((item: any) => [item.fileName, item.url]));
+  } catch {
+    blobUrlMap = new Map();
+  }
+
   for (const source of sources) {
     try {
       const filePath = path.join(BUILTIN_ROOT, String(source.file ?? ""));
+      const blobUrl = blobUrlMap.get(String(source.file ?? ""));
       let size = Number(source.sizeBytes ?? 0);
       let mtime = 0;
       try {
@@ -215,7 +226,7 @@ async function seedBuiltInMaterials(): Promise<void> {
         category,
         chapters: JSON.stringify(chapters),
         summary: `Imported from the built-in library. ${source.badges?.join(", ") ?? ""}`.trim(),
-        file_path: filePath,
+        file_path: blobUrl ?? filePath,
         file_name: String(source.file ?? ""),
         file_size: size,
         mtime_ms: mtime,
