@@ -207,7 +207,7 @@ async function seedBuiltInMaterials(): Promise<void> {
         id: `builtin_${source.id}`,
         owner_user_id: null,
         scope: "builtin",
-        target_language: "de",
+        target_language: "en",
         title: String(source.title),
         series_name: String(source.title).split("·")[0].trim() || String(source.title),
         cefr_level: String(source.level ?? "ALL"),
