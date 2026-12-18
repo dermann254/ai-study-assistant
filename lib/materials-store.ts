@@ -6,8 +6,23 @@ import { LANGUAGES } from "@/lib/languages";
 import type { LibrarySource, SourceSummary, Topic, TopicSummary } from "@/lib/types";
 
 const BUILTIN_ROOT = path.join(process.cwd(), "study materials");
-const BLOB_MAPPING_PATH = path.join(process.cwd(), "scripts", "pdf-url-mapping.json");
 const AUDIO_EXTENSIONS = new Set([".mp3", ".wma", ".m4a", ".ogg", ".wav", ".aac", ".flac"]);
+
+const BLOB_URL_MAP: Record<string, string> = {
+  "B1-B2_Deutsch_Uebungen_Teil 1.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/B1-B2_Deutsch_Uebungen_Teil%201.pdf",
+  "B1-B2_Deutsch_Uebungen_Teil 2.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/B1-B2_Deutsch_Uebungen_Teil%202.pdf",
+  "B2-C1_Deutsch_Uebungen_Teil 1.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/B2-C1_Deutsch_Uebungen_Teil%201.pdf",
+  "B2-C1_Deutsch_Uebungen_Teil 2.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/B2-C1_Deutsch_Uebungen_Teil%202.pdf",
+  "C1-C2_Deutsch_Uebungen_Teil 1.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/C1-C2_Deutsch_Uebungen_Teil%201.pdf",
+  "C1-C2_Deutsch_Uebungen_Teil 2.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/C1-C2_Deutsch_Uebungen_Teil%202.pdf",
+  "C2-und-darueber-hinaus_Deutsch_Uebungen_Teil 1.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/C2-und-darueber-hinaus_Deutsch_Uebungen_Teil%201.pdf",
+  "C2-und-darueber-hinaus_Deutsch_Uebungen_Teil 2.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/C2-und-darueber-hinaus_Deutsch_Uebungen_Teil%202.pdf",
+  "A2-B1_Deutsch_Uebungen_Teil 2.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/A2-B1_Deutsch_Uebungen_Teil%202.pdf",
+  "German Grammar with 420 exercises with answers (4th edition).pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/German%20Grammar%20with%20420%20exercises%20with%20answers%20%284th%20edition%29.pdf",
+  "A2-B1_Deutsch-Übungen  Teil 1.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/A2-B1_Deutsch-%C3%9Cbungen%20%20Teil%201.pdf",
+  "Treffpunkt_Deutsch_als_Zweitsprache_für_Alltag_und_Beruf_Übungsbuch (3).pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/Treffpunkt_Deutsch_als_Zweitsprache_f%C3%BCr_Alltag_und_Beruf_%C3%9Cbungsbuch%20%283%29.pdf",
+  "Treffpunkt_Deutsch_als_Zweitsprache_für_Alltag_und_Beruf_Übungsbuch (4).pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/Treffpunkt_Deutsch_als_Zweitsprache_f%C3%BCr_Alltag_und_Beruf_%C3%9Cbungsbuch%20%284%29.pdf"
+};
 
 interface SyncJob {
   running: boolean;
@@ -179,13 +194,7 @@ async function seedBuiltInMaterials(): Promise<void> {
   const sources = Array.isArray(library?.sources) ? library.sources : [];
   const now = nowIso();
 
-  let blobUrlMap: Map<string, string>;
-  try {
-    const mapping = JSON.parse(await fsp.readFile(BLOB_MAPPING_PATH, "utf8"));
-    blobUrlMap = new Map(mapping.map((item: any) => [item.fileName, item.url]));
-  } catch {
-    blobUrlMap = new Map();
-  }
+  const blobUrlMap = new Map(Object.entries(BLOB_URL_MAP));
 
   for (const source of sources) {
     try {
