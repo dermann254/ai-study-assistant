@@ -1,22 +1,10 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, dbInsert } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
-
-interface DeckRow {
-  id: string;
-  owner_user_id: string;
-  target_language: string;
-  cefr_level: string | null;
-  title: string;
-  cards: string;
-  is_public: number;
-  created_at: string;
-  owner_name: string | null;
-}
 
 interface DeckBody {
   title?: string;
@@ -44,18 +32,19 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const language = url.searchParams.get("language");
   const level = url.searchParams.get("level");
-  const db = getDb();
-  let sql = "SELECT d.*, u.display_name AS owner_name FROM shared_decks d JOIN users u ON u.id = d.owner_user_id WHERE d.is_public = 1";
-  const params: (string | number)[] = [];
-  if (language) { sql += " AND d.target_language = ?"; params.push(language); }
-  if (level) { sql += " AND d.cefr_level = ?"; params.push(level); }
-  sql += " ORDER BY d.created_at DESC LIMIT 50";
-  const rows = db.prepare(sql).all(...params) as unknown as DeckRow[];
-  const decks = rows.map((row) => ({
+
+  const sb = getDb();
+  let qb = sb.from("shared_decks").select("*").eq("is_public", 1);
+  if (language) qb = qb.eq("target_language", language);
+  if (level) qb = qb.eq("cefr_level", level);
+  qb = qb.order("created_at", { ascending: false }).limit(50);
+  const { data: rows, error } = await qb;
+  if (error) throw error;
+  const decks = (rows ?? []).map((row: any) => ({
     id: String(row.id),
     title: String(row.title),
     ownerId: String(row.owner_user_id),
-    ownerName: String(row.owner_name ?? row.owner_user_id),
+    ownerName: String(row.owner_user_id),
     targetLanguage: String(row.target_language),
     cefrLevel: row.cefr_level ? String(row.cefr_level) : null,
     cards: safeJson(row.cards, []),
@@ -81,18 +70,17 @@ export async function POST(request: Request) {
     .filter((card) => card.front && card.back)
     .slice(0, 100);
   if (cards.length === 0) return apiError(400, "empty_cards", "Add at least one card.");
-  const db = getDb();
   const now = new Date().toISOString();
   const id = `deck_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  db.prepare("INSERT INTO shared_decks (id, owner_user_id, target_language, cefr_level, title, cards, is_public, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(
+  await dbInsert("shared_decks", {
     id,
-    user.id,
-    String(data?.language ?? user.targetLanguage ?? "de"),
-    String(data?.level ?? user.cefrLevel ?? ""),
+    owner_user_id: user.id,
+    target_language: String(data?.language ?? user.targetLanguage ?? "de"),
+    cefr_level: String(data?.level ?? user.cefrLevel ?? ""),
     title,
-    JSON.stringify(cards),
-    data?.isPublic === false ? 0 : 1,
-    now,
-  );
+    cards: JSON.stringify(cards),
+    is_public: data?.isPublic === false ? 0 : 1,
+    created_at: now,
+  });
   return NextResponse.json({ ok: true, id });
 }

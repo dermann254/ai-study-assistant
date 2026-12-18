@@ -1,5 +1,4 @@
 import rawLibrary from "@/data/library.json";
-import { getMaterialSource } from "@/lib/materials-store";
 import type {
   LibraryData,
   LibrarySource,
@@ -33,6 +32,7 @@ function countOccurrences(haystack: string, needle: string): number {
     count += 1;
     position = found + Math.max(1, needle.length);
   }
+  return count;
 }
 
 /**
@@ -82,13 +82,7 @@ function allTopics(): Topic[] {
 }
 
 export function getSource(sourceId: string): LibrarySource | null {
-  const staticSource = library.sources.find((source) => source.id === sourceId);
-  if (staticSource) return staticSource;
-  try {
-    return getMaterialSource(sourceId);
-  } catch {
-    return null;
-  }
+  return library.sources.find((source) => source.id === sourceId) ?? null;
 }
 
 export function listSources(): SourceSummary[] {

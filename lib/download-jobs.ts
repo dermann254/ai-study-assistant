@@ -5,7 +5,9 @@ import { OPEN_COURSEBOOKS } from "@/src/config/openCoursebooks";
 import { ensureUserMaterialsDir } from "@/lib/db";
 import { upsertMaterial } from "@/lib/materials-store";
 
-export const BUILTIN_ROOT = path.join(process.cwd(), "study materials");
+const IS_SERVERLESS = typeof process.env.VERCEL !== "undefined";
+
+export const BUILTIN_ROOT = IS_SERVERLESS ? "/tmp/study materials" : path.join(process.cwd(), "study materials");
 
 export type DownloadJobStatus =
   | "queued"

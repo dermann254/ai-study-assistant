@@ -7,6 +7,8 @@ import { createDownloadJob, getDownloadJob, runDownloadJob } from "@/lib/downloa
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
+const IS_SERVERLESS = typeof process.env.VERCEL !== "undefined";
+
 interface DownloadOerBody {
   id?: string;
   includeAudio?: boolean;
@@ -15,6 +17,9 @@ interface DownloadOerBody {
 /** Queue a coursebook download and return immediately. The actual work runs in the background. */
 export async function POST(request: Request) {
   if (!originAllowed(request)) return apiError(403, "bad_origin", "This app does not accept requests from that page.");
+  if (IS_SERVERLESS) {
+    return apiError(503, "not_available", "Download & Classify is not available on this deployment. Run the app locally (npm run dev) to download coursebooks.");
+  }
   const body = await readJson(request);
   if (!body.ok) return apiError(400, "invalid_json", "Invalid JSON.");
   const data = body.data as DownloadOerBody;
@@ -31,6 +36,9 @@ export async function POST(request: Request) {
 /** Poll the progress/status of an in-flight download job. */
 export async function GET(request: Request) {
   if (!originAllowed(request)) return apiError(403, "bad_origin", "This app does not accept requests from that page.");
+  if (IS_SERVERLESS) {
+    return apiError(503, "not_available", "Download & Classify is not available on this deployment. Run the app locally (npm run dev) to download coursebooks.");
+  }
   const { searchParams } = new URL(request.url);
   const jobId = searchParams.get("jobId");
   if (!jobId) return apiError(400, "missing_job_id", "Provide a job id.");

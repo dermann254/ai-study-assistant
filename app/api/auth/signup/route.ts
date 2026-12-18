@@ -9,8 +9,10 @@ import {
   hashPassword,
   setSessionCookieInStore,
 } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { dbInsert, dbSelectOne, dbUpdate } from "@/lib/db";
 import { ingestGuestData, touchProgress } from "@/lib/user-data";
+
+export const runtime = "nodejs";
 
 interface SignupBody {
   email?: string;
@@ -20,23 +22,6 @@ interface SignupBody {
   cefrLevel?: string;
   guestData?: unknown;
 }
-
-interface ExistingEmail {
-  id: string;
-}
-
-interface UserRow {
-  id: string;
-  email: string | null;
-  display_name: string;
-  target_language: string;
-  cefr_level: string;
-  bio: string | null;
-  is_public_profile: number;
-  is_guest: number;
-}
-
-export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   if (!originAllowed(request)) {
@@ -76,8 +61,7 @@ export async function POST(request: Request) {
     return apiError(429, "rate_limited", "Too many signup attempts. Try again later.", true);
   }
 
-  const db = getDb();
-  const existingEmail = db.prepare("SELECT id FROM users WHERE email = ?").get(email) as ExistingEmail | undefined;
+  const existingEmail = await dbSelectOne("users", "id", "email", email);
   const current = await getCurrentUser();
 
   let userId: string;
@@ -88,9 +72,21 @@ export async function POST(request: Request) {
       return apiError(409, "email_exists", "That email is already registered. Log in to merge your guest progress.");
     }
     const { salt, hash } = hashPassword(password);
-    db.prepare(
-      "UPDATE users SET email = ?, password_hash = ?, password_salt = ?, display_name = ?, target_language = ?, cefr_level = ?, is_guest = 0, updated_at = ? WHERE id = ?",
-    ).run(email, hash, salt, displayName, targetLanguage, cefrLevel, now, current.id);
+    await dbUpdate(
+      "users",
+      {
+        email,
+        password_hash: hash,
+        password_salt: salt,
+        display_name: displayName,
+        target_language: targetLanguage,
+        cefr_level: cefrLevel,
+        is_guest: 0,
+        updated_at: now,
+      },
+      "id",
+      current.id,
+    );
     userId = current.id;
   } else {
     if (existingEmail) {
@@ -98,28 +94,37 @@ export async function POST(request: Request) {
     }
     userId = createId("u");
     const { salt, hash } = hashPassword(password);
-    db.prepare(
-      "INSERT INTO users (id, email, password_hash, password_salt, display_name, target_language, cefr_level, is_guest, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
-    ).run(userId, email, hash, salt, displayName, targetLanguage, cefrLevel, now, now);
+    await dbInsert("users", {
+      id: userId,
+      email,
+      password_hash: hash,
+      password_salt: salt,
+      display_name: displayName,
+      target_language: targetLanguage,
+      cefr_level: cefrLevel,
+      is_guest: 0,
+      created_at: now,
+      updated_at: now,
+    });
   }
 
-  ingestGuestData(userId, data?.guestData);
-  touchProgress(userId, targetLanguage, cefrLevel);
+  await ingestGuestData(userId, data?.guestData);
+  await touchProgress(userId, targetLanguage, cefrLevel);
 
-  const token = createSession(userId);
+  const token = await createSession(userId);
   const cookieStore = await cookies();
   setSessionCookieInStore(cookieStore, token);
 
-  const row = db.prepare("SELECT * FROM users WHERE id = ?").get(userId) as unknown as UserRow;
+  const row = await dbSelectOne("users", "*", "id", userId);
   const user = {
-    id: String(row.id),
-    email: row.email ? String(row.email) : null,
-    displayName: String(row.display_name),
-    targetLanguage: String(row.target_language),
-    cefrLevel: String(row.cefr_level),
-    bio: row.bio ? String(row.bio) : null,
-    isPublicProfile: Boolean(row.is_public_profile),
-    isGuest: Boolean(row.is_guest),
+    id: String(row?.id),
+    email: row?.email ? String(row.email) : null,
+    displayName: String(row?.display_name ?? ""),
+    targetLanguage: String(row?.target_language ?? targetLanguage),
+    cefrLevel: String(row?.cefr_level ?? cefrLevel),
+    bio: row?.bio ? String(row.bio) : null,
+    isPublicProfile: Boolean(row?.is_public_profile),
+    isGuest: Boolean(row?.is_guest),
   };
   return NextResponse.json({ user });
 }

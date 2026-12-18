@@ -352,7 +352,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       <section className="max-w-3xl">
         <p className="eyebrow">Library</p>
         <h1 className="mt-4 font-display text-4xl uppercase leading-[0.95] tracking-tight sm:text-6xl">
-          Your German course shelf, A1 to C2.
+          Your course shelf, A1 to C2.
         </h1>
         <p className="mt-4 text-base leading-relaxed text-ink-soft sm:text-lg">
           Open any coursebook in the split-screen reader. Read the real PDF, listen to companion audio, and let the AI

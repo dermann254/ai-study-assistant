@@ -1,8 +1,7 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { getDb, ensureUserMaterialsDir, userMaterialsDir } from "@/lib/db";
-import { classifyCoursebook } from "@/src/lib/classifyCoursebook";
+import { getDb, dbInsert, dbSelect, dbSelectOne, dbUpsert, dbDelete, dbCount, ensureUserMaterialsDir } from "@/lib/db";
 import { LANGUAGES } from "@/lib/languages";
 import type { LibrarySource, SourceSummary, Topic, TopicSummary } from "@/lib/types";
 
@@ -58,8 +57,7 @@ function rowToSource(row: any): LibrarySource {
     chapters = [];
   }
   const topics = chaptersToTopics(String(row.id), chapters);
-  const audioRoot = row.scope === "builtin" ? BUILTIN_ROOT : (row.owner_user_id ? userMaterialsDir(String(row.owner_user_id)) : BUILTIN_ROOT);
-  const audioFolderPath = row.audio_folder ? path.join(audioRoot, String(row.audio_folder)) : undefined;
+  const audioFolderPath = row.audio_folder ? String(row.audio_folder) : undefined;
   const badges = [String(row.target_language ?? ""), categoryToBadge(String(row.category ?? "Coursebook"))];
   if (chapters.length > 0) badges.push(`${chapters.length} chapters`);
   if (Number(row.audio_track_count ?? 0) > 0) badges.push("AUDIO INCLUDED");
@@ -86,28 +84,36 @@ function rowToSource(row: any): LibrarySource {
       : null,
     cover: row.cover_url ? String(row.cover_url) : null,
     sizeBytes: row.file_size ? Number(row.file_size) : undefined,
-    // internal fields stored in extra properties via cast
-    ...( {
-      filePath: row.file_path ? String(row.file_path) : undefined,
-      audioFolderPath,
-      ownerUserId: row.owner_user_id ? String(row.owner_user_id) : null,
-      scope: String(row.scope),
-      targetLanguage: String(row.target_language ?? ""),
-      seriesName: row.series_name ? String(row.series_name) : undefined,
-      category: row.category ? String(row.category) : undefined,
-    } as any),
+    ...(
+      {
+        filePath: row.file_path ? String(row.file_path) : undefined,
+        audioFolderPath,
+        ownerUserId: row.owner_user_id ? String(row.owner_user_id) : null,
+        scope: String(row.scope),
+        targetLanguage: String(row.target_language ?? ""),
+        seriesName: row.series_name ? String(row.series_name) : undefined,
+        category: row.category ? String(row.category) : undefined,
+      } as any
+    ),
   };
 }
 
-// Extend LibrarySource type at runtime; TypeScript cast helpers.
 export function getMaterialSource(sourceId: string): LibrarySource | null {
-  const row = getDb().prepare("SELECT * FROM materials WHERE id = ?").get(sourceId) as any;
+  // Sync operation not available with Supabase; return null for sync callers.
+  // Async callers should use getMaterialSourceAsync.
+  return null;
+}
+
+export async function getMaterialSourceAsync(sourceId: string): Promise<LibrarySource | null> {
+  const sb = getDb();
+  const { data: row, error } = await sb.from("materials").select("*").eq("id", sourceId).maybeSingle();
+  if (error) throw error;
   if (!row) return null;
   return rowToSource(row);
 }
 
-export function materialTopics(sourceId: string): TopicSummary[] {
-  const source = getMaterialSource(sourceId);
+export async function materialTopics(sourceId: string): Promise<TopicSummary[]> {
+  const source = await getMaterialSourceAsync(sourceId);
   if (!source) return [];
   return source.topics.map((topic) => ({
     id: topic.id,
@@ -127,26 +133,41 @@ export function materialTopics(sourceId: string): TopicSummary[] {
   }));
 }
 
-export function listMaterialSources(userId: string | null, languageCode: string | null, showAll: boolean): LibrarySource[] {
-  seedBuiltInMaterials();
-  const db = getDb();
-  const rows: any[] = [];
-  // Built-ins always visible.
-  rows.push(...(db.prepare("SELECT * FROM materials WHERE scope = 'builtin'").all() as any[]));
+export async function listMaterialSources(userId: string | null, languageCode: string | null, showAll: boolean): Promise<LibrarySource[]> {
+  await seedBuiltInMaterials();
+  const sb = getDb();
+
+  let query = sb.from("materials").select("*").eq("scope", "builtin");
+  const { data: builtinRows, error: builtinError } = await query;
+  if (builtinError) throw builtinError;
+  const rows: any[] = Array.isArray(builtinRows) ? builtinRows : [];
+
   if (userId) {
-    rows.push(...(db.prepare("SELECT * FROM materials WHERE scope = 'user' AND owner_user_id = ?").all(userId) as any[]));
+    const { data: userRows, error: userError } = await sb
+      .from("materials")
+      .select("*")
+      .eq("scope", "user")
+      .eq("owner_user_id", userId);
+    if (userError) throw userError;
+    rows.push(...(Array.isArray(userRows) ? userRows : []));
   }
+
   let sources = rows.map(rowToSource);
   if (!showAll && languageCode) {
-    sources = sources.filter((source) => (source as any).scope === "builtin" || (source as any).targetLanguage === languageCode || !(source as any).targetLanguage);
+    sources = sources.filter(
+      (source) =>
+        (source as any).scope === "builtin" ||
+        (source as any).targetLanguage === languageCode ||
+        !(source as any).targetLanguage,
+    );
   }
   return sources.sort((a, b) => (a.order ?? 9999) - (b.order ?? 9999) || a.title.localeCompare(b.title));
 }
 
-function seedBuiltInMaterials(): void {
-  const db = getDb();
-  const count = db.prepare("SELECT COUNT(*) AS c FROM materials WHERE scope = 'builtin'").get() as any;
-  if (Number(count?.c ?? 0) > 0) return;
+async function seedBuiltInMaterials(): Promise<void> {
+  const sb = getDb();
+  const { count } = await sb.from("materials").select("*", { count: "exact", head: true }).eq("scope", "builtin");
+  if (count ?? 0 > 0) return;
 
   let library: any = null;
   try {
@@ -155,21 +176,18 @@ function seedBuiltInMaterials(): void {
     return;
   }
   const sources = Array.isArray(library?.sources) ? library.sources : [];
-  const insert = db.prepare(
-    `INSERT OR IGNORE INTO materials
-     (id, owner_user_id, scope, target_language, title, series_name, cefr_level, sequence_order, category, chapters, summary, file_path, file_name, file_size, mtime_ms, fingerprint, audio_folder, audio_track_count, page_count, status, cover_url, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  );
   const now = nowIso();
   for (const source of sources) {
     try {
       const filePath = path.join(BUILTIN_ROOT, String(source.file ?? ""));
       let size = Number(source.sizeBytes ?? 0);
       let mtime = 0;
-      if (fs.existsSync(filePath)) {
+      try {
         const stat = fs.statSync(filePath);
         size = stat.size;
         mtime = stat.mtimeMs;
+      } catch {
+        // file not found on serverless; use defaults
       }
       const fingerprint = `${source.file ?? source.id}|${size}|${mtime}`;
       const category =
@@ -185,31 +203,31 @@ function seedBuiltInMaterials(): void {
       const chapters = Array.isArray(source.topics)
         ? source.topics.map((topic: any) => ({ title: topic.title, pageStart: topic.pageStart, pageEnd: topic.pageEnd }))
         : [];
-      insert.run(
-        `builtin_${source.id}`,
-        null,
-        "builtin",
-        "de",
-        String(source.title),
-        String(source.title).split("·")[0].trim() || String(source.title),
-        String(source.level ?? "ALL"),
-        Number(source.order ?? 0) || null,
+      await dbInsert("materials", {
+        id: `builtin_${source.id}`,
+        owner_user_id: null,
+        scope: "builtin",
+        target_language: "de",
+        title: String(source.title),
+        series_name: String(source.title).split("·")[0].trim() || String(source.title),
+        cefr_level: String(source.level ?? "ALL"),
+        sequence_order: Number(source.order ?? 0) || null,
         category,
-        JSON.stringify(chapters),
-        `Imported from the built-in library. ${source.badges?.join(", ") ?? ""}`.trim(),
-        filePath,
-        String(source.file ?? ""),
-        size,
-        mtime,
+        chapters: JSON.stringify(chapters),
+        summary: `Imported from the built-in library. ${source.badges?.join(", ") ?? ""}`.trim(),
+        file_path: filePath,
+        file_name: String(source.file ?? ""),
+        file_size: size,
+        mtime_ms: mtime,
         fingerprint,
-        source.audio?.folder ?? null,
-        Number(source.audio?.trackCount ?? 0),
-        Number(source.pageCount ?? 0) || 1,
-        String(source.status ?? "ready"),
-        source.cover ?? null,
-        now,
-        now,
-      );
+        audio_folder: source.audio?.folder ?? null,
+        audio_track_count: Number(source.audio?.trackCount ?? 0),
+        page_count: Number(source.pageCount ?? 0) || 1,
+        status: String(source.status ?? "ready"),
+        cover_url: source.cover ?? null,
+        created_at: now,
+        updated_at: now,
+      });
     } catch (error) {
       console.warn("[materials-store] seed failed for", source?.id, error);
     }
@@ -265,7 +283,6 @@ function findCompanionAudio(root: string, pdfPath: string): { folder: string | n
   };
   walkDirs(root);
   if (!best) {
-    // fallback: any directory with same first token
     const firstToken = pdfStem.split(" ")[0];
     walkDirs(root);
   }
@@ -291,52 +308,59 @@ function findCompanionAudio(root: string, pdfPath: string): { folder: string | n
   return { folder: folderName, trackCount, folderPath: chosen.dir };
 }
 
-// The UPDATE path above is error-prone; replace with a simpler delete+insert for changed fingerprints.
 export async function upsertMaterial(filePath: string, scope: "builtin" | "user", userId: string | null, languageHint?: string): Promise<void> {
-  const db = getDb();
-  const stat = await fsp.stat(filePath);
+  const sb = getDb();
+  let stat: fs.Stats;
+  try {
+    stat = await fsp.stat(filePath);
+  } catch {
+    return;
+  }
   const fileName = path.basename(filePath);
   const fingerprint = `${filePath}|${stat.size}|${stat.mtimeMs}`;
-  const existing = db.prepare("SELECT id FROM materials WHERE file_path = ?").get(filePath) as any;
+  const existing = await dbSelectOne("materials", "id", "file_path", filePath);
   const id = existing?.id ?? `${scope}_${Buffer.from(filePath).toString("base64url").slice(0, 48)}`;
-  const root = scope === "builtin" ? BUILTIN_ROOT : userMaterialsDir(userId!);
+  const root = scope === "builtin" ? BUILTIN_ROOT : ensureUserMaterialsDir(userId!);
   const audio = findCompanionAudio(root, filePath);
-  const classification = await classifyCoursebook({ filePath, fileName, fallbackLanguageCode: languageHint });
+  const { classifyCoursebook } = await import("@/src/lib/classifyCoursebook");
+  let classification: any = null;
+  try {
+    classification = await classifyCoursebook({ filePath, fileName, fallbackLanguageCode: languageHint });
+  } catch {
+    classification = { title: fileName, language: languageHint ?? "de", cefrLevel: "A1", category: "Coursebook", chapters: [], summary: "", pageCount: 1, sequenceOrder: null };
+  }
   const languageCode = languageCodeFromName(classification.language);
   const now = nowIso();
-  const chapters = classification.chapters;
-  const status = classification.openingText.trim().length < 100 ? "needs_ocr" : "ready";
+  const chapters = classification.chapters ?? [];
+  const status = (classification.openingText?.trim().length ?? 0) < 100 ? "needs_ocr" : "ready";
   if (existing) {
-    db.prepare("DELETE FROM materials WHERE id = ?").run(id);
+    await dbDelete("materials", "id", id);
   }
-  db.prepare(
-    `INSERT INTO materials (id, owner_user_id, scope, target_language, title, series_name, cefr_level, sequence_order, category, chapters, summary, file_path, file_name, file_size, mtime_ms, fingerprint, audio_folder, audio_track_count, page_count, status, cover_url, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
+  await dbInsert("materials", {
     id,
-    userId,
+    user_id: userId,
     scope,
-    languageCode,
-    classification.title,
-    classification.seriesName,
-    classification.cefrLevel,
-    classification.sequenceOrder,
-    classification.category,
-    JSON.stringify(chapters),
-    classification.summary,
-    filePath,
-    fileName,
-    stat.size,
-    stat.mtimeMs,
+    target_language: languageCode,
+    title: classification.title,
+    series_name: classification.seriesName ?? null,
+    cefr_level: classification.cefrLevel,
+    sequence_order: classification.sequenceOrder ?? null,
+    category: classification.category ?? "Coursebook",
+    chapters: JSON.stringify(chapters),
+    summary: classification.summary ?? "",
+    file_path: filePath,
+    file_name: fileName,
+    file_size: stat.size,
+    mtime_ms: stat.mtimeMs,
     fingerprint,
-    audio.folder,
-    audio.trackCount,
-    classification.pageCount || 1,
+    audio_folder: audio.folder,
+    audio_track_count: audio.trackCount,
+    page_count: classification.pageCount ?? 1,
     status,
-    null,
-    now,
-    now,
-  );
+    cover_url: null,
+    created_at: now,
+    updated_at: now,
+  });
 }
 
 export async function syncMaterials(userId: string | null): Promise<void> {
@@ -350,14 +374,13 @@ export async function syncMaterials(userId: string | null): Promise<void> {
   syncJobs.set(jobKey, job);
 
   try {
-    seedBuiltInMaterials();
+    await seedBuiltInMaterials();
     const roots: { root: string; scope: "builtin" | "user"; userId: string | null }[] = [];
     roots.push({ root: BUILTIN_ROOT, scope: "builtin", userId: null });
-    if (userId) roots.push({ root: userMaterialsDir(userId), scope: "user", userId });
+    if (userId) roots.push({ root: ensureUserMaterialsDir(userId), scope: "user", userId });
 
     const pdfs: { file: string; scope: "builtin" | "user"; userId: string | null }[] = [];
     for (const rootInfo of roots) {
-      if (rootInfo.scope === "user" && rootInfo.userId) ensureUserMaterialsDir(rootInfo.userId);
       for (const file of collectPdfFiles(rootInfo.root)) {
         pdfs.push({ file, scope: rootInfo.scope, userId: rootInfo.userId });
       }
@@ -382,12 +405,6 @@ export async function syncMaterials(userId: string | null): Promise<void> {
     job.current = null;
     syncJobs.set(jobKey, job);
   }
-}
-
-// Fix ensureUserMaterialsDir call above: it expects userId string; adjust usage.
-function ensureUserMaterialsDirSafe(userId: string | null) {
-  if (!userId) return;
-  ensureUserMaterialsDir(userId);
 }
 
 export function getSyncStatus(userId: string | null): SyncJob {

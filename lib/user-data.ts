@@ -1,6 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getDb, ensureUserMaterialsDir, userMaterialsDir } from "@/lib/db";
+import {
+  getDb,
+  dbInsert,
+  dbSelectOne,
+  dbSelect,
+  dbUpdate,
+  dbDelete,
+  ensureUserMaterialsDir,
+  userMaterialsDir,
+} from "@/lib/db";
 
 export function todayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
@@ -12,12 +21,13 @@ export function yesterdayIsoDate(): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function touchProgress(userId: string, targetLanguage: string, cefrLevel: string): void {
-  const db = getDb();
+export async function touchProgress(userId: string, targetLanguage: string, cefrLevel: string): Promise<void> {
+  const sb = getDb();
   const today = todayIsoDate();
-  const row = db
-    .prepare("SELECT streak_days, last_active_date FROM user_progress WHERE user_id = ? AND target_language = ?")
-    .get(userId, targetLanguage) as any;
+  // Note: user_progress has composite key (user_id, target_language); Supabase eq only filters one column.
+  // We fetch all for this user and filter in JS.
+  const allRows = await dbSelect("user_progress", "*", "user_id", userId);
+  const row = allRows.find((r: any) => r.target_language === targetLanguage);
   let streak = 1;
   if (row) {
     if (row.last_active_date === today) {
@@ -27,13 +37,26 @@ export function touchProgress(userId: string, targetLanguage: string, cefrLevel:
     } else {
       streak = 1;
     }
-    db.prepare(
-      "UPDATE user_progress SET cefr_level = ?, streak_days = ?, last_active_date = ?, updated_at = ? WHERE user_id = ? AND target_language = ?",
-    ).run(cefrLevel, streak, today, new Date().toISOString(), userId, targetLanguage);
+    await dbUpdate(
+      "user_progress",
+      { cefr_level: cefrLevel, streak_days: streak, last_active_date: today, updated_at: new Date().toISOString() },
+      "user_id",
+      userId,
+      "target_language",
+      targetLanguage,
+    );
+    // Supabase dbUpdate with eq on non-unique column updates all matches; that's OK here.
   } else {
-    db.prepare(
-      "INSERT INTO user_progress (user_id, target_language, cefr_level, streak_days, last_active_date, completed_chapters, skill_mastery, updated_at) VALUES (?, ?, ?, ?, ?, '[]', '{}', ?)",
-    ).run(userId, targetLanguage, cefrLevel, streak, today, new Date().toISOString());
+    await dbInsert("user_progress", {
+      user_id: userId,
+      target_language: targetLanguage,
+      cefr_level: cefrLevel,
+      streak_days: streak,
+      last_active_date: today,
+      completed_chapters: "[]",
+      skill_mastery: "{}",
+      updated_at: new Date().toISOString(),
+    });
   }
 }
 
@@ -41,165 +64,171 @@ export function moveDirSync(src: string, dst: string): void {
   if (!fs.existsSync(src)) return;
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   if (!fs.existsSync(dst)) {
-    fs.renameSync(src, dst);
+    try {
+      fs.renameSync(src, dst);
+    } catch {
+      // read-only fs; ignore
+    }
     return;
   }
-  // Merge contents.
-  const entries = fs.readdirSync(src, { withFileTypes: true });
-  for (const entry of entries) {
-    const from = path.join(src, entry.name);
-    const to = path.join(dst, entry.name);
-    if (entry.isDirectory()) {
-      moveDirSync(from, to);
-    } else if (!fs.existsSync(to)) {
-      fs.renameSync(from, to);
-    }
-  }
   try {
-    fs.rmdirSync(src);
+    const entries = fs.readdirSync(src, { withFileTypes: true });
+    for (const entry of entries) {
+      const from = path.join(src, entry.name);
+      const to = path.join(dst, entry.name);
+      if (entry.isDirectory()) {
+        moveDirSync(from, to);
+      } else if (!fs.existsSync(to)) {
+        try {
+          fs.renameSync(from, to);
+        } catch {
+          // ignore
+        }
+      }
+    }
+    try {
+      fs.rmdirSync(src);
+    } catch {
+      // ignore
+    }
   } catch {
     // ignore
   }
 }
 
-export function migrateGuestUser(guestId: string, targetId: string): void {
+export async function migrateGuestUser(guestId: string, targetId: string): Promise<void> {
   if (guestId === targetId) return;
-  const db = getDb();
+  const sb = getDb();
   const now = new Date().toISOString();
 
   // Materials
-  db.prepare("UPDATE materials SET owner_user_id = ?, updated_at = ? WHERE owner_user_id = ?").run(targetId, now, guestId);
+  await sb.from("materials").update({ owner_user_id: targetId, updated_at: now }).eq("owner_user_id", guestId);
 
   // Review cards: insert missing.
-  const guestCards = db.prepare("SELECT * FROM review_cards WHERE user_id = ?").all(guestId) as any[];
-  const insertCard = db.prepare(
-    "INSERT OR IGNORE INTO review_cards (id, user_id, language_code, language_name, locale, said, fix, why, source, material_title, created_at, due_at, interval_days, successes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-  );
+  const guestCards = await dbSelect("review_cards", "*", "user_id", guestId);
   for (const card of guestCards) {
-    insertCard.run(
-      card.id,
-      targetId,
-      card.language_code,
-      card.language_name,
-      card.locale,
-      card.said,
-      card.fix,
-      card.why,
-      card.source,
-      card.material_title,
-      card.created_at,
-      card.due_at,
-      card.interval_days,
-      card.successes,
-    );
+    await dbInsert("review_cards", {
+      id: card.id,
+      user_id: targetId,
+      language_code: card.language_code,
+      language_name: card.language_name,
+      locale: card.locale,
+      said: card.said,
+      fix: card.fix,
+      why: card.why,
+      source: card.source,
+      material_title: card.material_title,
+      created_at: card.created_at,
+      due_at: card.due_at,
+      interval_days: card.interval_days,
+      successes: card.successes,
+    });
   }
-  db.prepare("DELETE FROM review_cards WHERE user_id = ?").run(guestId);
+  await dbDelete("review_cards", "user_id", guestId);
 
   // Progress: merge.
-  const guestProgress = db.prepare("SELECT * FROM user_progress WHERE user_id = ?").all(guestId) as any[];
+  const guestProgress = await dbSelect("user_progress", "*", "user_id", guestId);
   for (const progress of guestProgress) {
-    const existing = db
-      .prepare("SELECT completed_chapters, streak_days, last_active_date FROM user_progress WHERE user_id = ? AND target_language = ?")
-      .get(targetId, progress.target_language) as any;
+    const allTargetProgress = await dbSelect("user_progress", "*", "user_id", targetId);
+    const existing = allTargetProgress.find((p: any) => p.target_language === progress.target_language);
     if (!existing) {
-      db.prepare(
-        "INSERT INTO user_progress (user_id, target_language, cefr_level, streak_days, last_active_date, completed_chapters, skill_mastery, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-      ).run(
-        targetId,
-        progress.target_language,
-        progress.cefr_level,
-        progress.streak_days,
-        progress.last_active_date,
-        progress.completed_chapters,
-        progress.skill_mastery,
-        now,
-      );
+      await dbInsert("user_progress", {
+        user_id: targetId,
+        target_language: progress.target_language,
+        cefr_level: progress.cefr_level,
+        streak_days: progress.streak_days,
+        last_active_date: progress.last_active_date,
+        completed_chapters: progress.completed_chapters,
+        skill_mastery: progress.skill_mastery,
+        updated_at: now,
+      });
     } else {
       let merged: string[] = [];
       try {
-        merged = Array.from(new Set([...JSON.parse(existing.completed_chapters || "[]"), ...JSON.parse(progress.completed_chapters || "[]")]));
+        merged = Array.from(
+          new Set([
+            ...JSON.parse(existing.completed_chapters || "[]"),
+            ...JSON.parse(progress.completed_chapters || "[]"),
+          ]),
+        );
       } catch {
         merged = [];
       }
       const streak = Math.max(Number(existing.streak_days ?? 0), Number(progress.streak_days ?? 0));
-      db.prepare(
-        "UPDATE user_progress SET completed_chapters = ?, streak_days = ?, updated_at = ? WHERE user_id = ? AND target_language = ?",
-      ).run(JSON.stringify(merged), streak, now, targetId, progress.target_language);
+      await dbUpdate(
+        "user_progress",
+        { completed_chapters: JSON.stringify(merged), streak_days: streak, updated_at: now },
+        "user_id",
+        targetId,
+        "target_language",
+        progress.target_language,
+      );
     }
   }
-  db.prepare("DELETE FROM user_progress WHERE user_id = ?").run(guestId);
+  await dbDelete("user_progress", "user_id", guestId);
 
-  // Exam attempts: insert with new id if needed.
-  const guestExams = db.prepare("SELECT * FROM exam_attempts WHERE user_id = ?").all(guestId) as any[];
-  const insertExam = db.prepare(
-    "INSERT OR IGNORE INTO exam_attempts (id, user_id, target_language, cefr_level, board, title, module_scores, total_score, passed, report, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-  );
+  // Exam attempts
+  const guestExams = await dbSelect("exam_attempts", "*", "user_id", guestId);
   for (const exam of guestExams) {
-    insertExam.run(
-      exam.id,
-      targetId,
-      exam.target_language,
-      exam.cefr_level,
-      exam.board,
-      exam.title,
-      exam.module_scores,
-      exam.total_score,
-      exam.passed,
-      exam.report,
-      exam.created_at,
-    );
+    await dbInsert("exam_attempts", {
+      id: exam.id,
+      user_id: targetId,
+      target_language: exam.target_language,
+      cefr_level: exam.cefr_level,
+      board: exam.board,
+      title: exam.title,
+      module_scores: exam.module_scores,
+      total_score: exam.total_score,
+      passed: exam.passed,
+      report: exam.report,
+      created_at: exam.created_at,
+    });
   }
-  db.prepare("DELETE FROM exam_attempts WHERE user_id = ?").run(guestId);
+  await dbDelete("exam_attempts", "user_id", guestId);
 
   // Files
   moveDirSync(userMaterialsDir(guestId), userMaterialsDir(targetId));
 
   // Delete guest user
-  db.prepare("DELETE FROM sessions WHERE user_id = ?").run(guestId);
-  db.prepare("DELETE FROM users WHERE id = ?").run(guestId);
+  await dbDelete("sessions", "user_id", guestId);
+  await dbDelete("users", "id", guestId);
 }
 
-export function ingestGuestData(userId: string, guestData: any): void {
+export async function ingestGuestData(userId: string, guestData: any): Promise<void> {
   if (!guestData || typeof guestData !== "object") return;
-  const db = getDb();
+  const sb = getDb();
   const now = new Date().toISOString();
 
   if (guestData.settings && typeof guestData.settings === "object") {
     const targetLanguage = typeof guestData.settings.targetLanguage === "string" ? guestData.settings.targetLanguage : null;
     const cefrLevel = typeof guestData.settings.cefrLevel === "string" ? guestData.settings.cefrLevel : null;
     if (targetLanguage || cefrLevel) {
-      db.prepare(
-        "UPDATE users SET target_language = COALESCE(?, target_language), cefr_level = COALESCE(?, cefr_level), updated_at = ? WHERE id = ?",
-      ).run(targetLanguage, cefrLevel, now, userId);
+      const updateData: any = { updated_at: now };
+      if (targetLanguage) updateData.target_language = targetLanguage;
+      if (cefrLevel) updateData.cefr_level = cefrLevel;
+      await dbUpdate("users", updateData, "id", userId);
     }
   }
 
   if (Array.isArray(guestData.cards)) {
-    const insertCard = db.prepare(
-      "INSERT OR IGNORE INTO review_cards (id, user_id, language_code, language_name, locale, said, fix, why, source, material_title, created_at, due_at, interval_days, successes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    );
     for (const card of guestData.cards) {
       if (!card || typeof card !== "object") continue;
-      insertCard.run(
-        String(card.id ?? `rc_${cryptoRandom()}`),
-        userId,
-        card.languageCode ?? null,
-        String(card.languageName ?? "German"),
-        card.locale ?? null,
-        String(card.said ?? ""),
-        String(card.fix ?? ""),
-        String(card.why ?? ""),
-        card.source ?? null,
-        card.materialTitle ?? null,
-        String(card.createdAt ?? now),
-        card.dueAt ?? null,
-        Number(card.intervalDays ?? 1),
-        Number(card.successes ?? 0),
-      );
+      await dbInsert("review_cards", {
+        id: String(card.id ?? `rc_${Math.random().toString(36).slice(2)}`),
+        user_id: userId,
+        language_code: card.languageCode ?? null,
+        language_name: String(card.languageName ?? "German"),
+        locale: card.locale ?? null,
+        said: String(card.said ?? ""),
+        fix: String(card.fix ?? ""),
+        why: String(card.why ?? ""),
+        source: card.source ?? null,
+        material_title: card.materialTitle ?? null,
+        created_at: String(card.createdAt ?? now),
+        due_at: card.dueAt ?? null,
+        interval_days: Number(card.intervalDays ?? 1),
+        successes: Number(card.successes ?? 0),
+      });
     }
   }
-}
-
-function cryptoRandom(): string {
-  return Math.random().toString(36).slice(2);
 }

@@ -3,7 +3,36 @@ import { apiError, originAllowed } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
 import { getTopic, searchLibrary } from "@/lib/library";
 import { listMaterialSources, materialTopics } from "@/lib/materials-store";
+import { OPEN_COURSEBOOKS } from "@/src/config/openCoursebooks";
+import { languageRefFromCode } from "@/lib/languages";
 import type { LibraryResponse, TopicSummary } from "@/lib/types";
+
+function openCoursebookToSource(book: (typeof OPEN_COURSEBOOKS)[number]): any {
+  return {
+    id: "open_" + book.id,
+    title: book.title,
+    level: book.cefrLevel,
+    kind: "coursebook",
+    status: "ready",
+    topicCount: 0,
+    topics: [],
+    pageCount: 1,
+    section: book.cefrLevel === "C1" || book.cefrLevel === "C2" ? "C1-C2" : book.cefrLevel,
+    sublevel: book.cefrLevel,
+    order: 0,
+    badges: [book.language, book.category.toUpperCase()],
+    audio: null,
+    cover: null,
+    sizeBytes: undefined,
+    targetLanguage: book.language,
+    scope: "open",
+    filePath: undefined,
+    audioFolderPath: undefined,
+    ownerUserId: null,
+    seriesName: undefined,
+    category: book.category,
+  };
+}
 
 export const runtime = "nodejs";
 
@@ -21,13 +50,28 @@ export async function GET(request: Request) {
       return NextResponse.json(topic);
     }
 
-    const language = searchParams.get("language") || user?.targetLanguage || "de";
+    const language = searchParams.get("language") || user?.targetLanguage || "en";
     const showAll = searchParams.get("all") === "1" || searchParams.get("all") === "true";
-    const sources = listMaterialSources(user?.id ?? null, language, showAll);
+    let sources = await listMaterialSources(user?.id ?? null, language, showAll);
+
+    // Add OPEN_COURSEBOOKS entries so every language has books at every level.
+    // Resolve language code (e.g. "de") to name (e.g. "German") for matching.
+    let languageName = language;
+    try {
+      const ref = languageRefFromCode(language);
+      if (ref) languageName = ref.name;
+    } catch {
+      // ignore resolution errors
+    }
+    const openSources = OPEN_COURSEBOOKS.filter((book) => {
+      if (showAll) return true;
+      return book.language === languageName;
+    }).map(openCoursebookToSource);
+    sources = [...sources, ...openSources];
 
     const sourceId = searchParams.get("source");
     if (sourceId) {
-      const topics = materialTopics(sourceId);
+      const topics = await materialTopics(sourceId);
       const response: LibraryResponse = { sources, topics };
       return NextResponse.json(response);
     }
@@ -38,7 +82,8 @@ export async function GET(request: Request) {
       topics = searchLibrary(query, 20);
       // Add material chapter matches.
       for (const source of sources) {
-        for (const topic of materialTopics(source.id)) {
+        const sourceTopics = await materialTopics(source.id);
+        for (const topic of sourceTopics) {
           if (topic.title.toLowerCase().includes(query.toLowerCase()) || topic.preview.toLowerCase().includes(query.toLowerCase())) {
             topics.push(topic);
           }
@@ -46,7 +91,12 @@ export async function GET(request: Request) {
       }
       topics = topics.slice(0, 40);
     } else {
-      topics = sources.flatMap((source) => materialTopics(source.id).slice(0, 3)).slice(0, 18);
+      const allTopics: TopicSummary[] = [];
+      for (const source of sources) {
+        const sourceTopics = await materialTopics(source.id);
+        allTopics.push(...sourceTopics.slice(0, 3));
+      }
+      topics = allTopics.slice(0, 18);
     }
     const response: LibraryResponse = { sources, topics };
     return NextResponse.json(response);

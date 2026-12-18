@@ -1,21 +1,10 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, dbSelectOne, dbInsert, dbUpdate } from "@/lib/db";
 import { touchProgress } from "@/lib/user-data";
 
 export const runtime = "nodejs";
-
-interface ProgressRow {
-  user_id: string;
-  target_language: string;
-  cefr_level: string;
-  streak_days: number;
-  last_active_date: string | null;
-  completed_chapters: string;
-  skill_mastery: string;
-  updated_at: string;
-}
 
 interface ProgressBody {
   targetLanguage?: string;
@@ -38,8 +27,13 @@ export async function GET(request: Request) {
   if (!user) return apiError(401, "not_authenticated", "Log in first.");
   const url = new URL(request.url);
   const language = url.searchParams.get("language") || user.targetLanguage;
-  const db = getDb();
-  const row = db.prepare("SELECT * FROM user_progress WHERE user_id = ? AND target_language = ?").get(user.id, language) as unknown as ProgressRow | undefined;
+  const sb = getDb();
+  const { data: rows } = await sb
+    .from("user_progress")
+    .select("*")
+    .eq("user_id", user.id)
+    .eq("target_language", language);
+  const row = (rows ?? [])[0];
   return NextResponse.json({
     progress: row
       ? {
@@ -64,32 +58,43 @@ export async function POST(request: Request) {
   const data = body.data as ProgressBody;
   const targetLanguage = typeof data?.targetLanguage === "string" ? data.targetLanguage : user.targetLanguage;
   const cefrLevel = typeof data?.cefrLevel === "string" ? data.cefrLevel : user.cefrLevel;
-  const db = getDb();
   const now = new Date().toISOString();
-  touchProgress(user.id, targetLanguage, cefrLevel);
+  await touchProgress(user.id, targetLanguage, cefrLevel);
 
   if (typeof data?.completedChapter === "string" && data.completedChapter) {
-    const row = db.prepare("SELECT completed_chapters FROM user_progress WHERE user_id = ? AND target_language = ?").get(user.id, targetLanguage) as unknown as { completed_chapters: string | null } | undefined;
-    const current = safeJson(row?.completed_chapters, []);
+    const { data: rows } = await getDb()
+      .from("user_progress")
+      .select("completed_chapters")
+      .eq("user_id", user.id)
+      .eq("target_language", targetLanguage);
+    const current = safeJson((rows ?? [])[0]?.completed_chapters, []);
     if (!current.includes(data.completedChapter)) {
       current.push(data.completedChapter);
-      db.prepare("UPDATE user_progress SET completed_chapters = ?, updated_at = ? WHERE user_id = ? AND target_language = ?").run(
-        JSON.stringify(current),
-        now,
+      await dbUpdate(
+        "user_progress",
+        { completed_chapters: JSON.stringify(current), updated_at: now },
+        "user_id",
         user.id,
+        "target_language",
         targetLanguage,
       );
     }
   }
 
   if (data?.skillMastery && typeof data.skillMastery === "object") {
-    const row = db.prepare("SELECT skill_mastery FROM user_progress WHERE user_id = ? AND target_language = ?").get(user.id, targetLanguage) as unknown as { skill_mastery: string | null } | undefined;
-    const current = safeJson(row?.skill_mastery, {});
+    const { data: rows } = await getDb()
+      .from("user_progress")
+      .select("skill_mastery")
+      .eq("user_id", user.id)
+      .eq("target_language", targetLanguage);
+    const current = safeJson((rows ?? [])[0]?.skill_mastery, {});
     const merged = { ...current, ...data.skillMastery };
-    db.prepare("UPDATE user_progress SET skill_mastery = ?, updated_at = ? WHERE user_id = ? AND target_language = ?").run(
-      JSON.stringify(merged),
-      now,
+    await dbUpdate(
+      "user_progress",
+      { skill_mastery: JSON.stringify(merged), updated_at: now },
+      "user_id",
       user.id,
+      "target_language",
       targetLanguage,
     );
   }

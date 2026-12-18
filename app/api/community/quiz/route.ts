@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, dbInsert, dbSelectOne, dbSelect, dbUpdate, dbDelete } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -13,37 +13,6 @@ interface QuizBody {
   sessionId?: string;
   cardIndex?: unknown;
   answer?: string;
-}
-
-interface QuizSessionRow {
-  id: string;
-  room_id: string;
-  deck_id: string;
-  creator_user_id: string;
-  target_language: string;
-  cefr_level: string | null;
-  started_at: string;
-  ends_at: string;
-  status: string;
-}
-
-interface SharedDeckRow {
-  id: string;
-  title: string;
-  cards: string;
-  target_language: string;
-  cefr_level: string | null;
-}
-
-interface QuizAnswerRow {
-  user_id: string;
-  total: number | null;
-  correct: number | null;
-}
-
-interface UserNameRow {
-  id: string;
-  display_name: string;
 }
 
 function nowIso() { return new Date().toISOString(); }
@@ -60,38 +29,68 @@ export async function GET(request: Request) {
   if (!originAllowed(request)) return apiError(403, "bad_origin", "This app does not accept requests from that page.");
   const url = new URL(request.url);
   const room = url.searchParams.get("room") || "general";
-  const db = getDb();
-  // Expire any sessions whose end time has passed so they never block a new quiz.
+  const sb = getDb();
   const now = Date.now();
-  const sessions = db.prepare("SELECT id, ends_at, status FROM community_quiz_sessions WHERE room_id = ? AND status = 'active'").all(room) as unknown as QuizSessionRow[];
-  for (const s of sessions) {
+
+  // Expire any sessions whose end time has passed.
+  const { data: sessions, error: sessError } = await sb
+    .from("community_quiz_sessions")
+    .select("id, ends_at, status")
+    .eq("room_id", room)
+    .eq("status", "active");
+  if (sessError) throw sessError;
+  for (const s of (sessions ?? [])) {
     if (new Date(String(s.ends_at)).getTime() <= now) {
-      db.prepare("UPDATE community_quiz_sessions SET status = 'ended' WHERE id = ?").run(s.id);
+      await dbUpdate("community_quiz_sessions", { status: "ended" }, "id", s.id);
     }
   }
-  const session = db.prepare("SELECT * FROM community_quiz_sessions WHERE room_id = ? ORDER BY started_at DESC LIMIT 1").get(room) as unknown as QuizSessionRow | undefined;
+
+  const { data: sessionList } = await sb
+    .from("community_quiz_sessions")
+    .select("*")
+    .eq("room_id", room)
+    .order("started_at", { ascending: false })
+    .limit(1);
+  const session = (sessionList ?? [])[0];
   if (!session) return NextResponse.json({ session: null });
+
   const ends = new Date(String(session.ends_at)).getTime();
   if (now >= ends && session.status === "active") {
-    db.prepare("UPDATE community_quiz_sessions SET status = 'ended' WHERE id = ?").run(session.id);
+    await dbUpdate("community_quiz_sessions", { status: "ended" }, "id", session.id);
     session.status = "ended";
   }
-  const deck = db.prepare("SELECT * FROM shared_decks WHERE id = ?").get(session.deck_id) as unknown as SharedDeckRow | undefined;
+
+  const { data: deckList } = await sb.from("shared_decks").select("*").eq("id", session.deck_id).limit(1);
+  const deck = (deckList ?? [])[0];
   const cards = deck ? safeJson(deck.cards, []) : [];
-  const answerRows = db.prepare("SELECT user_id, COUNT(*) AS total, SUM(correct) AS correct FROM community_quiz_answers WHERE session_id = ? GROUP BY user_id").all(session.id) as unknown as QuizAnswerRow[];
-  const userIds = answerRows.map((r) => String(r.user_id));
+
+  const { data: answerRows } = await sb
+    .from("community_quiz_answers")
+    .select("user_id, correct")
+    .eq("session_id", session.id);
+  const rows = (answerRows ?? []) as any[];
+  // Aggregate per user
+  const userMap = new Map<string, { total: number; correct: number }>();
+  for (const r of rows) {
+    const uid = String(r.user_id);
+    const cur = userMap.get(uid) ?? { total: 0, correct: 0 };
+    cur.total += 1;
+    cur.correct += Number(r.correct ?? 0);
+    userMap.set(uid, cur);
+  }
+  const userIds = Array.from(userMap.keys());
   const names = new Map<string, string>();
   if (userIds.length) {
-    const placeholders = userIds.map(() => "?").join(",");
-    const rows = db.prepare(`SELECT id, display_name FROM users WHERE id IN (${placeholders})`).all(...userIds) as unknown as UserNameRow[];
-    for (const row of rows) names.set(String(row.id), String(row.display_name));
+    const { data: userRows } = await sb.from("users").select("id, display_name").in("id", userIds);
+    for (const row of (userRows ?? [])) names.set(String(row.id), String(row.display_name));
   }
-  const leaderboard = answerRows.map((r) => ({
-    userId: String(r.user_id),
-    displayName: names.get(String(r.user_id)) ?? String(r.user_id),
-    answered: Number(r.total ?? 0),
-    correct: Number(r.correct ?? 0),
+  const leaderboard = Array.from(userMap.entries()).map(([userId, stats]) => ({
+    userId,
+    displayName: names.get(userId) ?? userId,
+    answered: stats.total,
+    correct: stats.correct,
   })).sort((a, b) => b.correct - a.correct || b.answered - a.answered);
+
   return NextResponse.json({
     session: {
       id: String(session.id),
@@ -117,32 +116,33 @@ export async function POST(request: Request) {
   const body = await readJson(request);
   if (!body.ok) return apiError(400, "invalid_json", "Invalid JSON.");
   const data = body.data as QuizBody;
-  const db = getDb();
+  const sb = getDb();
 
   if (data?.action === "start") {
     const room = String(data?.room ?? "general").slice(0, 64);
     const deckId = String(data?.deckId ?? "").trim();
     if (!deckId) return apiError(400, "missing_deck", "Choose a deck.");
-    const deck = db.prepare("SELECT * FROM shared_decks WHERE id = ?").get(deckId) as SharedDeckRow | undefined;
+    const { data: deckList } = await sb.from("shared_decks").select("*").eq("id", deckId).limit(1);
+    const deck = (deckList ?? [])[0];
     if (!deck) return apiError(404, "deck_not_found", "Deck not found.");
     const rl = checkRateLimit(`quiz-start:${user.id}`, 1, 5 * 60 * 1000);
     if (!rl.allowed) return apiError(429, "rate_limited", "You can start one quiz every 5 minutes.");
-    // End any existing active session for this room so an old quiz never blocks a new one.
-    db.prepare("UPDATE community_quiz_sessions SET status = 'ended' WHERE room_id = ? AND status = 'active'").run(room);
+    // End any existing active session for this room.
+    await sb.from("community_quiz_sessions").update({ status: "ended" }).eq("room_id", room).eq("status", "active");
     const now = new Date();
     const ends = new Date(now.getTime() + 5 * 60 * 1000);
     const id = `quiz_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    db.prepare("INSERT INTO community_quiz_sessions (id, room_id, deck_id, creator_user_id, target_language, cefr_level, started_at, ends_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
+    await dbInsert("community_quiz_sessions", {
       id,
-      room,
-      deckId,
-      user.id,
-      String(deck.target_language),
-      deck.cefr_level ? String(deck.cefr_level) : null,
-      now.toISOString(),
-      ends.toISOString(),
-      "active",
-    );
+      room_id: room,
+      deck_id: deckId,
+      creator_user_id: user.id,
+      target_language: String(deck.target_language),
+      cefr_level: deck.cefr_level ? String(deck.cefr_level) : null,
+      started_at: now.toISOString(),
+      ends_at: ends.toISOString(),
+      status: "active",
+    });
     return NextResponse.json({ ok: true, sessionId: id, endsAt: ends.toISOString() });
   }
 
@@ -151,29 +151,35 @@ export async function POST(request: Request) {
     const cardIndex = Number(data?.cardIndex);
     const answer = String(data?.answer ?? "").trim().slice(0, 200);
     if (!sessionId || !Number.isInteger(cardIndex) || cardIndex < 0) return apiError(400, "invalid_answer", "Invalid answer.");
-    const session = db.prepare("SELECT * FROM community_quiz_sessions WHERE id = ?").get(sessionId) as QuizSessionRow | undefined;
+    const session = await dbSelectOne("community_quiz_sessions", "*", "id", sessionId);
     if (!session) return apiError(404, "session_not_found", "Quiz not found.");
     if (new Date(String(session.ends_at)).getTime() <= Date.now()) {
-      db.prepare("UPDATE community_quiz_sessions SET status = 'ended' WHERE id = ?").run(sessionId);
+      await dbUpdate("community_quiz_sessions", { status: "ended" }, "id", sessionId);
       return apiError(410, "quiz_ended", "The quiz has ended.");
     }
-    const deck = db.prepare("SELECT * FROM shared_decks WHERE id = ?").get(session.deck_id) as unknown as SharedDeckRow | undefined;
+    const { data: deckList2 } = await sb.from("shared_decks").select("*").eq("id", session.deck_id).limit(1);
+    const deck = (deckList2 ?? [])[0];
     const cards = deck ? safeJson(deck.cards, []) : [];
     if (cardIndex >= cards.length) return apiError(400, "invalid_card", "Invalid card.");
     const correct = String(cards[cardIndex]?.back ?? "").trim().toLowerCase() === answer.toLowerCase() ? 1 : 0;
     const id = `ans_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     try {
-      db.prepare("INSERT INTO community_quiz_answers (id, session_id, user_id, card_index, answer, correct, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
+      await dbInsert("community_quiz_answers", {
         id,
-        sessionId,
-        user.id,
-        cardIndex,
+        session_id: sessionId,
+        user_id: user.id,
+        card_index: cardIndex,
         answer,
         correct,
-        nowIso(),
-      );
+        created_at: nowIso(),
+      });
     } catch {
-      db.prepare("UPDATE community_quiz_answers SET answer = ?, correct = ? WHERE session_id = ? AND user_id = ? AND card_index = ?").run(answer, correct, sessionId, user.id, cardIndex);
+      await sb
+        .from("community_quiz_answers")
+        .update({ answer, correct })
+        .eq("session_id", sessionId)
+        .eq("user_id", user.id)
+        .eq("card_index", cardIndex);
     }
     return NextResponse.json({ ok: true, correct: Boolean(correct) });
   }

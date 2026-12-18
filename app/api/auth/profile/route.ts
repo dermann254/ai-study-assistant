@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { dbUpdate, dbSelectOne } from "@/lib/db";
 import { touchProgress } from "@/lib/user-data";
 
 export const runtime = "nodejs";
@@ -12,17 +12,6 @@ interface ProfileBody {
   cefrLevel?: string;
   bio?: string;
   isPublicProfile?: boolean;
-}
-
-interface UserRow {
-  id: string;
-  email: string | null;
-  display_name: string;
-  target_language: string;
-  cefr_level: string;
-  bio: string | null;
-  is_public_profile: number;
-  is_guest: number;
 }
 
 export async function GET(request: Request) {
@@ -39,7 +28,6 @@ export async function PATCH(request: Request) {
   const body = await readJson(request);
   if (!body.ok) return apiError(400, "invalid_json", "The request was not valid JSON.");
   const data = body.data as ProfileBody;
-  const db = getDb();
   const now = new Date().toISOString();
 
   const displayName = typeof data?.displayName === "string" ? data.displayName.trim() : undefined;
@@ -48,30 +36,28 @@ export async function PATCH(request: Request) {
   const bio = typeof data?.bio === "string" ? data.bio : undefined;
   const isPublicProfile = typeof data?.isPublicProfile === "boolean" ? (data.isPublicProfile ? 1 : 0) : undefined;
 
-  db.prepare(
-    `UPDATE users SET
-      display_name = COALESCE(?, display_name),
-      target_language = COALESCE(?, target_language),
-      cefr_level = COALESCE(?, cefr_level),
-      bio = COALESCE(?, bio),
-      is_public_profile = COALESCE(?, is_public_profile),
-      updated_at = ?
-     WHERE id = ?`,
-  ).run(displayName ?? null, targetLanguage ?? null, cefrLevel ?? null, bio ?? null, isPublicProfile ?? null, now, user.id);
+  const updateData: Record<string, any> = { updated_at: now };
+  if (displayName !== undefined) updateData.display_name = displayName;
+  if (targetLanguage !== undefined) updateData.target_language = targetLanguage;
+  if (cefrLevel !== undefined) updateData.cefr_level = cefrLevel;
+  if (bio !== undefined) updateData.bio = bio;
+  if (isPublicProfile !== undefined) updateData.is_public_profile = isPublicProfile;
 
-  const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(user.id) as unknown as UserRow;
+  await dbUpdate("users", updateData, "id", user.id);
+
+  const updated = await dbSelectOne("users", "*", "id", user.id);
   const nextUser = {
-    id: String(updated.id),
-    email: updated.email ? String(updated.email) : null,
-    displayName: String(updated.display_name),
-    targetLanguage: String(updated.target_language),
-    cefrLevel: String(updated.cefr_level),
-    bio: updated.bio ? String(updated.bio) : null,
-    isPublicProfile: Boolean(updated.is_public_profile),
-    isGuest: Boolean(updated.is_guest),
+    id: String(updated?.id ?? user.id),
+    email: updated?.email ? String(updated.email) : null,
+    displayName: String(updated?.display_name ?? ""),
+    targetLanguage: String(updated?.target_language ?? ""),
+    cefrLevel: String(updated?.cefr_level ?? ""),
+    bio: updated?.bio ? String(updated.bio) : null,
+    isPublicProfile: Boolean(updated?.is_public_profile),
+    isGuest: Boolean(updated?.is_guest),
   };
   if (targetLanguage || cefrLevel) {
-    touchProgress(nextUser.id, nextUser.targetLanguage, nextUser.cefrLevel);
+    await touchProgress(nextUser.id, nextUser.targetLanguage, nextUser.cefrLevel);
   }
   return NextResponse.json({ user: nextUser });
 }
