@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/stt": ["./lib/proto/**/*"],
     "/api/materials/guide": ["./node_modules/tesseract.js/**/*", "./node_modules/tesseract.js-core/**/*", ...PDF_RUNTIME_FILES],
-    "/api/materials/audio": PDF_RUNTIME_FILES,
+    "/api/materials/audio": ["./data/audio-manifest.json", ...PDF_RUNTIME_FILES],
     "/api/materials/page-image": PDF_RUNTIME_FILES,
     "/api/ocr": ["./node_modules/tesseract.js/**/*", "./node_modules/tesseract.js-core/**/*", ...PDF_RUNTIME_FILES],
   },
