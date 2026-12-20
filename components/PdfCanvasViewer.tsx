@@ -89,7 +89,14 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
       try {
         setError(null);
         setDocReady(false);
-        const task = pdfjsLib.getDocument({ url });
+        const task = pdfjsLib.getDocument({
+          url,
+          wasmUrl: "/pdf-wasm/",
+          cMapUrl: "/pdf-cmaps/",
+          cMapPacked: true,
+          standardFontDataUrl: "/pdf-standard_fonts/",
+          iccUrl: "/pdf-icc/",
+        });
         loadingTask = task;
         const pdf = await task.promise;
         if (cancelled) {
