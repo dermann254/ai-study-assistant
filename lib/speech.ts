@@ -4,7 +4,7 @@ import { VOICE_REGISTRY, getMagpieVoiceId, type VoiceGender } from "@/src/config
 import type { LanguageRef, SpeakResponse } from "@/lib/types";
 
 export const DEFAULT_TTS_BASE_URL = "https://877104f7-e885-42b9-8de8-f6e4c6303969.invocation.api.nvcf.nvidia.com";
-export const TTS_TIMEOUT_MS = 8_000;
+export const TTS_TIMEOUT_MS = 5_000;
 export const VOICES_TTL_MS = 60 * 60 * 1000;
 /** After a network failure, skip Magpie for a while so pages fall back fast. */
 export const MAGPIE_RETRY_AFTER_MS = 3 * 60 * 1000;

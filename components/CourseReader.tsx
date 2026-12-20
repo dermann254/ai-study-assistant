@@ -256,8 +256,20 @@ export function CourseReader({
             setGuideLoading(false);
             return;
           }
-          if (outputLanguage === "en") setEnglishGuideData(payload as StudyGuideResponse);
-          else setGuideData(payload as StudyGuideResponse);
+          if (outputLanguage === "en") {
+            setEnglishGuideData(payload as StudyGuideResponse);
+          } else {
+            setGuideData(payload as StudyGuideResponse);
+            const lateImage = pageImageRef.current;
+            if (!pageImage && lateImage && lateImage.pageNumber === targetPage && guideMetaRef.current) {
+              // The page image arrived while the first request was in flight.
+              // Ask once more with the image so the server can read the page.
+              guideMetaRef.current = { page: targetPage, usedImage: false };
+              window.setTimeout(() => {
+                if (requestIdRef.current === requestId) loadGuideRef.current?.(targetPage);
+              }, 0);
+            }
+          }
           setGuideLoading(false);
           return;
         } catch {
