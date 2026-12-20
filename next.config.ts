@@ -1,5 +1,11 @@
 import type { NextConfig } from "next";
 
+const PDF_RUNTIME_FILES = [
+  "./node_modules/pdf-parse/**/*",
+  "./node_modules/@napi-rs/canvas/**/*",
+  "./node_modules/@napi-rs/canvas-linux-x64-gnu/**/*",
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   agentRules: false,
@@ -8,9 +14,13 @@ const nextConfig: NextConfig = {
   },
   // Allow the embedded preview browser to load dev resources over both loopback hosts.
   allowedDevOrigins: ["127.0.0.1", "localhost"],
-  serverExternalPackages: ["@grpc/grpc-js", "@grpc/proto-loader"],
+  serverExternalPackages: ["@grpc/grpc-js", "@grpc/proto-loader", "pdf-parse", "@napi-rs/canvas"],
   outputFileTracingIncludes: {
     "/api/stt": ["./lib/proto/**/*"],
+    "/api/materials/guide": PDF_RUNTIME_FILES,
+    "/api/materials/audio": PDF_RUNTIME_FILES,
+    "/api/materials/page-image": PDF_RUNTIME_FILES,
+    "/api/ocr": PDF_RUNTIME_FILES,
   },
 };
 
