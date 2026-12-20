@@ -457,18 +457,8 @@ function resolveAudioFolder(source: LibrarySource): string | null {
   return null;
 }
 
-let audioManifestCache: Record<string, { folder: string; tracks: MaterialAudioTrack[] }> | null = null;
-function loadAudioManifest(): Record<string, { folder: string; tracks: MaterialAudioTrack[] }> {
-  if (audioManifestCache) return audioManifestCache;
-  try {
-    const manifestPath = path.join(process.cwd(), "data", "audio-manifest.json");
-    const raw = fs.readFileSync(manifestPath, "utf8");
-    audioManifestCache = JSON.parse(raw) as Record<string, { folder: string; tracks: MaterialAudioTrack[] }>;
-  } catch {
-    audioManifestCache = {};
-  }
-  return audioManifestCache;
-}
+import audioManifest from "@/lib/audio-manifest";
+const audioManifestCache: Record<string, { folder: string; tracks: MaterialAudioTrack[] }> = audioManifest as any;
 
 export function listAudioTracks(sourceId: string): { folder: string; tracks: MaterialAudioTrack[] } | null {
   const source = getSource(sourceId);
@@ -477,8 +467,7 @@ export function listAudioTracks(sourceId: string): { folder: string; tracks: Mat
   if (cached) return { folder: source.audio.folder, tracks: cached };
   const folderPath = resolveAudioFolder(source);
   if (!folderPath) {
-    const manifest = loadAudioManifest();
-    const entry = manifest[sourceId];
+    const entry = audioManifestCache[sourceId];
     if (entry) {
       audioCache.set(sourceId, entry.tracks);
       return { folder: entry.folder || source.audio.folder, tracks: entry.tracks };

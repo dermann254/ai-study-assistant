@@ -14,11 +14,7 @@ export async function GET(request: Request) {
     if (trackParam === null) {
       const listing = listAudioTracks(id);
       if (!listing) return apiError(404, "audio_not_found", "This book has no companion audio folder.");
-      const fs = await import("node:fs");
-      const path = await import("node:path");
-      const manifestPath = path.join(process.cwd(), "data", "audio-manifest.json");
-      const debug = { cwd: process.cwd(), manifestExists: fs.existsSync(manifestPath) };
-      return NextResponse.json({ ...listing, debug });
+      return NextResponse.json(listing);
     }
 
     const index = Number.parseInt(trackParam, 10);
