@@ -467,7 +467,7 @@ export function CourseReader({
           </div>
           <div className="relative flex min-h-[420px] items-center justify-center overflow-auto bg-[#525659] p-3 lg:min-h-[68vh]">
             <PdfCanvasViewer
-              url={`/api/materials/file?id=${encodeURIComponent(source.id)}`}
+              url={`/api/materials/file?id=${encodeURIComponent(source.file ?? source.id)}`}
               pageNumber={page}
               zoom={zoom}
               fitToWidth={fitToWidth}
