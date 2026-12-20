@@ -13,7 +13,8 @@ next-env.d.ts
 
 # Large directories
 study materials/
-data/
+data/app.db*
+data/users/
 .cache/
 *.log
 
