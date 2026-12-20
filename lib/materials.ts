@@ -457,13 +457,12 @@ function resolveAudioFolder(source: LibrarySource): string | null {
   return null;
 }
 
-const AUDIO_MANIFEST_FILE = path.join(process.cwd(), "data", "audio-manifest.json");
+import audioManifestJson from "../data/audio-manifest.json";
 let audioManifestCache: Record<string, { folder: string; tracks: MaterialAudioTrack[] }> | null = null;
 function loadAudioManifest(): Record<string, { folder: string; tracks: MaterialAudioTrack[] }> {
   if (audioManifestCache) return audioManifestCache;
   try {
-    const raw = fs.readFileSync(AUDIO_MANIFEST_FILE, "utf8");
-    audioManifestCache = JSON.parse(raw) as Record<string, { folder: string; tracks: MaterialAudioTrack[] }>;
+    audioManifestCache = audioManifestJson as Record<string, { folder: string; tracks: MaterialAudioTrack[] }>;
   } catch {
     audioManifestCache = {};
   }
