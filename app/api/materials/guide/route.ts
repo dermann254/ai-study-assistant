@@ -1,11 +1,23 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getSource } from "@/lib/library";
-import { getPageText } from "@/lib/materials";
+import { cleanPageText, getPageText, hasUsablePageText, withTimeout } from "@/lib/materials";
+import { visionOcrPage } from "@/lib/nvidia";
 import { createStudyGuide } from "@/lib/study-guide";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
+
+const OCR_TIMEOUT_MS = 90_000;
+const MAX_PAGE_IMAGE_CHARS = 3_000_000;
+
+function sanitizePageImage(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed.length > MAX_PAGE_IMAGE_CHARS) return null;
+  if (!/^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) return null;
+  return trimmed;
+}
 
 export async function POST(request: Request) {
   try {
@@ -14,7 +26,14 @@ export async function POST(request: Request) {
     }
     const body = await readJson(request);
     if (!body.ok) return apiError(400, "invalid_json", "The request was not valid JSON.");
-    const data = body.data as { sourceId?: string; page?: number; mode?: string; targetLanguage?: string; outputLanguage?: string };
+    const data = body.data as {
+      sourceId?: string;
+      page?: number;
+      mode?: string;
+      targetLanguage?: string;
+      outputLanguage?: string;
+      pageImage?: string;
+    };
 
     const sourceId = (data.sourceId ?? "").toString().trim();
     if (!sourceId) return apiError(400, "missing_source", "Provide a sourceId.");
@@ -26,18 +45,47 @@ export async function POST(request: Request) {
     const page = Math.min(Math.max(1, Number.isFinite(requestedPage) ? Math.trunc(requestedPage) : 1), totalPages);
     const mode = data.mode === "grammar" || data.mode === "quiz" ? data.mode : "guide";
 
-    const pageResult = await getPageText(sourceId, page, { allowOcr: true });
+    const pageImage = sanitizePageImage(data.pageImage);
+    const pageResult = await getPageText(sourceId, page, { allowOcr: !pageImage });
     if (!pageResult) return apiError(404, "page_not_found", "That page could not be read.");
+
+    let pageText = pageResult.text;
+    let textSource = pageResult.textSource;
+    let needsOcr = pageResult.needsOcr;
+    let warning = pageResult.warning;
+    let ocrUnavailable = pageResult.ocrUnavailable;
+
+    // When the server has no readable text layer for this page (a scanned book,
+    // or the PDF is not stored on the server), OCR the page image from the browser.
+    if (pageImage && !hasUsablePageText(pageText)) {
+      try {
+        const level = source.level && source.level !== "ALL" ? source.level : "B1";
+        const ocr = await withTimeout(visionOcrPage(pageImage, level), OCR_TIMEOUT_MS, "AI OCR took too long on this page.");
+        const ocrText = cleanPageText(ocr.text || ocr.topics.map((topic) => topic.text).join("\n\n"));
+        if (ocrText.trim()) {
+          pageText = ocrText;
+          textSource = "ocr";
+          needsOcr = false;
+          warning = undefined;
+          ocrUnavailable = false;
+        } else {
+          warning = "AI OCR did not find readable text on this page. You can retry this page.";
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "AI OCR could not read this page.";
+        warning = `${message} You can retry this page.`;
+      }
+    }
 
     const guide = await createStudyGuide({
       source,
       page,
       mode,
-      pageText: pageResult.text,
-      textSource: pageResult.textSource,
-      needsOcr: pageResult.needsOcr,
-      warning: pageResult.warning,
-      ocrUnavailable: pageResult.ocrUnavailable,
+      pageText,
+      textSource,
+      needsOcr,
+      warning,
+      ocrUnavailable,
       targetLanguage: data.targetLanguage,
       outputLanguage: data.outputLanguage === "en" ? "en" : "target",
     });

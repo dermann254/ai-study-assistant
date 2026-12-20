@@ -110,6 +110,34 @@ export function CourseReader({
   const requestIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const autoJumpedRef = useRef(false);
+  const pageImageRef = useRef<{ pageNumber: number; dataUrl: string } | null>(null);
+  const pageImageWaitersRef = useRef<Array<(image: { pageNumber: number; dataUrl: string } | null) => void>>([]);
+
+  const handlePageImage = useCallback((image: { pageNumber: number; dataUrl: string } | null) => {
+    pageImageRef.current = image;
+    const waiters = pageImageWaitersRef.current;
+    pageImageWaitersRef.current = [];
+    for (const resolve of waiters) resolve(image);
+  }, []);
+
+  const waitForPageImage = useCallback((targetPage: number, timeoutMs: number): Promise<string | null> => {
+    const current = pageImageRef.current;
+    if (current && current.pageNumber === targetPage) return Promise.resolve(current.dataUrl);
+    return new Promise((resolve) => {
+      let settled = false;
+      let timer = 0;
+      const finish = (dataUrl: string | null) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(dataUrl);
+      };
+      timer = window.setTimeout(() => finish(null), timeoutMs);
+      pageImageWaitersRef.current.push((image) => {
+        if (image && image.pageNumber === targetPage) finish(image.dataUrl);
+      });
+    });
+  }, []);
 
   const [guideData, setGuideData] = useState<StudyGuideResponse | null>(null);
   const [guideLoading, setGuideLoading] = useState(true);
@@ -156,6 +184,11 @@ export function CourseReader({
       setSpeechLoading(false);
       stopPlayback();
 
+      // The browser renders the PDF page, so send that image for OCR when the
+      // server cannot read the page text (for example scanned books in production).
+      const pageImage = await waitForPageImage(targetPage, 20000);
+      if (requestIdRef.current !== requestId) return;
+
       let lastMessage = "The AI study coach could not analyse this page.";
       for (let attempt = 0; attempt < 2; attempt += 1) {
         let timedOut = false;
@@ -167,7 +200,14 @@ export function CourseReader({
           const response = await fetch("/api/materials/guide", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sourceId: source.id, page: targetPage, mode: "guide", targetLanguage: targetLanguageName, outputLanguage }),
+            body: JSON.stringify({
+              sourceId: source.id,
+              page: targetPage,
+              mode: "guide",
+              targetLanguage: targetLanguageName,
+              outputLanguage,
+              ...(pageImage ? { pageImage } : {}),
+            }),
             signal: controller.signal,
             cache: "no-store",
           });
@@ -214,7 +254,7 @@ export function CourseReader({
       setGuideError(lastMessage);
       setGuideLoading(false);
     },
-    [source.id, targetLanguageName, setActivePanel, setGuideData, setGuideError, setGuideLoading, setQuizAnswers, setSpeaking, setSpeechError, setSpeechLoading],
+    [source.id, targetLanguageName, waitForPageImage, setActivePanel, setGuideData, setGuideError, setGuideLoading, setQuizAnswers, setSpeaking, setSpeechError, setSpeechLoading],
   );
 
   useEffect(() => {
@@ -472,6 +512,7 @@ export function CourseReader({
               zoom={zoom}
               fitToWidth={fitToWidth}
               onPageCount={(count) => setPdfPageCount(count)}
+              onPageImage={handlePageImage}
             />
           </div>
 

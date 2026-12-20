@@ -13,9 +13,10 @@ type Props = {
   fitToWidth: boolean;
   onPageCount?: (count: number) => void;
   onError?: (message: string) => void;
+  onPageImage?: (image: { pageNumber: number; dataUrl: string } | null) => void;
 };
 
-export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount, onError }: Props) {
+export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount, onError, onPageImage }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,11 +26,13 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
   const renderIdRef = useRef(0);
   const onPageCountRef = useRef(onPageCount);
   const onErrorRef = useRef(onError);
+  const onPageImageRef = useRef(onPageImage);
 
   useEffect(() => {
     onPageCountRef.current = onPageCount;
     onErrorRef.current = onError;
-  }, [onPageCount, onError]);
+    onPageImageRef.current = onPageImage;
+  }, [onPageCount, onError, onPageImage]);
 
   const renderPage = useCallback(
     async (targetPage: number) => {
@@ -41,6 +44,7 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
       renderTaskRef.current?.cancel();
       renderTaskRef.current = null;
       setError(null);
+      onPageImageRef.current?.(null);
 
       try {
         const page = await pdf.getPage(targetPage);
@@ -63,6 +67,9 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
         renderTaskRef.current = task;
         await task.promise;
         if (renderTaskRef.current === task) renderTaskRef.current = null;
+        if (renderIdRef.current !== renderId) return;
+        const dataUrl = snapshotCanvas(canvas);
+        if (dataUrl) onPageImageRef.current?.({ pageNumber: targetPage, dataUrl });
       } catch (err: unknown) {
         if (renderIdRef.current !== renderId || isCancellationError(err)) return;
         const msg = err instanceof Error ? err.message : "Could not render page.";
@@ -134,6 +141,25 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
       )}
     </div>
   );
+}
+
+function snapshotCanvas(canvas: HTMLCanvasElement): string | null {
+  if (!canvas.width || !canvas.height) return null;
+  try {
+    const maxDim = 1600;
+    const scale = Math.min(1, maxDim / Math.max(canvas.width, canvas.height));
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round(canvas.width * scale));
+    out.height = Math.max(1, Math.round(canvas.height * scale));
+    const ctx = out.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(canvas, 0, 0, out.width, out.height);
+    return out.toDataURL("image/jpeg", 0.82);
+  } catch {
+    return null;
+  }
 }
 
 function isCancellationError(err: unknown): boolean {
