@@ -1,9 +1,26 @@
 import fs from "node:fs";
+import path from "node:path";
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/http";
 import { dbSelectOne } from "@/lib/db";
 
 export const runtime = "nodejs";
+
+const MAPPING_FILE = path.join(process.cwd(), "scripts", "pdf-url-mapping.json");
+
+function resolveBlobUrl(fileName: string): string | null {
+  try {
+    const mapping = JSON.parse(fs.readFileSync(MAPPING_FILE, "utf8"));
+    if (Array.isArray(mapping)) {
+      for (const entry of mapping) {
+        if (entry?.fileName === fileName && entry?.url) return String(entry.url);
+      }
+    }
+  } catch {
+    // mapping file not available
+  }
+  return null;
+}
 
 async function serveFile(fileUrl: string, fileName: string, range: string | null) {
   const isHttp = fileUrl.startsWith("http://") || fileUrl.startsWith("https://");
@@ -96,10 +113,31 @@ export async function GET(request: Request) {
     const fileUrl = material.file_path;
     if (!fileUrl) return apiError(404, "pdf_not_found", "No PDF file path configured.");
 
+    // If the configured path is local but missing on serverless, fall back to
+    // a Vercel Blob URL from the upload mapping file.
+    const isHttp = fileUrl.startsWith("http://") || fileUrl.startsWith("https://");
+    let resolvedUrl = fileUrl;
+    if (!isHttp) {
+      try {
+        if (!fs.existsSync(fileUrl)) {
+          const blobUrl = resolveBlobUrl(material.file_name);
+          if (blobUrl) resolvedUrl = blobUrl;
+        }
+      } catch {
+        // ignore filesystem errors; fall through to serveFile which will 404
+      }
+    }
+
+    // For external storage URLs (R2, Supabase, Vercel Blob), redirect the
+    // browser directly so large PDFs are not buffered through Vercel.
+    if (resolvedUrl.startsWith("http://") || resolvedUrl.startsWith("https://")) {
+      return NextResponse.redirect(resolvedUrl);
+    }
+
     const range = request.headers.get("range");
 
     try {
-      return await serveFile(fileUrl, material.file_name, range);
+      return await serveFile(resolvedUrl, material.file_name, range);
     } catch {
       return apiError(502, "file_error", "Could not retrieve PDF from storage.");
     }
@@ -120,22 +158,24 @@ export async function HEAD(request: Request) {
   if (!fileUrl) return apiError(404, "pdf_not_found", "No PDF file path configured.");
 
   const isHttp = fileUrl.startsWith("http://") || fileUrl.startsWith("https://");
+  let resolvedUrl = fileUrl;
+  if (!isHttp) {
+    try {
+      if (!fs.existsSync(fileUrl)) {
+        const blobUrl = resolveBlobUrl(material.file_name);
+        if (blobUrl) resolvedUrl = blobUrl;
+      }
+    } catch {
+      // ignore filesystem errors
+    }
+  }
 
-  if (isHttp) {
-    const fileRes = await fetch(fileUrl, { method: "HEAD" });
-    if (!fileRes.ok) return apiError(502, "file_error", "Could not retrieve PDF metadata.");
-    return new Response(null, {
-      status: 200,
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${material.file_name}"`,
-        "Accept-Ranges": "bytes",
-        "Content-Length": fileRes.headers.get("content-length") || "0",
-      },
-    });
+  // For external storage URLs, redirect the browser directly.
+  if (resolvedUrl.startsWith("http://") || resolvedUrl.startsWith("https://")) {
+    return NextResponse.redirect(resolvedUrl);
   } else {
     try {
-      const stat = fs.statSync(fileUrl);
+      const stat = fs.statSync(resolvedUrl);
       return new Response(null, {
         status: 200,
         headers: {

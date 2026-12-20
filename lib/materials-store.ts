@@ -8,21 +8,40 @@ import type { LibrarySource, SourceSummary, Topic, TopicSummary } from "@/lib/ty
 const BUILTIN_ROOT = path.join(process.cwd(), "study materials");
 const AUDIO_EXTENSIONS = new Set([".mp3", ".wma", ".m4a", ".ogg", ".wav", ".aac", ".flac"]);
 
-const BLOB_URL_MAP: Record<string, string> = {
-  "B1-B2_Deutsch_Uebungen_Teil 1.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/B1-B2_Deutsch_Uebungen_Teil%201.pdf",
-  "B1-B2_Deutsch_Uebungen_Teil 2.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/B1-B2_Deutsch_Uebungen_Teil%202.pdf",
-  "B2-C1_Deutsch_Uebungen_Teil 1.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/B2-C1_Deutsch_Uebungen_Teil%201.pdf",
-  "B2-C1_Deutsch_Uebungen_Teil 2.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/B2-C1_Deutsch_Uebungen_Teil%202.pdf",
-  "C1-C2_Deutsch_Uebungen_Teil 1.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/C1-C2_Deutsch_Uebungen_Teil%201.pdf",
-  "C1-C2_Deutsch_Uebungen_Teil 2.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/C1-C2_Deutsch_Uebungen_Teil%202.pdf",
-  "C2-und-darueber-hinaus_Deutsch_Uebungen_Teil 1.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/C2-und-darueber-hinaus_Deutsch_Uebungen_Teil%201.pdf",
-  "C2-und-darueber-hinaus_Deutsch_Uebungen_Teil 2.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/C2-und-darueber-hinaus_Deutsch_Uebungen_Teil%202.pdf",
-  "A2-B1_Deutsch_Uebungen_Teil 2.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/A2-B1_Deutsch_Uebungen_Teil%202.pdf",
-  "German Grammar with 420 exercises with answers (4th edition).pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/German%20Grammar%20with%20420%20exercises%20with%20answers%20%284th%20edition%29.pdf",
-  "A2-B1_Deutsch-Übungen  Teil 1.pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/A2-B1_Deutsch-%C3%9Cbungen%20%20Teil%201.pdf",
-  "Treffpunkt_Deutsch_als_Zweitsprache_für_Alltag_und_Beruf_Übungsbuch (3).pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/Treffpunkt_Deutsch_als_Zweitsprache_f%C3%BCr_Alltag_und_Beruf_%C3%9Cbungsbuch%20%283%29.pdf",
-  "Treffpunkt_Deutsch_als_Zweitsprache_für_Alltag_und_Beruf_Übungsbuch (4).pdf": "https://wyaylpmrrb5unfte.public.blob.vercel-storage.com/pdfs/Treffpunkt_Deutsch_als_Zweitsprache_f%C3%BCr_Alltag_und_Beruf_%C3%9Cbungsbuch%20%284%29.pdf"
-};
+const MAPPING_FILE = path.join(process.cwd(), "scripts", "pdf-url-mapping.json");
+
+function loadBlobUrlMap(): Record<string, string> {
+  const hardcoded: Record<string, string> = {
+    "B1-B2_Deutsch_Uebungen_Teil 1.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/B1-B2_Deutsch_Uebungen_Teil_1.pdf",
+    "B1-B2_Deutsch_Uebungen_Teil 2.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/B1-B2_Deutsch_Uebungen_Teil_2.pdf",
+    "B2-C1_Deutsch_Uebungen_Teil 1.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/B2-C1_Deutsch_Uebungen_Teil_1.pdf",
+    "B2-C1_Deutsch_Uebungen_Teil 2.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/B2-C1_Deutsch_Uebungen_Teil_2.pdf",
+    "C1-C2_Deutsch_Uebungen_Teil 1.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/C1-C2_Deutsch_Uebungen_Teil_1.pdf",
+    "C1-C2_Deutsch_Uebungen_Teil 2.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/C1-C2_Deutsch_Uebungen_Teil_2.pdf",
+    "C2-und-darueber-hinaus_Deutsch_Uebungen_Teil 1.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/C2-und-darueber-hinaus_Deutsch_Uebungen_Teil_1.pdf",
+    "C2-und-darueber-hinaus_Deutsch_Uebungen_Teil 2.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/C2-und-darueber-hinaus_Deutsch_Uebungen_Teil_2.pdf",
+    "A2-B1_Deutsch_Uebungen_Teil 2.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/A2-B1_Deutsch_Uebungen_Teil_2.pdf",
+    "German Grammar with 420 exercises with answers (4th edition).pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/German_Grammar_with_420_exercises_with_answers_4th_edition_.pdf",
+    "A2-B1_Deutsch-Übungen  Teil 1.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/A2-B1_Deutsch-Ubungen_Teil_1.pdf",
+    "Treffpunkt_Deutsch_als_Zweitsprache_für_Alltag_und_Beruf_Übungsbuch (3).pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/Treffpunkt_Deutsch_als_Zweitsprache_fur_Alltag_und_Beruf_Ubungsbuch_3_.pdf",
+    "Treffpunkt_Deutsch_als_Zweitsprache_für_Alltag_und_Beruf_Übungsbuch (4).pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/Treffpunkt_Deutsch_als_Zweitsprache_fur_Alltag_und_Beruf_Ubungsbuch_4_.pdf"
+  };
+  try {
+    const mapping = JSON.parse(fs.readFileSync(MAPPING_FILE, "utf8"));
+    if (Array.isArray(mapping)) {
+      for (const entry of mapping) {
+        if (entry?.fileName && entry?.url) {
+          hardcoded[String(entry.fileName)] = String(entry.url);
+        }
+      }
+    }
+  } catch {
+    // mapping file not yet created; fall back to hardcoded entries
+  }
+  return hardcoded;
+}
+
+const BLOB_URL_MAP: Record<string, string> = loadBlobUrlMap();
 
 interface SyncJob {
   running: boolean;
