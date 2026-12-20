@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
+  Download,
   FileText,
   Headphones,
   LoaderCircle,
@@ -77,11 +78,26 @@ interface DownloadJob {
   currentTrack?: string;
   message: string;
   filePath?: string;
+  downloadUrl?: string;
   audioTrackCount?: number;
   error?: string;
   includeAudio: boolean;
   createdAt: number;
   updatedAt: number;
+}
+
+function fileHref(source: SourceSummary, download = false): string {
+  const id = source.file ?? source.id;
+  return `/api/materials/file?id=${encodeURIComponent(id)}${download ? "&download=1" : ""}`;
+}
+
+function triggerBrowserDownload(url: string): void {
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
 }
 
 function sectionOf(source: SourceSummary): LibrarySection {
@@ -163,6 +179,12 @@ export function LibraryClient({ configured }: { configured: boolean }) {
         if (!res.ok || !json.ok) throw new Error(json?.error?.message ?? "Download failed to start.");
         const job = json.job as DownloadJob;
         setDownloadJob(job);
+        if (job.downloadUrl) {
+          // Hosted app: start the browser download right away.
+          triggerBrowserDownload(job.downloadUrl);
+          return;
+        }
+        if (job.status === "done") return;
         startPolling(job.jobId);
       } catch (error) {
         setDownloadError(error instanceof Error ? error.message : "Download failed to start.");
@@ -545,9 +567,10 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                   <ul className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {matchingBooks.map((source) => (
                       <li key={source.id}>
+                        <div className="card flex flex-col transition hover:-translate-y-0.5 hover:shadow-hard">
                         <button
                           type="button"
-                          className="card group flex w-full items-start gap-4 p-4 text-left transition hover:-translate-y-0.5 hover:shadow-hard"
+                          className="group flex w-full flex-1 items-start gap-4 p-4 text-left"
                           onClick={() => void openReader(source.id, 1)}
                           aria-label={`Open ${source.title} in course reader`}
                         >
@@ -567,6 +590,19 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                             </span>
                           </span>
                         </button>
+                        <div className="flex items-center justify-between gap-2 border-t border-ink/15 px-4 py-2">
+                          <span className="text-xs text-ink-soft">PDF coursebook</span>
+                          <a
+                            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                            href={fileHref(source, true)}
+                            download
+                            aria-label={`Download ${source.title} PDF`}
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            Download PDF
+                          </a>
+                        </div>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -654,9 +690,10 @@ export function LibraryClient({ configured }: { configured: boolean }) {
               <ul className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {section.sources.map((source) => (
                   <li key={source.id}>
+                    <div className="card flex h-full flex-col transition hover:-translate-y-0.5 hover:shadow-hard">
                     <button
                       type="button"
-                      className="card group flex h-full w-full items-start gap-4 p-4 text-left transition hover:-translate-y-0.5 hover:shadow-hard"
+                      className="group flex w-full flex-1 items-start gap-4 p-4 text-left"
                       onClick={() => void openReader(source.id, 1)}
                       aria-label={`Open ${source.title} in course reader`}
                     >
@@ -702,6 +739,19 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                         </span>
                       </span>
                     </button>
+                    <div className="flex items-center justify-between gap-2 border-t border-ink/15 px-4 py-2">
+                      <span className="text-xs text-ink-soft">PDF coursebook</span>
+                      <a
+                        className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                        href={fileHref(source, true)}
+                        download
+                        aria-label={`Download ${source.title} PDF`}
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        Download PDF
+                      </a>
+                    </div>
+                    </div>
                   </li>
                 ))}
               </ul>

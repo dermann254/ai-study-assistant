@@ -4,8 +4,10 @@ import { VOICE_REGISTRY, getMagpieVoiceId, type VoiceGender } from "@/src/config
 import type { LanguageRef, SpeakResponse } from "@/lib/types";
 
 export const DEFAULT_TTS_BASE_URL = "https://877104f7-e885-42b9-8de8-f6e4c6303969.invocation.api.nvcf.nvidia.com";
-export const TTS_TIMEOUT_MS = 30_000;
+export const TTS_TIMEOUT_MS = 8_000;
 export const VOICES_TTL_MS = 60 * 60 * 1000;
+/** After a network failure, skip Magpie for a while so pages fall back fast. */
+export const MAGPIE_RETRY_AFTER_MS = 3 * 60 * 1000;
 export const MAX_CACHE_ENTRIES = 50;
 export const MAX_SPEECH_CHARS = 1900;
 const MAX_VOICE_TEXT_CHARS = 2000;
@@ -125,10 +127,14 @@ function ttsConfig() {
 const voiceCache = new Map<string, { expiresAt: number; voices: Record<string, string[]> }>();
 const speechCache = new Map<string, { wav: Buffer; voice: string | null }>();
 
+/** When Magpie fails with a network/timeout error, remember until when to skip it. */
+let magpieDownUntil = 0;
+
 /** Test hook: clear the in-memory caches. */
 export function clearSpeechCaches(): void {
   voiceCache.clear();
   speechCache.clear();
+  magpieDownUntil = 0;
 }
 
 function delay(ms: number): Promise<void> {
@@ -202,6 +208,11 @@ export async function synthesizeSpeech(options: {
   }
 
   const voices = await fetchVoices(baseUrl, apiKey);
+  if (Object.keys(voices).length === 0) {
+    // The voice list is the first call to the service. If it fails, the service
+    // is unreachable; do not wait for synthesis attempts too.
+    throw new SpeechError("Could not reach NVIDIA Magpie.", { status: 502, retryable: true });
+  }
   const voice = pickVoice(voices, options.locale, voiceOverride, options.gender ?? null);
   const cacheKey = createHash("sha256").update(`${options.locale}\u0000${voice ?? ""}\u0000${text}`).digest("hex");
   const cached = speechCache.get(cacheKey);
@@ -268,6 +279,10 @@ export async function makeSpeechResponse(text: string, language: LanguageRef, ge
   if (!config.apiKey) {
     return { audio: null, tts: "browser", ttsVoice: null, ttsFallback: "magpie_unavailable" };
   }
+  if (Date.now() < magpieDownUntil) {
+    // Magpie failed recently; answer immediately so the client uses the device voice.
+    return { audio: null, tts: "browser", ttsVoice: null, ttsFallback: "magpie_unavailable" };
+  }
   const mappedVoice = gender ? getMagpieVoiceId(language.code, gender) : null;
   const voiceOverride = config.voiceOverride ?? mappedVoice;
   try {
@@ -277,6 +292,7 @@ export async function makeSpeechResponse(text: string, language: LanguageRef, ge
       voiceOverride,
       gender: gender ?? null,
     });
+    magpieDownUntil = 0;
     return {
       audio: `data:audio/wav;base64,${wav.toString("base64")}`,
       tts: "magpie",
@@ -289,6 +305,8 @@ export async function makeSpeechResponse(text: string, language: LanguageRef, ge
         error instanceof Error ? error.message : "unknown error"
       }`,
     );
+    const retryable = error instanceof SpeechError ? error.retryable : true;
+    if (retryable) magpieDownUntil = Date.now() + MAGPIE_RETRY_AFTER_MS;
     return { audio: null, tts: "browser", ttsVoice: null, ttsFallback: "magpie_unavailable" };
   }
 }

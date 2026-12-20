@@ -528,6 +528,16 @@ export function getVoiceEntryOrOther(code: string | null | undefined): VoiceLang
   return getVoiceEntry(code) ?? REGISTRY_BY_CODE[OTHER_VOICE_CODE];
 }
 
+/** Find a registry entry by its English or native language name (case-insensitive). */
+export function findVoiceEntryByLanguageName(name: string | null | undefined): VoiceLanguageEntry | undefined {
+  if (!name) return undefined;
+  const wanted = name.trim().toLowerCase();
+  if (!wanted) return undefined;
+  return entries.find(
+    (entry) => entry.name.toLowerCase() === wanted || entry.nativeName.toLowerCase() === wanted,
+  );
+}
+
 /** True when NVIDIA Magpie TTS Multilingual supports this language code. */
 export function isMagpieSupported(code: string | null | undefined): boolean {
   return getVoiceEntry(code)?.magpieSupported === true;

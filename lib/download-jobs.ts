@@ -27,6 +27,8 @@ export interface DownloadJob {
   currentTrack?: string;
   message: string;
   filePath?: string;
+  /** Set when the hosted app can only hand back a direct browser download. */
+  downloadUrl?: string;
   audioTrackCount?: number;
   error?: string;
   includeAudio: boolean;

@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
   FileText,
   Headphones,
   HelpCircle,
@@ -24,6 +25,7 @@ import { useLanguageContext } from "@/lib/language-context";
 import { ShadowingStudio } from "@/components/ShadowingStudio";
 import { PdfCanvasViewer } from "@/components/PdfCanvasViewer";
 import { speakText, stopPlayback } from "@/lib/speech-client";
+import { findVoiceEntryByLanguageName } from "@/src/config/voices";
 import type {
   MaterialAudioTrack,
   SourceSummary,
@@ -73,6 +75,14 @@ export function CourseReader({
   const language = useLanguageContext();
   const voiceGender = language.voiceGender;
   const targetLanguageName = language.resolveLanguage().name;
+  // Speak the book's own language, not the app's selected language.
+  const bookEntry =
+    findVoiceEntryByLanguageName(source.targetLanguage) ??
+    findVoiceEntryByLanguageName(source.badges?.find((badge) => badge !== "ALL LEVELS"));
+  const bookLanguage = bookEntry
+    ? { code: bookEntry.code, name: bookEntry.name, locale: bookEntry.locale }
+    : language.resolveLanguage();
+  const bookLanguageName = bookLanguage.name;
   const initialTotalPages = Math.max(1, source.pageCount || 1);
   const [page, setPage] = useState(() => clampPage(initialPage, initialTotalPages));
   const [pageInput, setPageInput] = useState(() => String(clampPage(initialPage, initialTotalPages)));
@@ -136,16 +146,20 @@ export function CourseReader({
     return new Promise((resolve) => {
       let settled = false;
       let timer = 0;
+      const waiters = pageImageWaitersRef.current;
+      const waiter = (image: { pageNumber: number; dataUrl: string } | null) => {
+        if (image && image.pageNumber === targetPage) finish(image.dataUrl);
+      };
       const finish = (dataUrl: string | null) => {
         if (settled) return;
         settled = true;
         window.clearTimeout(timer);
+        const index = waiters.indexOf(waiter);
+        if (index >= 0) waiters.splice(index, 1);
         resolve(dataUrl);
       };
       timer = window.setTimeout(() => finish(null), timeoutMs);
-      pageImageWaitersRef.current.push((image) => {
-        if (image && image.pageNumber === targetPage) finish(image.dataUrl);
-      });
+      waiters.push(waiter);
     });
   }, []);
 
@@ -183,8 +197,7 @@ export function CourseReader({
     async (targetPage: number, outputLanguage: "target" | "en" = "target") => {
       const requestId = ++requestIdRef.current;
       abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
+      abortRef.current = null;
       setGuideLoading(true);
       setGuideError(null);
       setActivePanel(null);
@@ -196,12 +209,14 @@ export function CourseReader({
 
       // The browser renders the PDF page, so send that image for OCR when the
       // server cannot read the page text (for example scanned books in production).
-      const pageImage = await waitForPageImage(targetPage, 45000);
+      const pageImage = await waitForPageImage(targetPage, 9000);
       if (requestIdRef.current !== requestId) return;
       guideMetaRef.current = { page: targetPage, usedImage: Boolean(pageImage) };
 
       let lastMessage = "The AI study coach could not analyse this page.";
       for (let attempt = 0; attempt < 2; attempt += 1) {
+        const controller = new AbortController();
+        abortRef.current = controller;
         let timedOut = false;
         const timeout = window.setTimeout(() => {
           timedOut = true;
@@ -349,7 +364,7 @@ export function CourseReader({
     try {
       const used = await speakText({
         text: text.slice(0, 1200),
-        language: { code: "de", name: "German", locale: "de-DE" },
+        language: bookLanguage,
         gender: voiceGender,
         onEnd: () => setSpeaking(false),
       });
@@ -436,7 +451,7 @@ export function CourseReader({
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-soft">
             <span className="tag">
               <FileText className="h-3 w-3" aria-hidden="true" />
-              {source.pageCount} pages
+              {pdfPageCount > 0 || source.pageCount > 1 ? `${totalPages} pages` : "Loading pages…"}
             </span>
             {source.audio ? (
               <span className="tag">
@@ -446,6 +461,14 @@ export function CourseReader({
                   : `${source.audio.trackCount} audio files`}
               </span>
             ) : null}
+            <a
+              className="btn btn-secondary btn-sm"
+              href={`/api/materials/file?id=${encodeURIComponent(source.file ?? source.id)}&download=1`}
+              download
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Download PDF
+            </a>
           </div>
         </div>
       </div>
@@ -844,7 +867,7 @@ export function CourseReader({
                     </button>
                   </div>
                   <p className="mt-1.5 text-[0.7rem] text-ink-soft">
-                    Dialogue playback uses your selected {voiceGender === "male" ? "male" : "female"} German voice.
+                    Dialogue playback uses your selected {voiceGender === "male" ? "male" : "female"} {bookLanguageName} voice.
                   </p>
                 </div>
 
@@ -947,7 +970,7 @@ export function CourseReader({
                     </div>
                     <p className="mt-1 text-[0.7rem] text-ink-soft">
                       <Volume2 className="mr-1 inline h-3 w-3" aria-hidden="true" />
-                      German voice: {voiceGender === "male" ? "Male" : "Female"}
+                      {bookLanguageName} voice: {voiceGender === "male" ? "Male" : "Female"}
                     </p>
                     {speechError ? (
                       <p className="mt-2 text-xs font-medium text-coral-deep" role="status">
@@ -979,7 +1002,7 @@ export function CourseReader({
                       <p className="mt-3 text-xs text-ink-soft">No dialogue was found on this page.</p>
                     )}
                     {dialogueLines.length > 0 ? (
-                      <ShadowingStudio text={dialogueLines.map((line) => line.line).join(" ")} />
+                      <ShadowingStudio text={dialogueLines.map((line) => line.line).join(" ")} language={bookLanguage} />
                     ) : null}
                   </div>
                 ) : null}

@@ -163,30 +163,107 @@ function deviceVoiceGender(voice: SpeechSynthesisVoice): VoiceGender | null {
   return null;
 }
 
-/** Exact locale match, then primary language, else the default voice. Prefer the requested gender when known. */
+/**
+ * Rough quality score for a device voice. Online/natural/neural voices sound
+ * much better than old local desktop voices, so they get a higher score.
+ */
+function voiceQualityScore(voice: SpeechSynthesisVoice): number {
+  const name = (voice.name || "").toLowerCase();
+  let score = 0;
+  if (/natural|neural/.test(name)) score += 6;
+  if (/enhanced|premium|studio/.test(name)) score += 4;
+  if (/online|cloud/.test(name)) score += 3;
+  if (/google/.test(name)) score += 3;
+  if (/wavenet|journey|chirp|nova/.test(name)) score += 3;
+  if (/desktop|compact/.test(name)) score -= 2;
+  if (/espeak|festival|pico/.test(name)) score -= 5;
+  return score;
+}
+
+/**
+ * Pick the best device voice for a locale and gender. Voices for the requested
+ * language come first; exact locale and gender match add score, and natural /
+ * online voices beat old robotic desktop voices.
+ */
 export function pickDeviceVoice(
   voices: SpeechSynthesisVoice[],
   locale: string | null,
   gender?: VoiceGender | null,
 ): SpeechSynthesisVoice | null {
   if (voices.length === 0) return null;
-  let pool = voices;
   const wanted = locale ? normalizeLang(locale) : null;
-  if (wanted) {
-    const primary = wanted.split("-")[0];
+  const primary = wanted ? wanted.split("-")[0] : null;
+  let pool = voices;
+  if (primary) {
     const sameLanguage = voices.filter((voice) => normalizeLang(voice.lang || "").split("-")[0] === primary);
     if (sameLanguage.length > 0) pool = sameLanguage;
   }
-  const exact = wanted ? pool.find((voice) => normalizeLang(voice.lang || "") === wanted) : undefined;
-  if (gender) {
-    const gendered = pool.filter((voice) => deviceVoiceGender(voice) === gender);
-    if (gendered.length > 0) {
-      if (exact && gendered.includes(exact)) return exact;
-      const exactGendered = wanted ? gendered.find((voice) => normalizeLang(voice.lang || "") === wanted) : undefined;
-      return exactGendered ?? gendered[0];
+  const score = (voice: SpeechSynthesisVoice): number => {
+    let total = 0;
+    const lang = normalizeLang(voice.lang || "");
+    if (wanted && lang === wanted) total += 30;
+    else if (primary && lang.split("-")[0] === primary) total += 8;
+    if (gender) {
+      const voiceGender = deviceVoiceGender(voice);
+      if (voiceGender === gender) total += 15;
+      else if (voiceGender && voiceGender !== gender) total -= 8;
+    }
+    if (voice.default) total += 1;
+    return total + voiceQualityScore(voice);
+  };
+  let best = pool[0] ?? null;
+  let bestScore = best ? score(best) : Number.NEGATIVE_INFINITY;
+  for (const voice of pool.slice(1)) {
+    const nextScore = score(voice);
+    if (nextScore > bestScore) {
+      best = voice;
+      bestScore = nextScore;
     }
   }
-  return exact ?? pool.find((voice) => voice.default) ?? pool[0] ?? null;
+  return best;
+}
+
+/**
+ * Split text into short pieces for browser speech. Chrome cuts off long
+ * utterances, so longer text is spoken piece by piece at sentence boundaries.
+ */
+export function splitForBrowserSpeech(text: string, maxChars = 170): string[] {
+  const cleaned = text.replace(/\s+/g, " ").trim();
+  if (!cleaned) return [];
+  if (cleaned.length <= maxChars) return [cleaned];
+  const sentences = cleaned.match(/[^.!?…。！？]+[.!?…。！？]*/g) ?? [cleaned];
+  const chunks: string[] = [];
+  let current = "";
+  const push = (piece: string) => {
+    const trimmed = piece.trim();
+    if (trimmed) chunks.push(trimmed);
+  };
+  for (const sentence of sentences) {
+    const s = sentence.trim();
+    if (!s) continue;
+    if ((current ? `${current} ${s}` : s).length <= maxChars) {
+      current = current ? `${current} ${s}` : s;
+      continue;
+    }
+    if (current) {
+      push(current);
+      current = "";
+    }
+    if (s.length <= maxChars) {
+      current = s;
+      continue;
+    }
+    let rest = s;
+    while (rest.length > maxChars) {
+      let cut = rest.lastIndexOf(" ", maxChars);
+      if (cut < Math.floor(maxChars * 0.4)) cut = maxChars;
+      push(rest.slice(0, cut));
+      rest = rest.slice(cut).trim();
+    }
+    current = rest;
+  }
+  push(current);
+  return chunks;
 }
 
 /**
@@ -217,8 +294,15 @@ export async function speakInBrowser(
     return "unavailable";
   }
 
+  const chunks = splitForBrowserSpeech(trimmed);
+  if (chunks.length === 0) {
+    options.onEnd?.();
+    return "unavailable";
+  }
+
   const synth = window.speechSynthesis;
   let finished = false;
+  let index = 0;
   const finish = () => {
     if (finished) return;
     finished = true;
@@ -227,16 +311,35 @@ export async function speakInBrowser(
   };
   activeFinish = finish;
 
+  const speakNext = () => {
+    if (finished) return;
+    if (index >= chunks.length) {
+      finish();
+      return;
+    }
+    const chunk = chunks[index];
+    index += 1;
+    try {
+      const utterance = new SpeechSynthesisUtterance(chunk);
+      utterance.voice = voice;
+      utterance.lang = locale || voice.lang || "en-US";
+      utterance.rate = options.rate ?? 1;
+      utterance.pitch = 1;
+      utterance.onend = () => {
+        if (finished) return;
+        if (index < chunks.length) speakNext();
+        else finish();
+      };
+      utterance.onerror = finish;
+      synth.speak(utterance);
+    } catch {
+      finish();
+    }
+  };
+
   try {
-    const utterance = new SpeechSynthesisUtterance(trimmed);
-    utterance.voice = voice;
-    utterance.lang = locale || voice.lang || "en-US";
-    utterance.rate = options.rate ?? 1;
-    utterance.pitch = 1;
-    utterance.onend = finish;
-    utterance.onerror = finish;
     synth.cancel();
-    synth.speak(utterance);
+    speakNext();
     return "started";
   } catch {
     finish();
@@ -328,6 +431,8 @@ export async function speakText({
         language: langRef,
         ...(gender ? { gender } : {}),
       }),
+      // Do not let a slow speech service block the device voice.
+      signal: AbortSignal.timeout(20_000),
     });
     if (response.ok) {
       const data = (await response.json()) as TtsApiResponse | null;
