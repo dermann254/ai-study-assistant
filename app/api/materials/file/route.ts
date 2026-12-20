@@ -299,11 +299,18 @@ export async function GET(request: Request) {
       return NextResponse.redirect(fileUrl);
     }
 
-    // Open coursebooks (ids like open_oer-11) live on archive.org, which has no
-    // CORS headers for the browser PDF viewer. Stream them through this route;
-    // Range requests pass through so the viewer fetches only the bytes it needs.
+    // Open coursebooks (ids like open_oer-11). Serve from R2 when the PDF has
+    // been uploaded there, so pdf.js reads byte ranges straight from the CDN.
+    // Fall back to streaming archive.org when no R2 copy exists yet.
     const openBook = resolveOpenCoursebook(id);
     if (openBook) {
+      const r2Url = URL_MAP.get(openBook.fileName);
+      if (r2Url) {
+        if (download) {
+          return await proxyDownloadFromCdn(r2Url, openBook.fileName);
+        }
+        return NextResponse.redirect(r2Url);
+      }
       return await proxyExternalPdf(openBook.url, request, {
         downloadFileName: download ? openBook.fileName : null,
       });
@@ -342,6 +349,23 @@ export async function HEAD(request: Request) {
 
     const openBook = resolveOpenCoursebook(id);
     if (openBook) {
+      const r2Url = URL_MAP.get(openBook.fileName);
+      if (r2Url) {
+        try {
+          const upstream = await upstreamFetch(r2Url, { method: "HEAD" });
+          const headers = new Headers({
+            "Content-Type": "application/pdf",
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "public, max-age=3600",
+          });
+          const contentLength = upstream.headers.get("content-length");
+          if (contentLength) headers.set("Content-Length", contentLength);
+          await upstream.body?.cancel().catch(() => {});
+          return new Response(null, { status: upstream.ok ? 200 : upstream.status, headers });
+        } catch {
+          return NextResponse.redirect(r2Url);
+        }
+      }
       return await proxyExternalPdf(openBook.url, request, { headOnly: true });
     }
 
