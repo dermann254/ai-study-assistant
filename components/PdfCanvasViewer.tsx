@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as pdfjsLib from "pdfjs-dist";
 
 // Configure worker URL for Next.js
@@ -23,6 +23,40 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
   const docRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
   const renderCancellationRef = useRef<{ cancel: () => void } | null>(null);
 
+  const renderPage = useCallback(async (pageNumberArg: number) => {
+    const pdf = docRef.current;
+    if (!pdf) return;
+    let cancelled = false;
+    try {
+      const page = await pdf.getPage(pageNumberArg);
+      if (cancelled) return;
+      const dpr = window.devicePixelRatio || 1;
+      let scale = zoom;
+      if (fitToWidth && containerRef.current) {
+        const baseViewport = page.getViewport({ scale: 1 });
+        const width = containerRef.current.clientWidth || baseViewport.width;
+        scale = (width / baseViewport.width) * dpr;
+      }
+      const viewport = page.getViewport({ scale });
+      const canvas = canvasRef.current!;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      canvas.style.width = `${Math.floor(viewport.width / dpr)}px`;
+      canvas.style.height = `${Math.floor(viewport.height / dpr)}px`;
+      const renderTask = page.render({ canvasContext: ctx, viewport });
+      await renderTask.promise;
+      if (!cancelled) setLoading(false);
+    } catch (err: unknown) {
+      if (cancelled || isCancellationError(err)) return;
+      const msg = err instanceof Error ? err.message : "Could not render page.";
+      setError(msg);
+      onError?.(msg);
+      setLoading(false);
+    }
+  }, [docRef.current, pageNumber, zoom, fitToWidth]);
+
   useEffect(() => {
     let cancelled = false;
     let loadingTask: pdfjsLib.PDFDocumentProxy | null = null;
@@ -41,7 +75,7 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
         docRef.current = pdf;
         if (onPageCount) onPageCount(pdf.numPages);
         setLoading(false);
-        await renderPage(pdf, pageNumber);
+        await renderPage(pageNumber);
       } catch (err: unknown) {
         if (cancelled) return;
         if (!isCancellationError(err)) {
@@ -59,48 +93,7 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
       cancelled = true;
       if (loadingTask) loadingTask.destroy();
     };
-  }, [url]);
-
-  useEffect(() => {
-    if (!docRef.current) return;
-    let cancelled = false;
-
-    async function renderPage() {
-      try {
-        const page = await docRef.current!.getPage(pageNumber);
-        const dpr = window.devicePixelRatio || 1;
-        let scale = zoom;
-        if (fitToWidth && containerRef.current) {
-          const baseViewport = page.getViewport({ scale: 1 });
-          const width = containerRef.current.clientWidth || baseViewport.width;
-          scale = (width / baseViewport.width) * dpr;
-        }
-        const viewport = page.getViewport({ scale });
-        const canvas = canvasRef.current!;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        canvas.style.width = `${Math.floor(viewport.width / dpr)}px`;
-        canvas.style.height = `${Math.floor(viewport.height / dpr)}px`;
-        const renderTask = page.render({ canvasContext: ctx, viewport });
-        await renderTask.promise;
-        setLoading(false);
-      } catch (err: unknown) {
-        if (cancelled || isCancellationError(err)) return;
-        const msg = err instanceof Error ? err.message : "Could not render page.";
-        setError(msg);
-        onError?.(msg);
-        setLoading(false);
-      }
-    }
-
-    void renderPage();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [pageNumber, zoom, fitToWidth, docRef.current]);
+  }, [url, renderPage]);
 
   return (
     <div ref={containerRef} className="relative flex min-h-[420px] w-full items-center justify-center overflow-auto bg-[#525659] p-3 lg:min-h-[68vh]">
