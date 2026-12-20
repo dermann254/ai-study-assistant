@@ -4,9 +4,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { Readable } from "node:stream";
 import { PDFParse } from "pdf-parse";
-import { isAiConfigured } from "@/lib/ai";
 import { getSource } from "@/lib/library";
-import { visionOcrPage } from "@/lib/nvidia";
+import { ocrPageImage } from "@/lib/ocr";
 import { findPdfFileInDir, normalizePdfName } from "@/lib/pdf-utils";
 import type { LibrarySource, MaterialAudioTrack } from "@/lib/types";
 
@@ -270,19 +269,6 @@ export async function getPageText(
     };
   }
 
-  if (!isAiConfigured()) {
-    return {
-      sourceId,
-      page,
-      totalPages,
-      text: nativeText,
-      textSource: nativeText ? "native" : "none",
-      needsOcr: true,
-      ocrUnavailable: true,
-      warning: "This page is a scanned image. Add NVIDIA_API_KEY to read it with AI OCR.",
-    };
-  }
-
   try {
     const cachedParser = await loadParser(source);
     const shot = await withTimeout(
@@ -309,7 +295,7 @@ export async function getPageText(
       };
     }
     const level = source.level && source.level !== "ALL" ? source.level : "B1";
-    const ocr = await withTimeout(visionOcrPage(pageImage.dataUrl, level), OCR_TIMEOUT_MS, "AI OCR took too long on this page.");
+    const ocr = await withTimeout(ocrPageImage(pageImage.dataUrl, source.targetLanguage || "German"), OCR_TIMEOUT_MS, "AI OCR took too long on this page.");
     const ocrText = cleanPageText(ocr.text || ocr.topics.map((topic) => topic.text).join("\n\n"));
     if (!ocrText.trim()) {
       return {
@@ -471,13 +457,34 @@ function resolveAudioFolder(source: LibrarySource): string | null {
   return null;
 }
 
+const AUDIO_MANIFEST_FILE = path.join(process.cwd(), "data", "audio-manifest.json");
+let audioManifestCache: Record<string, { folder: string; tracks: MaterialAudioTrack[] }> | null = null;
+function loadAudioManifest(): Record<string, { folder: string; tracks: MaterialAudioTrack[] }> {
+  if (audioManifestCache) return audioManifestCache;
+  try {
+    const raw = fs.readFileSync(AUDIO_MANIFEST_FILE, "utf8");
+    audioManifestCache = JSON.parse(raw) as Record<string, { folder: string; tracks: MaterialAudioTrack[] }>;
+  } catch {
+    audioManifestCache = {};
+  }
+  return audioManifestCache;
+}
+
 export function listAudioTracks(sourceId: string): { folder: string; tracks: MaterialAudioTrack[] } | null {
   const source = getSource(sourceId);
   if (!source || !source.audio) return null;
   const cached = audioCache.get(sourceId);
   if (cached) return { folder: source.audio.folder, tracks: cached };
   const folderPath = resolveAudioFolder(source);
-  if (!folderPath) return { folder: source.audio.folder, tracks: [] };
+  if (!folderPath) {
+    const manifest = loadAudioManifest();
+    const entry = manifest[sourceId];
+    if (entry) {
+      audioCache.set(sourceId, entry.tracks);
+      return { folder: entry.folder || source.audio.folder, tracks: entry.tracks };
+    }
+    return { folder: source.audio.folder, tracks: [] };
+  }
   const files = collectAudioFiles(folderPath).sort((a, b) =>
     a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }),
   );

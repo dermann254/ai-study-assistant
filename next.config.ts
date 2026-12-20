@@ -14,13 +14,13 @@ const nextConfig: NextConfig = {
   },
   // Allow the embedded preview browser to load dev resources over both loopback hosts.
   allowedDevOrigins: ["127.0.0.1", "localhost"],
-  serverExternalPackages: ["@grpc/grpc-js", "@grpc/proto-loader", "pdf-parse", "@napi-rs/canvas"],
+  serverExternalPackages: ["@grpc/grpc-js", "@grpc/proto-loader", "pdf-parse", "@napi-rs/canvas", "tesseract.js", "tesseract.js-core"],
   outputFileTracingIncludes: {
     "/api/stt": ["./lib/proto/**/*"],
-    "/api/materials/guide": PDF_RUNTIME_FILES,
+    "/api/materials/guide": ["./node_modules/tesseract.js/**/*", "./node_modules/tesseract.js-core/**/*", ...PDF_RUNTIME_FILES],
     "/api/materials/audio": PDF_RUNTIME_FILES,
     "/api/materials/page-image": PDF_RUNTIME_FILES,
-    "/api/ocr": PDF_RUNTIME_FILES,
+    "/api/ocr": ["./node_modules/tesseract.js/**/*", "./node_modules/tesseract.js-core/**/*", ...PDF_RUNTIME_FILES],
   },
 };
 

@@ -1,16 +1,15 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getSource } from "@/lib/library";
-import { cleanPageText, getPageText, hasUsablePageText, withTimeout } from "@/lib/materials";
-import { visionOcrPage } from "@/lib/nvidia";
+import { cleanPageText, getPageText, hasUsablePageText } from "@/lib/materials";
 import { createStudyGuide } from "@/lib/study-guide";
+import { ocrPageImage } from "@/lib/ocr";
 import { OPEN_COURSEBOOKS } from "@/src/config/openCoursebooks";
 import type { LibrarySource } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-const OCR_TIMEOUT_MS = 90_000;
 const MAX_PAGE_IMAGE_CHARS = 3_000_000;
 
 /** Open coursebooks (ids like open_oer-11) are not in data/library.json. */
@@ -84,10 +83,9 @@ export async function POST(request: Request) {
     if (pageImage && !hasUsablePageText(pageText)) {
       try {
         const level = source.level && source.level !== "ALL" ? source.level : "B1";
-        const ocr = await withTimeout(visionOcrPage(pageImage, level), OCR_TIMEOUT_MS, "AI OCR took too long on this page.");
-        const ocrText = cleanPageText(ocr.text || ocr.topics.map((topic) => topic.text).join("\n\n"));
-        if (ocrText.trim()) {
-          pageText = ocrText;
+        const ocr = await ocrPageImage(pageImage, source.targetLanguage || data.targetLanguage || "German");
+        pageText = cleanPageText(ocr.text || ocr.topics.map((topic) => topic.text).join("\n\n"));
+        if (pageText) {
           textSource = "ocr";
           needsOcr = false;
           warning = undefined;

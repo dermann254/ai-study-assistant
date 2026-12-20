@@ -309,13 +309,13 @@ export async function roleplayTurn(params: {
   };
 }
 
-export async function visionOcrPage(imageDataUrl: string, level = "B1"): Promise<OcrPageResult> {
+export async function visionOcrPage(imageDataUrl: string, level = "B1", languageName = "German"): Promise<OcrPageResult> {
   const imagePart = { type: "image_url", image_url: { url: imageDataUrl } };
   const messages = [
     {
       role: "system",
       content:
-        "You are a language tutor and OCR assistant. Transcribe all ${languageName} text on the textbook page accurately, including dialogues and exercises. Describe any illustrations or photos for speaking roleplay scenarios. Return only JSON with keys text, topics, scene, vocabulary. text: full transcribed ${languageName} text of the page. topics: array of 1-3 objects {title, text} grouping the page into topic chunks. scene: short English description of illustrations/photos. vocabulary: array of 5-8 words from the page in ${languageName}. Keep it friendly and level-appropriate.",
+        `You are a language tutor and OCR assistant. Transcribe all ${languageName} text on the textbook page accurately, including dialogues and exercises. Describe any illustrations or photos for speaking roleplay scenarios. Return only JSON with keys text, topics, scene, vocabulary. text: full transcribed ${languageName} text of the page. topics: array of 1-3 objects {title, text} grouping the page into topic chunks. scene: short English description of illustrations/photos. vocabulary: array of 5-8 words from the page in ${languageName}. Keep it friendly and level-appropriate.`,
     },
     {
       role: "user",

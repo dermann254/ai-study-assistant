@@ -23,7 +23,7 @@ type Props = {
   fitToWidth: boolean;
   onPageCount?: (count: number) => void;
   onError?: (message: string) => void;
-  onPageImage?: (image: { pageNumber: number; dataUrl: string } | null) => void;
+  onPageImage?: (image: { pageNumber: number; dataUrl: string }) => void;
 };
 
 /**
@@ -99,13 +99,11 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
   const renderIdRef = useRef(0);
   const onPageCountRef = useRef(onPageCount);
   const onErrorRef = useRef(onError);
-  const onPageImageRef = useRef(onPageImage);
 
   useEffect(() => {
     onPageCountRef.current = onPageCount;
     onErrorRef.current = onError;
-    onPageImageRef.current = onPageImage;
-  }, [onPageCount, onError, onPageImage]);
+  }, [onPageCount, onError]);
 
   const renderPage = useCallback(
     async (targetPage: number) => {
@@ -117,14 +115,13 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
       renderTaskRef.current?.cancel();
       renderTaskRef.current = null;
       setError(null);
-      onPageImageRef.current?.(null);
 
       try {
         const page = await pdf.getPage(targetPage);
         if (renderIdRef.current !== renderId || docRef.current !== pdf || canvasRef.current !== canvas) return;
 
-        const dpr = window.devicePixelRatio || 1;
-        let scale = zoom;
+        const dpr = Math.max(window.devicePixelRatio || 1, 2);
+        let scale = zoom * dpr;
         if (fitToWidth && containerRef.current) {
           const baseViewport = page.getViewport({ scale: 1 });
           const width = containerRef.current.clientWidth || baseViewport.width;
@@ -142,7 +139,7 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
         if (renderTaskRef.current === task) renderTaskRef.current = null;
         if (renderIdRef.current !== renderId) return;
         const dataUrl = snapshotCanvas(canvas);
-        if (dataUrl) onPageImageRef.current?.({ pageNumber: targetPage, dataUrl });
+        if (dataUrl) onPageImage?.({ pageNumber: targetPage, dataUrl });
       } catch (err: unknown) {
         if (renderIdRef.current !== renderId || isCancellationError(err)) return;
         const msg = err instanceof Error ? err.message : "Could not render page.";
@@ -150,7 +147,7 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
         onErrorRef.current?.(msg);
       }
     },
-    [zoom, fitToWidth]
+    [zoom, fitToWidth, onPageImage]
   );
 
   // Load the PDF document. Reload only when the URL changes.
@@ -242,11 +239,11 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
   );
 }
 
+/** Small JPEG of the rendered page for the study coach OCR request. */
 function snapshotCanvas(canvas: HTMLCanvasElement): string | null {
   if (!canvas.width || !canvas.height) return null;
   try {
-    const maxDim = 1600;
-    const scale = Math.min(1, maxDim / Math.max(canvas.width, canvas.height));
+    const scale = Math.min(1, 1600 / Math.max(canvas.width, canvas.height));
     const out = document.createElement("canvas");
     out.width = Math.max(1, Math.round(canvas.width * scale));
     out.height = Math.max(1, Math.round(canvas.height * scale));

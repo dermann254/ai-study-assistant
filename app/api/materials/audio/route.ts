@@ -22,7 +22,14 @@ export async function GET(request: Request) {
       return apiError(400, "bad_track", "Track index must be a positive number.");
     }
     const file = getAudioTrackFile(id, index);
-    if (!file) return apiError(404, "track_not_found", "That companion audio track was not found.");
+    if (!file) {
+      const listing = listAudioTracks(id);
+      const track = listing?.tracks[index];
+      if (track?.url && /^https?:\/\//.test(track.url)) {
+        return NextResponse.redirect(track.url, 302);
+      }
+      return apiError(404, "track_not_found", "That companion audio track was not found.");
+    }
 
     const range = parseByteRange(request.headers.get("range"), file.size);
     if (range === "invalid") {
