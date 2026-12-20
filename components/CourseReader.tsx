@@ -186,7 +186,7 @@ export function CourseReader({
 
       // The browser renders the PDF page, so send that image for OCR when the
       // server cannot read the page text (for example scanned books in production).
-      const pageImage = await waitForPageImage(targetPage, 20000);
+      const pageImage = await waitForPageImage(targetPage, 45000);
       if (requestIdRef.current !== requestId) return;
 
       let lastMessage = "The AI study coach could not analyse this page.";
