@@ -10,7 +10,7 @@ const AUDIO_EXTENSIONS = new Set([".mp3", ".wma", ".m4a", ".ogg", ".wav", ".aac"
 
 const MAPPING_FILE = path.join(process.cwd(), "scripts", "pdf-url-mapping.json");
 
-function loadBlobUrlMap(): Record<string, string> {
+function loadUrlMap(): Record<string, string> {
   const hardcoded: Record<string, string> = {
     "B1-B2_Deutsch_Uebungen_Teil 1.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/B1-B2_Deutsch_Uebungen_Teil_1.pdf",
     "B1-B2_Deutsch_Uebungen_Teil 2.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/B1-B2_Deutsch_Uebungen_Teil_2.pdf",
@@ -41,7 +41,7 @@ function loadBlobUrlMap(): Record<string, string> {
   return hardcoded;
 }
 
-const BLOB_URL_MAP: Record<string, string> = loadBlobUrlMap();
+const URL_MAP: Record<string, string> = loadUrlMap();
 
 interface SyncJob {
   running: boolean;
@@ -213,12 +213,12 @@ async function seedBuiltInMaterials(): Promise<void> {
   const sources = Array.isArray(library?.sources) ? library.sources : [];
   const now = nowIso();
 
-  const blobUrlMap = new Map(Object.entries(BLOB_URL_MAP));
+  const urlMap = new Map(Object.entries(URL_MAP));
 
   for (const source of sources) {
     try {
       const filePath = path.join(BUILTIN_ROOT, String(source.file ?? ""));
-      const blobUrl = blobUrlMap.get(String(source.file ?? ""));
+      const url = urlMap.get(String(source.file ?? ""));
       let size = Number(source.sizeBytes ?? 0);
       let mtime = 0;
       try {
@@ -254,7 +254,7 @@ async function seedBuiltInMaterials(): Promise<void> {
         category,
         chapters: JSON.stringify(chapters),
         summary: `Imported from the built-in library. ${source.badges?.join(", ") ?? ""}`.trim(),
-        file_path: blobUrl ?? filePath,
+        file_path: url ?? filePath,
         file_name: String(source.file ?? ""),
         file_size: size,
         mtime_ms: mtime,
