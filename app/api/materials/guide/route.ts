@@ -1,39 +1,18 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getSource } from "@/lib/library";
-import { cleanPageText, getPageText, hasUsablePageText } from "@/lib/materials";
+import { cleanPageText, getPageText, hasUsablePageText, resolveOpenSource } from "@/lib/materials";
 import { createStudyGuide } from "@/lib/study-guide";
 import { ocrPageImage } from "@/lib/ocr";
-import { OPEN_COURSEBOOKS } from "@/src/config/openCoursebooks";
 import type { LibrarySource } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-const MAX_PAGE_IMAGE_CHARS = 3_000_000;
-
-/** Open coursebooks (ids like open_oer-11) are not in data/library.json. */
-function resolveOpenSource(sourceId: string): LibrarySource | null {
-  if (!sourceId.startsWith("open_")) return null;
-  const book = OPEN_COURSEBOOKS.find((item) => `open_${item.id}` === sourceId);
-  if (!book) return null;
-  return {
-    id: sourceId,
-    title: book.title,
-    level: book.cefrLevel,
-    kind: "coursebook",
-    status: "ready",
-    pageCount: 0,
-    topicCount: 0,
-    topics: [],
-    targetLanguage: book.language,
-  };
-}
-
 function sanitizePageImage(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
-  if (trimmed.length > MAX_PAGE_IMAGE_CHARS) return null;
+  if (trimmed.length > 3_000_000) return null;
   if (!/^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) return null;
   return trimmed;
 }
@@ -53,7 +32,6 @@ export async function POST(request: Request) {
       outputLanguage?: string;
       pageImage?: string;
     };
-
     const sourceId = (data.sourceId ?? "").toString().trim();
     if (!sourceId) return apiError(400, "missing_source", "Provide a sourceId.");
     const isOpenBook = sourceId.startsWith("open_");
@@ -76,20 +54,17 @@ export async function POST(request: Request) {
     let textSource: "native" | "ocr" | "none" = pageResult?.textSource ?? "none";
     let needsOcr = pageResult?.needsOcr ?? true;
     let warning = pageResult?.warning ?? (pageImage ? undefined : "This page is a scanned image and needs the rendered page to read it.");
-    let ocrUnavailable = pageResult?.ocrUnavailable ?? false;
 
     // When the server has no readable text layer for this page (a scanned book,
     // or the PDF is not stored on the server), OCR the page image from the browser.
     if (pageImage && !hasUsablePageText(pageText)) {
       try {
-        const level = source.level && source.level !== "ALL" ? source.level : "B1";
         const ocr = await ocrPageImage(pageImage, source.targetLanguage || data.targetLanguage || "German");
         pageText = cleanPageText(ocr.text || ocr.topics.map((topic) => topic.text).join("\n\n"));
         if (pageText) {
           textSource = "ocr";
           needsOcr = false;
           warning = undefined;
-          ocrUnavailable = false;
         } else {
           warning = "AI OCR did not find readable text on this page. You can retry this page.";
         }
@@ -107,7 +82,6 @@ export async function POST(request: Request) {
       textSource,
       needsOcr,
       warning,
-      ocrUnavailable,
       targetLanguage: data.targetLanguage,
       outputLanguage: data.outputLanguage === "en" ? "en" : "target",
     });

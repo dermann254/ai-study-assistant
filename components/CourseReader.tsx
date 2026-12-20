@@ -435,7 +435,7 @@ export function CourseReader({
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-soft">
             <span className="tag">
               <FileText className="h-3 w-3" aria-hidden="true" />
-              {pdfPageCount > 0 || source.pageCount > 1 ? `${totalPages} pages` : "Loading pages…"}
+              {pdfPageCount > 0 ? `${totalPages} pages` : "Loading pages…"}
             </span>
             {source.audio ? (
               <span className="tag">

@@ -7,6 +7,7 @@ import { PDFParse } from "pdf-parse";
 import { getSource } from "@/lib/library";
 import { ocrPageImage } from "@/lib/ocr";
 import { findPdfFileInDir, normalizePdfName } from "@/lib/pdf-utils";
+import { OPEN_COURSEBOOKS } from "@/src/config/openCoursebooks";
 import type { LibrarySource, MaterialAudioTrack } from "@/lib/types";
 
 export const MATERIALS_DIR = path.join(process.cwd(), "study materials");
@@ -26,6 +27,24 @@ const AUDIO_CONTENT_TYPES: Record<string, string> = {
   ".aac": "audio/aac",
 };
 const PLAYABLE_AUDIO_EXTENSIONS = new Set([".mp3", ".m4a", ".ogg", ".wav", ".aac"]);
+
+/** Open coursebooks (ids like open_oer-11) are not in data/library.json. */
+export function resolveOpenSource(sourceId: string): LibrarySource | null {
+  if (!sourceId.startsWith("open_")) return null;
+  const book = OPEN_COURSEBOOKS.find((item) => `open_${item.id}` === sourceId);
+  if (!book) return null;
+  return {
+    id: sourceId,
+    title: book.title,
+    level: book.cefrLevel,
+    kind: "coursebook",
+    status: "ready",
+    pageCount: 0,
+    topicCount: 0,
+    topics: [],
+    targetLanguage: book.language,
+  };
+}
 
 function parseAudioFilename(filename: string): { track: number; cd: number | null } {
   const clean = filename.replace(/\.[^/.]+$/, "");
@@ -461,8 +480,9 @@ import audioManifest from "@/lib/audio-manifest";
 const audioManifestCache: Record<string, { folder: string; tracks: MaterialAudioTrack[] }> = audioManifest as any;
 
 export function listAudioTracks(sourceId: string): { folder: string; tracks: MaterialAudioTrack[] } | null {
-  const source = getSource(sourceId);
-  if (!source || !source.audio) return null;
+  const source = getSource(sourceId) ?? resolveOpenSource(sourceId);
+  if (!source) return null;
+  if (!source.audio) return { folder: "", tracks: [] };
   const cached = audioCache.get(sourceId);
   if (cached) return { folder: source.audio.folder, tracks: cached };
   const folderPath = resolveAudioFolder(source);
@@ -509,7 +529,7 @@ export function getAudioTrackFile(
   sourceId: string,
   trackIndex: number,
 ): AudioTrackFile | null {
-  const source = getSource(sourceId);
+  const source = getSource(sourceId) ?? resolveOpenSource(sourceId);
   if (!source || !source.audio) return null;
   const folderPath = resolveAudioFolder(source);
   if (!folderPath) return null;

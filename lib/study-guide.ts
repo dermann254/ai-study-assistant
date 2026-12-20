@@ -173,16 +173,13 @@ export async function createStudyGuide(params: {
   textSource: "native" | "ocr" | "none";
   needsOcr: boolean;
   warning?: string;
-  ocrUnavailable?: boolean;
   targetLanguage?: string;
   outputLanguage?: "target" | "en";
 }): Promise<StudyGuideResponse> {
-  const { source, page, mode, pageText, textSource, needsOcr, ocrUnavailable, targetLanguage, outputLanguage } = params;
+  const { source, page, mode, pageText, textSource, needsOcr, warning, targetLanguage, outputLanguage } = params;
   const teachingLanguage = outputLanguage === "en" ? "English" : (targetLanguage || source.targetLanguage || "German");
   const targetName = targetLanguage || source.targetLanguage || "German";
-  const baseWarning = [params.warning, ocrUnavailable ? "OCR is not available for this scanned page." : undefined]
-    .filter(Boolean)
-    .join(" ");
+  const baseWarning = params.warning ?? "";
 
   const excerpt = pageText.trim().slice(0, 8000);
   const fallback = fallbackGuide(source, page, excerpt);
