@@ -10,19 +10,19 @@ const MAPPING_FILE = path.join(process.cwd(), "scripts", "pdf-url-mapping.json")
 
 function loadUrlMap(): Record<string, string> {
   const hardcoded: Record<string, string> = {
-    "B1-B2_Deutsch_Uebungen_Teil 1.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/B1-B2_Deutsch_Uebungen_Teil_1.pdf",
-    "B1-B2_Deutsch_Uebungen_Teil 2.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/B1-B2_Deutsch_Uebungen_Teil_2.pdf",
-    "B2-C1_Deutsch_Uebungen_Teil 1.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/B2-C1_Deutsch_Uebungen_Teil_1.pdf",
-    "B2-C1_Deutsch_Uebungen_Teil 2.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/B2-C1_Deutsch_Uebungen_Teil_2.pdf",
-    "C1-C2_Deutsch_Uebungen_Teil 1.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/C1-C2_Deutsch_Uebungen_Teil_1.pdf",
-    "C1-C2_Deutsch_Uebungen_Teil 2.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/C1-C2_Deutsch_Uebungen_Teil_2.pdf",
-    "C2-und-darueber-hinaus_Deutsch_Uebungen_Teil 1.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/C2-und-darueber-hinaus_Deutsch_Uebungen_Teil_1.pdf",
-    "C2-und-darueber-hinaus_Deutsch_Uebungen_Teil 2.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/C2-und-darueber-hinaus_Deutsch_Uebungen_Teil_2.pdf",
-    "A2-B1_Deutsch_Uebungen_Teil 2.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/A2-B1_Deutsch_Uebungen_Teil_2.pdf",
-    "German Grammar with 420 exercises with answers (4th edition).pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/German_Grammar_with_420_exercises_with_answers_4th_edition_.pdf",
-    "A2-B1_Deutsch-Übungen  Teil 1.pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/A2-B1_Deutsch-Ubungen_Teil_1.pdf",
-    "Treffpunkt_Deutsch_als_Zweitsprache_für_Alltag_und_Beruf_Übungsbuch (3).pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/Treffpunkt_Deutsch_als_Zweitsprache_fur_Alltag_und_Beruf_Ubungsbuch_3_.pdf",
-    "Treffpunkt_Deutsch_als_Zweitsprache_für_Alltag_und_Beruf_Übungsbuch (4).pdf": "https://464ae0a3d6be942858c72bc14029a700.r2.cloudflarestorage.com/ai-assistant/pdfs/Treffpunkt_Deutsch_als_Zweitsprache_fur_Alltag_und_Beruf_Ubungsbuch_4_.pdf"
+    "B1-B2_Deutsch_Uebungen_Teil 1.pdf": "https://pub-9c350160de894689ab571504e596860d.r2.dev/pdfs/B1-B2_Deutsch_Uebungen_Teil_1.pdf",
+    "B1-B2_Deutsch_Uebungen_Teil 2.pdf": "https://pub-9c350160de894689ab571504e596860d.r2.dev/pdfs/B1-B2_Deutsch_Uebungen_Teil_2.pdf",
+    "B2-C1_Deutsch_Uebungen_Teil 1.pdf": "https://pub-9c350160de894689ab571504e596860d.r2.dev/pdfs/B2-C1_Deutsch_Uebungen_Teil_1.pdf",
+    "B2-C1_Deutsch_Uebungen_Teil 2.pdf": "https://pub-9c350160de894689ab571504e596860d.r2.dev/pdfs/B2-C1_Deutsch_Uebungen_Teil_2.pdf",
+    "C1-C2_Deutsch_Uebungen_Teil 1.pdf": "https://pub-9c350160de894689ab571504e596860d.r2.dev/pdfs/C1-C2_Deutsch_Uebungen_Teil_1.pdf",
+    "C1-C2_Deutsch_Uebungen_Teil 2.pdf": "https://pub-9c350160de894689ab571504e596860d.r2.dev/pdfs/C1-C2_Deutsch_Uebungen_Teil_2.pdf",
+    "C2-und-darueber-hinaus_Deutsch_Uebungen_Teil 1.pdf": "https://pub-9c350160de894689ab571504e596860d.r2.dev/pdfs/C2-und-darueber-hinaus_Deutsch_Uebungen_Teil_1.pdf",
+    "C2-und-darueber-hinaus_Deutsch_Uebungen_Teil 2.pdf": "https://pub-9c350160de894689ab571504e596860d.r2.dev/pdfs/C2-und-darueber-hinaus_Deutsch_Uebungen_Teil_2.pdf",
+    "A2-B1_Deutsch_Uebungen_Teil 2.pdf": "https://pub-9c350160de894689ab571504e596860d.r2.dev/pdfs/A2-B1_Deutsch_Uebungen_Teil_2.pdf",
+    "German Grammar with 420 exercises with answers (4th edition).pdf": "https://pub-9c350160de894689ab571504e596860d.r2.dev/pdfs/German_Grammar_with_420_exercises_with_answers_4th_edition_.pdf",
+    "A2-B1_Deutsch-Übungen  Teil 1.pdf": "https://pub-9c350160de894689ab571504e596860d.r2.dev/pdfs/A2-B1_Deutsch-Ubungen_Teil_1.pdf",
+    "Treffpunkt_Deutsch_als_Zweitsprache_für_Alltag_und_Beruf_Übungsbuch (3).pdf": "https://pub-9c350160de894689ab571504e596860d.r2.dev/pdfs/Treffpunkt_Deutsch_als_Zweitsprache_fur_Alltag_und_Beruf_Ubungsbuch_3_.pdf",
+    "Treffpunkt_Deutsch_als_Zweitsprache_für_Alltag_und_Beruf_Übungsbuch (4).pdf": "https://pub-9c350160de894689ab571504e596860d.r2.dev/pdfs/Treffpunkt_Deutsch_als_Zweitsprache_fur_Alltag_und_Beruf_Ubungsbuch_4_.pdf"
   };
   try {
     const mapping = JSON.parse(fs.readFileSync(MAPPING_FILE, "utf8"));
