@@ -457,7 +457,7 @@ function resolveAudioFolder(source: LibrarySource): string | null {
   return null;
 }
 
-import audioManifestJson from "@/data/audio-manifest.json";
+import audioManifestJson from "../data/audio-manifest.json";
 let audioManifestCache: Record<string, { folder: string; tracks: MaterialAudioTrack[] }> | null = null;
 function loadAudioManifest(): Record<string, { folder: string; tracks: MaterialAudioTrack[] }> {
   if (audioManifestCache) return audioManifestCache;
