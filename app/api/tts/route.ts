@@ -1,52 +1,56 @@
 import { NextResponse } from "next/server";
-import { isAiConfigured } from "@/lib/ai";
 import { apiError, originAllowed, readJson } from "@/lib/http";
-import { makeSpeechResponse } from "@/lib/speech";
-import type { LanguageRef } from "@/lib/types";
-import { TtsRequestSchema, firstIssue } from "@/lib/validation";
-import { getBrowserLocale, getVoiceEntryOrOther, type VoiceGender } from "@/src/config/voices";
+import { getVoiceEntryOrOther, supportsEdgeTTS } from "@/src/config/voices";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
 
-const LOCALE_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+const EDGE_VOICE_MAP: Record<string, { female: string; male: string }> = {
+  "de-DE": { female: "de-DE-KatjaNeural", male: "de-DE-ConradNeural" },
+  "fr-FR": { female: "fr-FR-DeniseNeural", male: "fr-FR-HenriNeural" },
+  "es-ES": { female: "es-ES-ElviraNeural", male: "es-ES-AlvaroNeural" },
+  "it-IT": { female: "it-IT-ElsaNeural", male: "it-IT-DiegoNeural" },
+  "pt-BR": { female: "pt-BR-FranciscaNeural", male: "pt-BR-AntonioNeural" },
+  "ja-JP": { female: "ja-JP-NanamiNeural", male: "ja-JP-KeitaNeural" },
+  "ar-XA": { female: "ar-SA-ZariyahNeural", male: "ar-SA-HamedNeural" },
+};
 
 interface TtsSuccessResponse {
   fallback: false;
-  audio: string;
-  tts: "magpie";
-  ttsVoice: string | null;
+  audio: string; // base64-encoded MP3
+  tts: "edge";
+  voiceGender: "male" | "female";
   locale: string;
   text: string;
-  gender: VoiceGender;
 }
 
-interface TtsFallbackResponse {
-  fallback: true;
-  locale: string;
-  text: string;
-  gender: VoiceGender;
-}
+/** Synthesize a single text chunk with Edge TTS and return base64 MP3. */
+async function synthesizeEdgeMp3(
+  text: string,
+  locale: string,
+  voiceGender: "male" | "female"
+): Promise<string | null> {
+  const voiceInfo = EDGE_VOICE_MAP[locale];
+  if (!voiceInfo) return null;
 
-type TtsLanguageInput = string | { code: string; name?: string; locale?: string | null };
+  const voiceName = voiceGender === "female" ? voiceInfo.female : voiceInfo.male;
 
-function toLanguageRef(input: TtsLanguageInput): LanguageRef {
-  if (typeof input === "string") {
-    const code = input.toLowerCase();
-    const entry = getVoiceEntryOrOther(code);
-    return { code, name: entry.name, locale: entry.locale };
+  try {
+    const { MsEdgeTTS, OUTPUT_FORMAT } = await import("msedge-tts");
+    const tts = new MsEdgeTTS();
+    await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(text, { rate: "-3%" });
+
+    const chunks: Buffer[] = [];
+    for await (const chunk of audioStream) {
+      chunks.push(Buffer.from(chunk));
+    }
+    const buf = Buffer.concat(chunks);
+    return buf.toString("base64");
+  } catch (err) {
+    console.error("[tts] Edge TTS failed:", err);
+    return null;
   }
-  const code = input.code.toLowerCase();
-  return { code, name: input.name ?? getVoiceEntryOrOther(code).name, locale: input.locale ?? null };
-}
-
-/** Locale for browser speechSynthesis fallback. Custom "other" keeps its valid locale. */
-function fallbackLocaleFor(language: LanguageRef): string {
-  const entry = getVoiceEntryOrOther(language.code);
-  if (language.code === "other" || language.code === "auto") {
-    return language.locale && LOCALE_PATTERN.test(language.locale) ? language.locale : "en-US";
-  }
-  return entry.browserLocale || entry.locale || getBrowserLocale(language.code);
 }
 
 export async function POST(request: Request) {
@@ -57,57 +61,121 @@ export async function POST(request: Request) {
   if (!body.ok) {
     return apiError(400, "invalid_json", "The request was not valid JSON.");
   }
-  const parsed = TtsRequestSchema.safeParse(body.data);
+
+  const { z } = await import("zod");
+  const TtsSchema = z.object({
+    text: z.string().trim().min(1).max(2000).optional(),
+    language: z.union([z.string().trim().min(1).max(20), z.object({ code: z.string().trim().min(1).max(20), name: z.string().optional(), locale: z.string().optional() })]),
+    gender: z.enum(["male", "female"]).optional(),
+    dialogue: z.array(z.object({
+      speaker: z.string(),
+      role: z.enum(["host", "guest"]),
+      text: z.string().trim().min(1),
+      locale: z.string().optional(),
+    })).optional(),
+  });
+
+  const parsed = TtsSchema.safeParse(body.data);
   if (!parsed.success) {
-    return apiError(400, "invalid_request", firstIssue(parsed.error));
+    return apiError(400, "invalid_request", parsed.error.issues[0]?.message ?? "Invalid request");
   }
 
-  const text = parsed.data.text.trim();
-  const gender: VoiceGender = parsed.data.gender ?? "female";
-  const language = toLanguageRef(parsed.data.language);
-  const entry = getVoiceEntryOrOther(language.code);
-  const locale = fallbackLocaleFor(language);
+  const text = parsed.data.text?.trim() || "";
+  const gender: "male" | "female" = parsed.data.gender ?? "female";
+  const language = parsed.data.language;
+  const langRef = typeof language === "string"
+    ? { code: language.toLowerCase(), name: getVoiceEntryOrOther(language).name, locale: getVoiceEntryOrOther(language).locale || null }
+    : language;
 
-  const fallback = (): TtsFallbackResponse => ({
+  const locale = langRef.code === "de" ? "de-DE" 
+    : langRef.code === "fr" ? "fr-FR"
+    : langRef.code === "es" ? "es-ES"
+    : langRef.code === "it" ? "it-IT"
+    : langRef.code === "pt" ? "pt-BR"
+    : langRef.code === "ja" ? "ja-JP"
+    : langRef.code === "ar" ? "ar-XA"
+    : langRef.code;
+
+  // If the user passed dialogue turns (array), synthesize each turn with host/guest voices
+  if (Array.isArray(parsed.data.dialogue) && parsed.data.dialogue.length > 0) {
+    try {
+      const { MsEdgeTTS, OUTPUT_FORMAT } = await import("msedge-tts");
+      const tts = new MsEdgeTTS();
+      const chunks: Buffer[] = [];
+
+      // 400ms silence gap between speakers (MP3 frames at 24kHz, 48kbps, mono)
+      // Each frame = 1152 samples = 48ms at 24kHz. 9 frames ≈ 432ms ≈ 400ms.
+      const silenceFrame = Buffer.from([0xff, 0xf2, 0x54, 0xc0, ...new Array(284).fill(0)]);
+      const silenceGap = Buffer.concat(Array(9).fill(silenceFrame));
+
+      let first = true;
+      for (const turn of parsed.data.dialogue) {
+        const turnGender = turn.role === "host" ? "female" : "male";
+        const turnLocale = turn.locale === "de" ? "de-DE"
+          : turn.locale === "fr" ? "fr-FR"
+          : turn.locale === "es" ? "es-ES"
+          : turn.locale === "it" ? "it-IT"
+          : turn.locale === "pt" ? "pt-BR"
+          : turn.locale === "ja" ? "ja-JP"
+          : turn.locale === "ar" ? "ar-XA"
+          : (turn.locale || locale);
+        const voiceInfo = EDGE_VOICE_MAP[turnLocale];
+        if (!voiceInfo) continue;
+
+        const voiceName = turnGender === "female" ? voiceInfo.female : voiceInfo.male;
+
+        // Insert 400ms silence gap between speakers
+        if (!first) {
+          chunks.push(silenceGap);
+        }
+        first = false;
+
+        await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+        const { audioStream } = tts.toStream(turn.text, { rate: "-3%" });
+
+        for await (const chunk of audioStream) {
+          chunks.push(Buffer.from(chunk));
+        }
+      }
+
+      const buf = Buffer.concat(chunks);
+      const audioB64 = buf.toString("base64");
+
+      const response: TtsSuccessResponse = {
+        fallback: false,
+        audio: audioB64,
+        tts: "edge",
+        voiceGender: gender,
+        locale,
+        text,
+      };
+      return NextResponse.json(response);
+    } catch (err) {
+      console.error("[tts] Dialogue synthesis error:", err);
+    }
+  }
+
+  // Single-text: use Edge TTS if supported
+  if (supportsEdgeTTS(locale)) {
+    const audioB64 = await synthesizeEdgeMp3(text, locale, gender);
+    if (audioB64) {
+      const response: TtsSuccessResponse = {
+        fallback: false,
+        audio: audioB64,
+        tts: "edge",
+        voiceGender: gender,
+        locale,
+        text,
+      };
+      return NextResponse.json(response);
+    }
+  }
+
+  // Fall back to browser speechSynthesis
+  return NextResponse.json({
     fallback: true,
     locale,
     text,
     gender,
   });
-
-  if (!entry.magpieSupported) {
-    return NextResponse.json(fallback());
-  }
-
-  if (!isAiConfigured()) {
-    console.error(`[tts] NVIDIA_API_KEY is missing; falling back to browser speech for ${language.code}/${gender}.`);
-    return NextResponse.json(fallback());
-  }
-
-  try {
-    const speech = await makeSpeechResponse(text, { ...language, locale }, gender);
-    if (speech.tts === "magpie" && speech.audio) {
-      const response: TtsSuccessResponse = {
-        fallback: false,
-        audio: speech.audio,
-        tts: "magpie",
-        ttsVoice: speech.ttsVoice,
-        locale,
-        text,
-        gender,
-      };
-      return NextResponse.json(response);
-    }
-    console.error(
-      `[tts] Magpie returned no audio for ${language.code}/${gender} (${entry.magpieLocale}); falling back to browser speech.`,
-    );
-  } catch (error) {
-    console.error(
-      `[tts] Magpie synthesis failed for ${language.code}/${gender} (${entry.magpieLocale}): ${
-        error instanceof Error ? error.message : "unknown error"
-      }`,
-    );
-  }
-
-  return NextResponse.json(fallback());
 }

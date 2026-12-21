@@ -9,7 +9,7 @@ import {
 
 export type { VoiceGender };
 
-export const VOICE_GENDER_STORAGE_KEY = "sayitagain_voice_gender";
+const VOICE_GENDER_STORAGE_KEY = "preferred_voice_gender";
 
 /** Read the saved assistant voice gender, defaulting to female. */
 export function loadStoredVoiceGender(): VoiceGender {
@@ -32,10 +32,6 @@ export function saveStoredVoiceGender(gender: VoiceGender): void {
   }
 }
 
-/** Preferred NVIDIA Magpie voice ID for a language and gender, or null when Magpie does not support it. */
-export function getMappedVoiceId(languageCode: string, gender: VoiceGender): string | null {
-  return getMagpieVoiceId(languageCode, gender);
-}
 
 export interface VoiceConfig {
   voiceId: string; // NVIDIA Magpie voice ID (e.g. "Magpie-Multilingual.DE-DE.Mia")

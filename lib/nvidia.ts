@@ -58,7 +58,7 @@ function mapNvidiaStatus(status: number): string {
 export async function chatCompletion(
   messages: Array<{ role: string; content: unknown }>,
   maxTokens = 900,
-  options: { model?: string } = {},
+  options: { model?: string; timeoutMs?: number } = {},
 ): Promise<string> {
   const cfg = config();
   if (!cfg.apiKey) {
@@ -83,7 +83,7 @@ export async function chatCompletion(
         reasoning_effort: "none",
         response_format: { type: "json_object" },
       }),
-      signal: AbortSignal.timeout(BRAIN_TIMEOUT_MS),
+      signal: AbortSignal.timeout(options.timeoutMs ?? BRAIN_TIMEOUT_MS),
       cache: "no-store",
     });
   } catch (error) {
@@ -133,8 +133,9 @@ function extractJson(raw: string): string {
 export async function nvidiaJsonCompletion(
   messages: Array<{ role: string; content: unknown }>,
   maxTokens = 1600,
+  options: { model?: string; timeoutMs?: number } = {},
 ): Promise<string> {
-  return chatCompletion(messages, maxTokens);
+  return chatCompletion(messages, maxTokens, options);
 }
 
 export function extractJsonFromReply(raw: string): string {
@@ -224,6 +225,7 @@ export async function roleplayTurn(params: {
   level: string;
   scenario: string;
   languageName: string;
+  nativeLanguage?: string;
   history: Array<{ role: "user" | "assistant"; text: string }>;
   userText: string;
   image?: string | null;
@@ -231,7 +233,7 @@ export async function roleplayTurn(params: {
   jokeLevel?: string;
   kickoff?: boolean;
 }): Promise<RoleplayTurnResult> {
-  const { level, scenario, languageName, history, userText, image, mimeType = "image/jpeg", jokeLevel = "playful", kickoff } = params;
+  const { level, scenario, languageName, nativeLanguage = "English", history, userText, image, mimeType = "image/jpeg", jokeLevel = "playful", kickoff } = params;
   const humor =
     jokeLevel === "spicy"
       ? "Use lively, cheeky but friendly humor to funny phrasing mistakes without interrupting the flow."
@@ -245,7 +247,7 @@ export async function roleplayTurn(params: {
         kickoff
           ? "This is the opening turn: start the roleplay immediately with a lively in-character opening line that mentions something visible in the photo and invites the learner to answer. Do not add corrections."
           : "Reply to the learner's message in character."
-      } Reply in ${languageName} (short, up to 60 words). Also give a one-sentence English gloss in replyEnglish. Silently log up to 3 corrections in corrections array with said, fix, why. Return only JSON: {reply, replyEnglish, corrections}.`,
+      } Reply in ${languageName} (short, up to 60 words). Also give a one-sentence English gloss in replyEnglish. Silently log up to 3 corrections in corrections array with said, fix, why. Write the why explanation in ${nativeLanguage}. Return only JSON: {reply, replyEnglish, corrections}.`,
     },
   ];
   for (const h of history.slice(-10)) {

@@ -31,6 +31,10 @@ export interface VoiceLanguageEntry {
   femaleVoiceId: string | null;
   /** Native-sounding Male Magpie voice ID, or null when unsupported. */
   maleVoiceId: string | null;
+  /** Female Microsoft Edge Neural voice ID (interviewer/host). */
+  edgeFemaleVoiceId: string | null;
+  /** Male Microsoft Edge Neural voice ID (interviewee/guest). */
+  edgeMaleVoiceId: string | null;
 }
 
 export const MAGPIE_SUPPORTED_LOCALES = [
@@ -47,6 +51,10 @@ export const MAGPIE_SUPPORTED_LOCALES = [
   "ko-KR",
   "ar-XA",
 ] as const;
+export const EDGE_TTS_SUPPORTED_LOCALES = new Set([
+  "de-DE", "fr-FR", "es-ES", "it-IT", "pt-BR", "ja-JP", "ar-XA",
+] as const);
+
 
 export const OTHER_VOICE_CODE = "other";
 
@@ -61,6 +69,8 @@ const entries: VoiceLanguageEntry[] = [
     magpieSupported: true,
     magpieLocale: "de-DE",
     femaleVoiceId: "Magpie-Multilingual.DE-DE.Mia",
+    edgeFemaleVoiceId: "de-DE-KatjaNeural",
+    edgeMaleVoiceId: "de-DE-ConradNeural",
     maleVoiceId: "Magpie-Multilingual.DE-DE.Leo",
   },
   {
@@ -85,6 +95,8 @@ const entries: VoiceLanguageEntry[] = [
     magpieSupported: true,
     magpieLocale: "es-US",
     femaleVoiceId: "Magpie-Multilingual.ES-US.Isabela",
+    edgeFemaleVoiceId: "es-ES-ElviraNeural",
+    edgeMaleVoiceId: "es-ES-AlvaroNeural",
     maleVoiceId: "Magpie-Multilingual.ES-US.Diego",
   },
   {
@@ -97,6 +109,8 @@ const entries: VoiceLanguageEntry[] = [
     magpieSupported: true,
     magpieLocale: "fr-FR",
     femaleVoiceId: "Magpie-Multilingual.FR-FR.Louise",
+    edgeFemaleVoiceId: "fr-FR-DeniseNeural",
+    edgeMaleVoiceId: "fr-FR-HenriNeural",
     maleVoiceId: "Magpie-Multilingual.FR-FR.Pascal",
   },
   {
@@ -109,6 +123,8 @@ const entries: VoiceLanguageEntry[] = [
     magpieSupported: true,
     magpieLocale: "it-IT",
     femaleVoiceId: "Magpie-Multilingual.IT-IT.Sofia",
+    edgeFemaleVoiceId: "it-IT-ElsaNeural",
+    edgeMaleVoiceId: "it-IT-DiegoNeural",
     maleVoiceId: "Magpie-Multilingual.IT-IT.Diego",
   },
   {
@@ -121,6 +137,8 @@ const entries: VoiceLanguageEntry[] = [
     magpieSupported: true,
     magpieLocale: "pt-BR",
     femaleVoiceId: "Magpie-Multilingual.PT-BR.Louise",
+    edgeFemaleVoiceId: "pt-BR-FranciscaNeural",
+    edgeMaleVoiceId: "pt-BR-AntonioNeural",
     maleVoiceId: "Magpie-Multilingual.PT-BR.Diego",
   },
   {
@@ -337,6 +355,8 @@ const entries: VoiceLanguageEntry[] = [
     magpieSupported: true,
     magpieLocale: "ar-XA",
     femaleVoiceId: "Magpie-Multilingual.AR-XA.Sofia",
+    edgeFemaleVoiceId: "ar-SA-ZariyahNeural",
+    edgeMaleVoiceId: "ar-SA-HamedNeural",
     maleVoiceId: "Magpie-Multilingual.AR-XA.Ray",
   },
   {
@@ -409,6 +429,8 @@ const entries: VoiceLanguageEntry[] = [
     magpieSupported: true,
     magpieLocale: "ja-JP",
     femaleVoiceId: "Magpie-Multilingual.JA-JP.HouZhen",
+    edgeFemaleVoiceId: "ja-JP-NanamiNeural",
+    edgeMaleVoiceId: "ja-JP-KeitaNeural",
     maleVoiceId: "Magpie-Multilingual.JA-JP.Ray",
   },
   {
@@ -621,6 +643,15 @@ export const SKILL_LABELS: Record<string, SkillLabelSet> = {
   tl: { speak: "PAGSASALITA", listen: "PAKIKINIG", read: "PAGBASA", write: "PAGSUSULAT" },
   other: FALLBACK_SKILL_LABELS,
 };
+
+
+/** Check if a language supports Edge Neural TTS. */
+export function supportsEdgeTTS(code: string): boolean {
+  const normalized = code.toLowerCase().split("-")[0];
+  const entry = entries.find((e) => e.code === normalized);
+  return entry?.edgeFemaleVoiceId !== null && entry?.edgeFemaleVoiceId !== undefined;
+}
+
 
 /** Native skill labels for a language code, with English fallback. */
 export function getSkillLabels(code: string | null | undefined): SkillLabelSet {
