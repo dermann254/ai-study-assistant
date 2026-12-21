@@ -432,6 +432,7 @@ export async function speakText({
         text: trimmed.slice(0, 600),
         language: langRef,
         ...(gender ? { gender } : {}),
+        speed: rate,
       }),
       // Do not let a slow speech service block the device voice.
       // Match server maxDuration (45s) with a small safety margin.

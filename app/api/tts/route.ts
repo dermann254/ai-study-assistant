@@ -54,7 +54,7 @@ async function synthesizeEdgeMp3(
     const { MsEdgeTTS, OUTPUT_FORMAT } = await import("msedge-tts");
     const tts = new MsEdgeTTS();
     await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(text, { rate: "-3%" });
+    const { audioStream } = tts.toStream(text, { rate: ttsRate });
 
     const chunks: Buffer[] = [];
     for await (const chunk of audioStream) {
@@ -88,6 +88,7 @@ export async function POST(request: Request) {
     text: z.string().trim().min(1).max(2000).optional(),
     language: z.union([z.string().trim().min(1).max(20), z.object({ code: z.string().trim().min(1).max(20), name: z.string().optional(), locale: z.string().optional() })]),
     gender: z.enum(["male", "female"]).optional(),
+    speed: z.number().optional(),
     dialogue: z.array(z.object({
       speaker: z.string(),
       role: z.enum(["host", "guest"]),
@@ -103,6 +104,9 @@ export async function POST(request: Request) {
 
   const text = parsed.data.text?.trim() || "";
   const gender: "male" | "female" = parsed.data.gender ?? "female";
+  const speed = parsed.data.speed ?? 1.0;
+  // Natural human prosody: slower rate for slow mode
+  const ttsRate = speed <= 0.8 ? "-22%" : "-4%";
   const language = parsed.data.language;
   const langRef = typeof language === "string"
     ? { code: language.toLowerCase(), name: getVoiceEntryOrOther(language).name, locale: getVoiceEntryOrOther(language).locale || null }
@@ -152,7 +156,7 @@ export async function POST(request: Request) {
         first = false;
 
         await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-        const { audioStream } = tts.toStream(turn.text, { rate: "-3%" });
+        const { audioStream } = tts.toStream(turn.text, { rate: ttsRate });
 
         for await (const chunk of audioStream) {
           chunks.push(Buffer.from(chunk));

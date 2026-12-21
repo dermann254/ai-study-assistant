@@ -10,6 +10,9 @@ interface ResearchExercise {
   question: string;
   questionEn: string;
   answer: string;
+  type?: "mcq" | "tf";
+  options?: { label: string; text: string }[];
+  proof?: string;
 }
 
 interface ResearchResult {
@@ -83,7 +86,7 @@ export async function POST(request: Request) {
   }
 
   const kindInstructions: Record<string, string> = {
-    listening: "Create a realistic audio script (radio news, voicemail, station announcement, or textbook dialogue) that a learner listens to. Include 4 comprehension questions with short answers.",
+    listening: "Create a realistic audio script (radio news, voicemail, station announcement, or textbook dialogue) that a learner listens to. Generate exactly 5 comprehension questions: Questions 1-3 are multiple-choice with 3 options (A, B, C); Questions 4-5 are True/False (Richtig/Falsch for German) statements testing specific details from the audio. Each question must include a 'proof' field with the exact quote from the transcript that proves the answer.",
     reading: "Create an authentic reading passage (news article, blog, letter, or textbook excerpt) with 4 comprehension questions with short answers.",
     writing: taskType === "Formal Email"
       ? "Create an authentic formal email exam task (e.g. complaint, inquiry, or request). Include addressee, subject, and required points. Put the full task in 'text' and grading criteria in 'rubric'. exercises must be an empty array."
@@ -115,7 +118,7 @@ Return only JSON with keys:
 - title (string)
 - text (string, the ${langName} content or task)
 - translation (string, English translation of text)
-- exercises (array of objects {question, questionEn, answer}; question and answer in ${langName}; questionEn is the English translation of the question; answer is a short correct answer string; empty array if none)
+- exercises (array of objects; for listening kind: {question, questionEn, type ("mcq" or "tf"), options (array of {label, text} for mcq; empty for tf), answer ("A"/"B"/"C" for mcq, "Richtig"/"Falsch" for tf in German or localized equivalent), proof (exact quote from transcript)}; question and answer in ${langName}; questionEn is the English translation of the question; empty array if none)
 - vocabulary (array of 4-6 strings "${langName} word - English meaning")
 - rubric (string, only for writing/speaking tasks; otherwise empty string)
 
@@ -173,12 +176,28 @@ Keep it challenging and level-appropriate.`;
     const parsed = JSON.parse(content.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
     const exercisesRaw = Array.isArray(parsed.exercises) ? parsed.exercises : [];
     const exercises: ResearchExercise[] = exercisesRaw.map((e) => {
-      if (typeof e === "string") return { question: e, questionEn: "", answer: "" };
+      if (typeof e === "string") return { question: e, questionEn: "", answer: "", type: "mcq" };
       const o = e as Record<string, unknown>;
+      const type = o.type === "tf" ? "tf" : "mcq";
+      const options = Array.isArray(o.options)
+        ? o.options.map((opt: unknown) => {
+            const oo = opt as Record<string, unknown>;
+            return { label: String(oo.label ?? ""), text: String(oo.text ?? oo.option ?? "") };
+          })
+        : type === "mcq"
+          ? [
+              { label: "A", text: String(o.optionA ?? o.a ?? "") },
+              { label: "B", text: String(o.optionB ?? o.b ?? "") },
+              { label: "C", text: String(o.optionC ?? o.c ?? "") },
+            ].filter((x) => x.text.trim())
+          : [];
       return {
         question: typeof o.question === "string" ? o.question : (typeof o.q === "string" ? o.q : ""),
         questionEn: typeof o.questionEn === "string" ? o.questionEn : (typeof o.question_en === "string" ? o.question_en : (typeof o.questionEnglish === "string" ? o.questionEnglish : "")),
         answer: typeof o.answer === "string" ? o.answer : (typeof o.a === "string" ? o.a : ""),
+        type,
+        options,
+        proof: typeof o.proof === "string" ? o.proof : (typeof o.quote === "string" ? o.quote : ""),
       };
     }).filter((e) => e.question.trim().length > 0);
     dataOut = {
