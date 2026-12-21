@@ -177,7 +177,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthOpen(false);
   }, [language, refreshUser]);
 
-  const signup = useCallback(async (email: string, password: string, displayName?: string, nativeLanguage?: string) => {
+  const signup = useCallback(async (email: string, password: string, displayName?: string, nativeLanguage?: string, targetLanguage?: string, cefrLevel?: string) => {
+    const tl = targetLanguage ?? language.languageCode;
+    const cl = cefrLevel ?? language.level;
     const res = await fetch("/api/auth/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -185,11 +187,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         password,
         displayName,
-        targetLanguage: language.languageCode,
+        targetLanguage: tl,
         nativeLanguage: nativeLanguage ?? "en",
-        cefrLevel: language.level,
+        cefrLevel: cl,
         guestData: {
-          settings: { targetLanguage: language.languageCode, cefrLevel: language.level },
+          settings: { targetLanguage: tl, cefrLevel: cl },
           cards: safeParseCards(),
         },
       }),
@@ -200,15 +202,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthOpen(false);
   }, [language, refreshUser]);
 
-  const continueAsGuest = useCallback(async () => {
+  const continueAsGuest = useCallback(async (targetLanguage?: string, cefrLevel?: string) => {
+    const tl = targetLanguage ?? language.languageCode;
+    const cl = cefrLevel ?? language.level;
     const res = await fetch("/api/auth/guest", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        targetLanguage: language.languageCode,
-        cefrLevel: language.level,
+        targetLanguage: tl,
+        cefrLevel: cl,
         guestData: {
-          settings: { targetLanguage: language.languageCode, cefrLevel: language.level },
+          settings: { targetLanguage: tl, cefrLevel: cl },
           cards: safeParseCards(),
         },
       }),

@@ -26,8 +26,30 @@ export function AuthModal() {
   const [displayName, setDisplayName] = useState("");
   const [nativeLanguage, setNativeLanguage] = useState("en");
   const [targetLanguage, setTargetLanguage] = useState(language.languageCode);
+  const [targetLevel, setTargetLevel] = useState<Level>("A1");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const isJapanese = targetLanguage === "ja";
+  const levelPills = isJapanese
+    ? [
+        { level: "A1" as Level, label: "N5", sub: "Beginner" },
+        { level: "A2" as Level, label: "N4", sub: "Elementary" },
+        { level: "B1" as Level, label: "N3", sub: "Intermediate" },
+        { level: "B2" as Level, label: "N2", sub: "Upper-Int" },
+        { level: "C1" as Level, label: "N1", sub: "Advanced" },
+      ]
+    : [
+        { level: "A1" as Level, label: "A1", sub: "Beginner" },
+        { level: "A2" as Level, label: "A2", sub: "Elementary" },
+        { level: "B1" as Level, label: "B1", sub: "Intermediate" },
+        { level: "B2" as Level, label: "B2", sub: "Upper-Int" },
+        { level: "C1" as Level, label: "C1", sub: "Advanced" },
+        { level: "C2" as Level, label: "C2", sub: "Mastery" },
+      ];
+  const displayLevel = isJapanese
+    ? ({ A1: "N5", A2: "N4", B1: "N3", B2: "N2", C1: "N1", C2: "N1" } as Record<string, string>)[targetLevel] ?? targetLevel
+    : targetLevel;
 
   if (!auth.authOpen) return null;
 
@@ -49,12 +71,15 @@ export function AuthModal() {
     setBusy(true);
     setError(null);
     try {
-      // Set the active language to the chosen target before signup so the
-      // account is created with the right course.
+      // Set the active language and level to the chosen target before signup so
+      // the account is created with the right course.
       if (targetLanguage !== language.languageCode) {
         language.setLanguageCode(targetLanguage);
       }
-      await auth.signup(email, password, displayName || undefined, nativeLanguage);
+      if (targetLevel !== language.level) {
+        language.setLevel(targetLevel);
+      }
+      await auth.signup(email, password, displayName || undefined, nativeLanguage, targetLanguage, targetLevel);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create account.");
     } finally {
@@ -66,7 +91,7 @@ export function AuthModal() {
     setBusy(true);
     setError(null);
     try {
-      await auth.continueAsGuest();
+      await auth.continueAsGuest(targetLanguage, targetLevel);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start guest session.");
     } finally {
@@ -78,7 +103,7 @@ export function AuthModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4" role="dialog" aria-modal="true">
-      <div className="w-full max-w-md rounded-2xl border-2 border-ink bg-surface p-5 shadow-hard">
+      <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border-2 border-ink bg-surface p-5 shadow-hard">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl uppercase">
             {isProfile ? "Profile" : auth.authMode === "signup" ? "Sign up" : "Log in"}
@@ -153,6 +178,32 @@ export function AuthModal() {
                       })}
                     </div>
                   </label>
+                  <label className="block text-xs font-bold uppercase tracking-[0.12em] text-ink-soft">
+                    My current level
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      {levelPills.map((pill) => {
+                        const active = targetLevel === pill.level;
+                        return (
+                          <button
+                            key={pill.label}
+                            type="button"
+                            className={`rounded-xl border-2 px-3 py-1.5 text-xs font-bold ${
+                              active
+                                ? "border-ink bg-[var(--brand-primary)] text-[var(--brand-primary-text)]"
+                                : "border-ink/30 bg-canvas text-ink"
+                            }`}
+                            onClick={() => setTargetLevel(pill.level)}
+                          >
+                            <span className="block">{pill.label}</span>
+                            <span className="block text-[0.6rem] font-normal opacity-70">{pill.sub}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-1 text-[0.65rem] font-normal normal-case tracking-normal text-ink-soft">
+                      Not sure? Take the 10-question test after signup. (Default: {isJapanese ? "N5" : "A1"})
+                    </p>
+                  </label>
                 </>
               ) : null}
               <input
@@ -172,8 +223,8 @@ export function AuthModal() {
                 required
                 minLength={8}
               />
-              <p className="text-xs text-ink-soft">
-                Target language: {language.resolveLanguage().name} · Level {language.level}
+                              <p className="text-xs text-ink-soft">
+                Target language: {TARGET_LANGUAGES[targetLanguage]?.name ?? targetLanguage} · Level {displayLevel}
               </p>
               {error ? <p className="text-sm text-coral-deep">{error}</p> : null}
               <button type="submit" className="btn btn-primary w-full" disabled={busy}>
