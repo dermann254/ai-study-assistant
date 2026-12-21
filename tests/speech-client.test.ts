@@ -121,6 +121,11 @@ describe("speakInBrowser", () => {
   });
 
   it("returns 'unavailable' when no voices available", async () => {
+    // Mock setTimeout to fire immediately so the test doesn't wait 1200ms
+    (globalThis.window as any).setTimeout = (fn: () => void) => {
+      fn();
+      return 0;
+    };
     const { speakInBrowser } = await import("@/lib/speech-client");
     const result = await speakInBrowser("Hello", "en-US");
     expect(result).toBe("unavailable");
@@ -187,6 +192,11 @@ describe("speakText", () => {
   });
 
   it("returns 'none' when online and /api/tts returns fallback:true", async () => {
+    // Mock setTimeout to fire immediately so speakInBrowser doesn't wait 1200ms
+    (globalThis.window as any).setTimeout = (fn: () => void) => {
+      fn();
+      return 0;
+    };
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: () =>
