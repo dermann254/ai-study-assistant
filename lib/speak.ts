@@ -116,6 +116,7 @@ function playAudioFromUrl(url: string): Promise<void> {
   return new Promise((resolve) => {
     const audio = new Audio(url);
     let resolved = false;
+    let timeout: ReturnType<typeof setTimeout>;
     const cleanup = () => {
       if (url.startsWith("blob:")) {
         URL.revokeObjectURL(url);
@@ -128,7 +129,18 @@ function playAudioFromUrl(url: string): Promise<void> {
       cleanup();
       resolve();
     };
-    const timeout = setTimeout(done, 10_000);
+    // Safety timeout proportional to audio duration (duration + 10s buffer, min 30s)
+    const setSafetyTimeout = () => {
+      const durationMs = isFinite(audio.duration) && audio.duration > 0 ? audio.duration * 1000 : 0;
+      const safetyMs = Math.max(30_000, durationMs + 10_000);
+      timeout = setTimeout(done, safetyMs);
+    };
+    audio.onloadedmetadata = () => {
+      // Reset timeout now that duration is known
+      clearTimeout(timeout);
+      setSafetyTimeout();
+    };
+    setSafetyTimeout();
     audio.oncanplaythrough = () => {
       const playPromise = audio.play();
       if (playPromise && playPromise.catch) {
