@@ -200,8 +200,14 @@ export function HoerenClient() {
     if (playing) {
       audioRef.current.pause();
     } else {
-      if (examMode && playCount >= 2 && audioRef.current.ended) {
+      // A fresh play is one starting from the beginning or after the track ended.
+      // Resuming after a pause does not count as a new play.
+      const isFreshPlay = audioRef.current.ended || audioRef.current.currentTime === 0;
+      if (examMode && isFreshPlay && playCount >= 2) {
         return; // exam mode: no replay after 2 plays
+      }
+      if (isFreshPlay) {
+        setPlayCount((c) => c + 1);
       }
       void audioRef.current.play();
     }
