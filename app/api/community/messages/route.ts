@@ -4,6 +4,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { getDb, dbInsert } from "@/lib/db";
 
 function safeDisplayName(row: any, fallback: string): string {
+  // Map ai_tutor user_id to friendly display name
+  if (fallback === "ai_tutor") fallback = "AI Study Partner";
   return String(row.users_display_name ?? row.display_name ?? fallback);
 }
 
