@@ -111,7 +111,7 @@ export async function POST(request: Request) {
     const deckList = await dbSelect("shared_decks", "*", "id", deckId, undefined, undefined, undefined, 1);
     const deck = (deckList ?? [])[0];
     if (!deck) return apiError(404, "deck_not_found", "Deck not found.");
-    const rl = checkRateLimit(`quiz-start:${user.id}`, 1, 5 * 60 * 1000);
+    const rl = await checkRateLimit(`quiz-start:${user.id}`, 1, 5 * 60 * 1000);
     if (!rl.allowed) return apiError(429, "rate_limited", "You can start one quiz every 5 minutes.");
     // End any existing active session for this room.
     await dbUpdate("community_quiz_sessions", { status: "ended" }, "room_id", room, "status", "active");

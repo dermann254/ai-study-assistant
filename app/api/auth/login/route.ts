@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   }
 
   // Rate limit: 10 login attempts per minute per email
-  const rl = checkRateLimit(`login:${email}`, 10, 60 * 1000);
+  const rl = await checkRateLimit(`login:${email}`, 10, 60 * 1000);
   if (!rl.allowed) {
     return apiError(429, "rate_limited", "Too many login attempts. Try again later.", true);
   }

@@ -58,7 +58,7 @@ export async function POST(request: Request) {
   }
 
   // Rate limit: 5 signups per 10 minutes per email
-  const rl = checkRateLimit(`signup:${email}`, 5, 10 * 60 * 1000);
+  const rl = await checkRateLimit(`signup:${email}`, 5, 10 * 60 * 1000);
   if (!rl.allowed) {
     return apiError(429, "rate_limited", "Too many signup attempts. Try again later.", true);
   }

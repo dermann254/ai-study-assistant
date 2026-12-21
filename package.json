@@ -20,6 +20,8 @@
     "@neon/env": "^2.1.30",
     "@neondatabase/serverless": "^1.2.2",
     "@supabase/supabase-js": "^2.120.1",
+    "@upstash/ratelimit": "^2.2.4",
+    "@upstash/redis": "^1.41.1",
     "@vercel/blob": "^2.9.0",
     "dotenv": "^18.0.10",
     "idb": "^8.0.4",

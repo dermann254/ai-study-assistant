@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   const displayName = typeof data?.displayName === "string" ? data.displayName : "Guest";
 
   // Rate limit: 10 guest sessions per hour
-  const rl = checkRateLimit("guest-session", 10, 60 * 60 * 1000);
+  const rl = await checkRateLimit("guest-session", 10, 60 * 60 * 1000);
   if (!rl.allowed) {
     return apiError(429, "rate_limited", "Too many guest sessions. Try again later.", true);
   }

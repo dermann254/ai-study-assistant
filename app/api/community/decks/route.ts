@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   if (!originAllowed(request)) return apiError(403, "bad_origin", "This app does not accept requests from that page.");
   const user = await getCurrentUser();
   if (!user) return apiError(401, "auth_required", "Sign in to share a deck.");
-  const rl = checkRateLimit(`deck:${user.id}`, 5, 10 * 60 * 1000);
+  const rl = await checkRateLimit(`deck:${user.id}`, 5, 10 * 60 * 1000);
   if (!rl.allowed) return apiError(429, "rate_limited", "Too many decks. Try again later.");
   const body = await readJson(request);
   if (!body.ok) return apiError(400, "invalid_json", "Invalid JSON.");

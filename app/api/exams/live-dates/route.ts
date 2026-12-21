@@ -57,7 +57,7 @@ function stripHtml(html: string): string {
 export async function POST(req: NextRequest) {
   // Rate limit: 10 live-date requests per minute per IP (calls external AI)
   const ip = getClientIp(req);
-  const rl = checkRateLimit(`live-dates:${ip}`, 10, 60 * 1000);
+  const rl = await checkRateLimit(`live-dates:${ip}`, 10, 60 * 1000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: { code: "rate_limited", message: "Too many requests. Try again later.", retryable: true } },

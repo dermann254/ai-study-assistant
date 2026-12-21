@@ -74,7 +74,7 @@ export async function POST(request: Request) {
   }
   // Rate limit: 30 TTS requests per minute per IP
   const ip = getClientIp(request);
-  const rl = checkRateLimit(`tts:${ip}`, 30, 60 * 1000);
+  const rl = await checkRateLimit(`tts:${ip}`, 30, 60 * 1000);
   if (!rl.allowed) {
     return apiError(429, "rate_limited", "Too many requests. Try again later.", true);
   }
