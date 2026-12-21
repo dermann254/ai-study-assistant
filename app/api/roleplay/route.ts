@@ -11,6 +11,7 @@ interface RoleplayRequest {
   image?: string;
   scenario?: string;
   languageName?: string;
+  nativeLanguage?: string;
   history?: Array<{ role: "user" | "assistant"; text: string }>;
   userText?: string;
 }
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
   const data = body.data as RoleplayRequest;
   const level = (data.level ?? "B1").toString();
   const languageName = (data.languageName ?? "German").toString();
+  const nativeLanguage = typeof data.nativeLanguage === "string" ? data.nativeLanguage : "English";
   const history = Array.isArray(data.history) ? data.history : [];
   const userText = typeof data.userText === "string" ? data.userText : "";
 
@@ -65,7 +67,7 @@ export async function POST(request: Request) {
 
   let turn;
   try {
-    turn = await roleplayTurn({ level, scenario, languageName, history, userText });
+    turn = await roleplayTurn({ level, scenario, languageName, nativeLanguage, history, userText });
   } catch (error) {
     console.error("[roleplay] roleplay turn failed:", error);
     return apiError(502, "roleplay_failed", error instanceof Error ? error.message : "Roleplay failed.", true);

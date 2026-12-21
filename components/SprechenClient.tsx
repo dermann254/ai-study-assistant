@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { loadSettings } from "@/lib/storage";
 import { useLanguageContext } from "@/lib/language-context";
+import { useAuth } from "@/components/AuthProvider";
 import Link from "next/link";
 import { ArrowRight, Mic, Square } from "lucide-react";
 
@@ -109,6 +110,8 @@ export function SprechenClient() {
   const [supportsVoice] = useState(() => isRecognitionSupported());
 
   const { languageCode, resolveLanguage, skillLabels } = useLanguageContext();
+  const auth = useAuth();
+  const nativeLanguage = auth.user?.nativeLanguage ?? "English";
   const [languageRef, setLanguageRef] = useState(() => resolveLanguage());
 
   const unmountedRef = useRef(false);
@@ -152,6 +155,7 @@ export function SprechenClient() {
           level,
           image: imgUrl,
           languageName: languageRef.name,
+          nativeLanguage,
           history: [],
           userText: "",
         }),
@@ -221,6 +225,7 @@ export function SprechenClient() {
           scenario,
           image,
           languageName: languageRef.name,
+          nativeLanguage,
           history,
           userText: text,
         }),
@@ -244,6 +249,8 @@ export function SprechenClient() {
         { role: "assistant" as const, text: turn.reply },
       ];
       setHistory(newHistory.slice(-10));
+      // Record today's speaking practice as study activity so the streak calendar shows it.
+      void fetch("/api/activity", { method: "POST" });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Roleplay failed.");
     } finally {
@@ -346,7 +353,7 @@ export function SprechenClient() {
                   className="hidden"
                 />
                 <span
-                  className="flex cursor-pointer items-center gap-1.5 rounded-[0.25rem] border-2 border-ink bg-surface px-3 py-1.5 text-[0.68rem] font-bold uppercase tracking-[0.06em] hover:bg-sun"
+                  className="flex cursor-pointer items-center gap-1.5 rounded-[0.25rem] border-2 border-ink bg-surface px-3 py-1.5 text-[0.68rem] font-bold uppercase tracking-[0.06em] hover:bg-[var(--brand-primary)]"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -372,7 +379,7 @@ export function SprechenClient() {
                     onClick={() => handlePresetSelect(preset.id)}
                     title={preset.label}
                     aria-label={preset.label}
-                    className="flex items-center justify-center rounded-[0.25rem] border-2 border-ink bg-surface p-1.5 text-ink shadow-hard-sm transition-colors hover:bg-sun min-h-[36px] min-w-[36px]"
+                    className="flex items-center justify-center rounded-[0.25rem] border-2 border-ink bg-surface p-1.5 text-ink shadow-hard-sm transition-colors hover:bg-[var(--brand-primary)] min-h-[36px] min-w-[36px]"
                   >
                     {preset.icon}
                   </button>
@@ -416,7 +423,7 @@ export function SprechenClient() {
         <div className="card flex min-h-[30rem] flex-col overflow-hidden p-0 lg:col-span-7">
           <div className="flex items-center justify-between gap-2 border-b-2 border-ink bg-ink px-4 py-3 text-surface">
             <p className="font-display text-sm uppercase tracking-tight">Roleplay chat</p>
-            <span className="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-sun">Speak or type</span>
+            <span className="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-[var(--brand-primary)]">Speak or type</span>
           </div>
           {/* Scrollable chat area */}
           <div
