@@ -439,14 +439,33 @@ export async function speakText({
       signal: AbortSignal.timeout(40_000),
     });
     if (response.ok) {
-      const data = (await response.json()) as TtsApiResponse | null;
-      if (data?.locale) fallbackLocale = data.locale;
-      if (data?.fallback) serverRequestedFallback = true;
-      if (!data?.fallback && typeof data?.audio === "string" && data.audio) {
-        const started = await playWav(data.audio, { rate, onEnd });
+      const contentType = typeof response.headers?.get === "function" ? (response.headers.get("content-type") ?? "") : "";
+      if (contentType.includes("audio/")) {
+        // Server returned real audio/mpeg bytes
+        const blob = await response.blob();
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+        // Extract base64 part for playWav
+        const base64 = dataUrl.split(",")[1] ?? "";
+        const started = await playWav(base64, { rate, onEnd });
         if (started) return "magpie";
         audioBlocked = true;
         console.warn("[tts] Browser blocked audio playback; trying speechSynthesis fallback.");
+      } else {
+        // Fallback: try JSON format (backward compat)
+        const data = (await response.json()) as TtsApiResponse | null;
+        if (data?.locale) fallbackLocale = data.locale;
+        if (data?.fallback) serverRequestedFallback = true;
+        if (!data?.fallback && typeof data?.audio === "string" && data.audio) {
+          const started = await playWav(data.audio, { rate, onEnd });
+          if (started) return "magpie";
+          audioBlocked = true;
+          console.warn("[tts] Browser blocked audio playback; trying speechSynthesis fallback.");
+        }
       }
     } else {
       console.error(`[tts] /api/tts returned HTTP ${response.status}; using speechSynthesis fallback.`);

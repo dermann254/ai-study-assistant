@@ -122,11 +122,14 @@ export function HoerenClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.error?.message ?? "TTS failed");
-      if (json.fallback) throw new Error("Server requested fallback");
-      if (json.audio) {
-        const url = `data:audio/mp3;base64,${json.audio}`;
+      if (!res.ok) {
+        const json = await res.json().catch(() => null);
+        throw new Error(json?.error?.message ?? "TTS failed");
+      }
+      const contentType = res.headers.get("content-type") ?? "";
+      if (contentType.includes("audio/")) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
         setAudioUrl(url);
         if (audioRef.current) {
           audioRef.current.src = url;
@@ -134,9 +137,54 @@ export function HoerenClient() {
           await audioRef.current.play();
           setPlayCount((c) => c + 1);
         }
+      } else {
+        // Fallback: try JSON format
+        const json = await res.json();
+        if (json.fallback) throw new Error("Server requested fallback");
+        if (json.audio) {
+          const url = `data:audio/mp3;base64,${json.audio}`;
+          setAudioUrl(url);
+          if (audioRef.current) {
+            audioRef.current.src = url;
+            audioRef.current.playbackRate = speed;
+            await audioRef.current.play();
+            setPlayCount((c) => c + 1);
+          }
+        }
       }
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Could not load audio");
+      // Offline fallback: use speechSynthesis
+      if (!navigator.onLine) {
+        try {
+          window.speechSynthesis.cancel();
+          await new Promise<void>((resolve) => {
+            let done = false;
+            const finish = () => {
+              if (done) return;
+              done = true;
+              resolve();
+            };
+            const voices = window.speechSynthesis.getVoices();
+            if (voices.length > 0) {
+              finish();
+              return;
+            }
+            window.speechSynthesis.addEventListener("voiceschanged", finish, { once: true });
+            setTimeout(finish, 1000);
+          });
+          const utterance = new SpeechSynthesisUtterance(data?.text ?? "");
+          utterance.lang = languageRef.locale ?? languageRef.code;
+          utterance.rate = speed;
+          utterance.onend = () => setPlaying(false);
+          window.speechSynthesis.speak(utterance);
+          setPlaying(true);
+          setPlayCount((c) => c + 1);
+        } catch {
+          setNotice("Could not play audio offline.");
+        }
+      } else {
+        setNotice(e instanceof Error ? e.message : "Could not load audio");
+      }
     } finally {
       setAudioLoading(false);
     }
