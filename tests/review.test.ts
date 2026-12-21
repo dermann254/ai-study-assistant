@@ -91,17 +91,17 @@ describe("addCard", () => {
 });
 
 describe("gradeCard", () => {
-  it("moves a correct card through 3, 7, 16, 35 and 60 days", () => {
+  it("moves a correct card through 3, 7, and 14 days", () => {
     let cards = [makeCard()];
     const seen: number[] = [];
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       const now = NOW + (i + 1) * 10 * DAY_MS;
       cards = gradeCard(cards, cards[0].id, true, now);
       seen.push(cards[0].intervalDays);
       expect(cards[0].dueAt).toBe(now + cards[0].intervalDays * DAY_MS);
     }
-    expect(seen).toEqual([3, 7, 16, 35, 60, 60]);
-    expect(cards[0].successes).toBe(6);
+    expect(seen).toEqual([3, 7, 14, 14]);
+    expect(cards[0].successes).toBe(4);
   });
 
   it("resets a missed card to one day without changing other cards", () => {
@@ -125,8 +125,8 @@ describe("gradeCard", () => {
   it("nextIntervalDays picks the next step above the current value", () => {
     expect(nextIntervalDays(1)).toBe(3);
     expect(nextIntervalDays(2)).toBe(3);
-    expect(nextIntervalDays(35)).toBe(60);
-    expect(nextIntervalDays(60)).toBe(60);
+    expect(nextIntervalDays(7)).toBe(14);
+    expect(nextIntervalDays(14)).toBe(14);
   });
 });
 

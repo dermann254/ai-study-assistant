@@ -122,7 +122,7 @@ export function ReviewClient({ configured }: { configured: boolean }) {
     return (
       <li key={card.id} className="card p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="tag bg-sun">{card.languageName}</span>
+          <span className="tag bg-[var(--brand-primary)] text-[var(--brand-primary-text)]">{card.languageName}</span>
           <span className="tag">{formatDueLabel(card, now)}</span>
           <span className="text-xs text-ink-soft">
             Review step: {card.intervalDays} day{card.intervalDays === 1 ? "" : "s"}
@@ -224,7 +224,7 @@ export function ReviewClient({ configured }: { configured: boolean }) {
           Every correction from your sessions lands here. Say it right when it comes back, and it waits longer next time.
         </p>
         <p className="mt-3 max-w-2xl text-xs leading-relaxed text-ink-soft">
-          Fixes come back after 1, 3, 7, 16, 35 and 60 days. A correct retry moves a fix to the next step. A miss brings it back
+          Fixes come back after 1, 3, 7 and 14 days. A correct retry moves a fix to the next step. A miss brings it back
           tomorrow.
         </p>
       </section>
@@ -246,7 +246,7 @@ export function ReviewClient({ configured }: { configured: boolean }) {
 
       {notice ? (
         <div
-          className="mt-5 flex items-start gap-2 rounded-2xl border-[1.5px] border-ink bg-sun px-4 py-3 text-sm font-medium"
+          className="mt-5 flex items-start gap-2 rounded-2xl border-[1.5px] border-ink bg-[var(--brand-primary)] px-4 py-3 text-sm font-medium text-[var(--brand-primary-text)]"
           role="status"
           aria-live="polite"
         >

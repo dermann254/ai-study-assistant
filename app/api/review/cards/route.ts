@@ -29,23 +29,29 @@ export async function GET(request: Request) {
   if (!originAllowed(request)) return apiError(403, "bad_origin", "This app does not accept requests from that page.");
   const user = await getCurrentUser();
   if (!user) return apiError(401, "not_authenticated", "Log in first.");
-  const rows = await dbSelect("review_cards", "*", "user_id", user.id, undefined, undefined, { column: "created_at", ascending: false });
-  const cards = rows.map((row: any) => ({
-    id: String(row.id),
-    languageCode: row.language_code ? String(row.language_code) : null,
-    languageName: String(row.language_name),
-    locale: row.locale ? String(row.locale) : null,
-    said: String(row.said),
-    fix: String(row.fix),
-    why: String(row.why),
-    source: row.source ? String(row.source) : null,
-    materialTitle: row.material_title ? String(row.material_title) : null,
-    createdAt: String(row.created_at),
-    dueAt: row.due_at ? String(row.due_at) : null,
-    intervalDays: Number(row.interval_days ?? 1),
-    successes: Number(row.successes ?? 0),
-  }));
-  return NextResponse.json({ cards });
+
+  try {
+    const rows = await dbSelect("review_cards", "*", "user_id", user.id, undefined, undefined, { column: "created_at", ascending: false });
+    const cards = rows.map((row: any) => ({
+      id: String(row.id),
+      languageCode: row.language_code ? String(row.language_code) : null,
+      languageName: String(row.language_name),
+      locale: row.locale ? String(row.locale) : null,
+      said: String(row.said),
+      fix: String(row.fix),
+      why: String(row.why),
+      source: row.source ? String(row.source) : null,
+      materialTitle: row.material_title ? String(row.material_title) : null,
+      createdAt: String(row.created_at),
+      dueAt: row.due_at ? String(row.due_at) : null,
+      intervalDays: Number(row.interval_days ?? 1),
+      successes: Number(row.successes ?? 0),
+    }));
+    return NextResponse.json({ cards });
+  } catch (error) {
+    console.error("review_cards GET error:", error);
+    return apiError(500, "db_error", String(error));
+  }
 }
 
 export async function POST(request: Request) {
