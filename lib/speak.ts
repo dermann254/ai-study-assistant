@@ -9,12 +9,12 @@
 
 
 const AUDIO_CACHE = new Map<string, Blob>();
-const CACHE_KEY_MAX = 50;
 
 // IndexedDB cache for TTS audio (persists across page reloads)
 const IDB_DB_NAME = "tts-audio-cache";
 const IDB_STORE_NAME = "audio";
-const IDB_VERSION = 1;
+const IDB_VERSION = 2;
+const CACHE_KEY_MAX = 50;
 
 function openTtsDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -25,8 +25,15 @@ function openTtsDb(): Promise<IDBDatabase> {
     const request = indexedDB.open(IDB_DB_NAME, IDB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
+      let store: IDBObjectStore;
       if (!db.objectStoreNames.contains(IDB_STORE_NAME)) {
-        db.createObjectStore(IDB_STORE_NAME, { keyPath: "key" });
+        store = db.createObjectStore(IDB_STORE_NAME, { keyPath: "key" });
+      } else {
+        const tx = request.transaction!;
+        store = tx.objectStore(IDB_STORE_NAME);
+      }
+      if (!store.indexNames.contains("by_timestamp")) {
+        store.createIndex("by_timestamp", "timestamp", { unique: false });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -58,6 +65,25 @@ async function idbSet(key: string, blob: Blob): Promise<void> {
     const tx = db.transaction(IDB_STORE_NAME, "readwrite");
     const store = tx.objectStore(IDB_STORE_NAME);
     store.put({ key, blob, timestamp: Date.now() });
+
+    // Evict oldest entries if over capacity
+    const countReq = store.count();
+    countReq.onsuccess = () => {
+      const excess = countReq.result - CACHE_KEY_MAX;
+      if (excess <= 0) return;
+      if (!store.indexNames.contains("by_timestamp")) return;
+      const index = store.index("by_timestamp");
+      const cursorReq = index.openCursor();
+      let toDelete = excess;
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (cursor && toDelete > 0) {
+          cursor.delete();
+          toDelete--;
+          cursor.continue();
+        }
+      };
+    };
   } catch {
     // ignore IndexedDB errors
   }
