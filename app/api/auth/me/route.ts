@@ -11,6 +11,7 @@ function neonAuthUserFromClaims(sub: string, email: string | undefined) {
     email: email ?? null,
     displayName: email ? email.split("@")[0] : sub,
     targetLanguage: "de",
+    nativeLanguage: "en",
     cefrLevel: "A2",
     bio: null,
     isPublicProfile: false,

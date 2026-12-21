@@ -9,6 +9,7 @@ export const runtime = "nodejs";
 interface ProfileBody {
   displayName?: string;
   targetLanguage?: string;
+  nativeLanguage?: string;
   cefrLevel?: string;
   bio?: string;
   isPublicProfile?: boolean;
@@ -32,6 +33,7 @@ export async function PATCH(request: Request) {
 
   const displayName = typeof data?.displayName === "string" ? data.displayName.trim() : undefined;
   const targetLanguage = typeof data?.targetLanguage === "string" ? data.targetLanguage : undefined;
+  const nativeLanguage = typeof data?.nativeLanguage === "string" ? data.nativeLanguage : undefined;
   const cefrLevel = typeof data?.cefrLevel === "string" ? data.cefrLevel : undefined;
   const bio = typeof data?.bio === "string" ? data.bio : undefined;
   const isPublicProfile = typeof data?.isPublicProfile === "boolean" ? (data.isPublicProfile ? 1 : 0) : undefined;
@@ -39,6 +41,7 @@ export async function PATCH(request: Request) {
   const updateData: Record<string, any> = { updated_at: now };
   if (displayName !== undefined) updateData.display_name = displayName;
   if (targetLanguage !== undefined) updateData.target_language = targetLanguage;
+  if (nativeLanguage !== undefined) updateData.native_language = nativeLanguage;
   if (cefrLevel !== undefined) updateData.cefr_level = cefrLevel;
   if (bio !== undefined) updateData.bio = bio;
   if (isPublicProfile !== undefined) updateData.is_public_profile = isPublicProfile;
@@ -51,6 +54,7 @@ export async function PATCH(request: Request) {
     email: updated?.email ? String(updated.email) : null,
     displayName: String(updated?.display_name ?? ""),
     targetLanguage: String(updated?.target_language ?? ""),
+    nativeLanguage: String(updated?.native_language ?? "en"),
     cefrLevel: String(updated?.cefr_level ?? ""),
     bio: updated?.bio ? String(updated.bio) : null,
     isPublicProfile: Boolean(updated?.is_public_profile),

@@ -62,6 +62,7 @@ export async function POST(request: Request) {
     email: row.email ? String(row.email) : null,
     displayName: String(row.display_name),
     targetLanguage,
+    nativeLanguage: String(row.native_language ?? "en"),
     cefrLevel,
     bio: row.bio ? String(row.bio) : null,
     isPublicProfile: Boolean(row.is_public_profile),

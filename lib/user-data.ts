@@ -20,6 +20,21 @@ export function yesterdayIsoDate(): string {
   return d.toISOString().slice(0, 10);
 }
 
+function parseDates(value: unknown): string[] {
+  try {
+    const parsed = typeof value === "string" ? JSON.parse(value) : value;
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function withActivityDate(dates: string[], today: string): string[] {
+  const merged = dates.includes(today) ? dates : [...dates, today];
+  // Keep roughly one year of dates so the stored JSON stays small.
+  return merged.sort().slice(-366);
+}
+
 export async function touchProgress(userId: string, targetLanguage: string, cefrLevel: string): Promise<void> {
   const today = todayIsoDate();
   // Note: user_progress has composite key (user_id, target_language); Supabase eq only filters one column.
@@ -35,9 +50,16 @@ export async function touchProgress(userId: string, targetLanguage: string, cefr
     } else {
       streak = 1;
     }
+    const activityDates = withActivityDate(parseDates(row.activity_dates), today);
     await dbUpdate(
       "user_progress",
-      { cefr_level: cefrLevel, streak_days: streak, last_active_date: today, updated_at: new Date().toISOString() },
+      {
+        cefr_level: cefrLevel,
+        streak_days: streak,
+        last_active_date: today,
+        activity_dates: JSON.stringify(activityDates),
+        updated_at: new Date().toISOString(),
+      },
       "user_id",
       userId,
       "target_language",
@@ -51,6 +73,7 @@ export async function touchProgress(userId: string, targetLanguage: string, cefr
       cefr_level: cefrLevel,
       streak_days: streak,
       last_active_date: today,
+      activity_dates: JSON.stringify([today]),
       completed_chapters: "[]",
       skill_mastery: "{}",
       updated_at: new Date().toISOString(),
@@ -135,6 +158,7 @@ export async function migrateGuestUser(guestId: string, targetId: string): Promi
         cefr_level: progress.cefr_level,
         streak_days: progress.streak_days,
         last_active_date: progress.last_active_date,
+        activity_dates: progress.activity_dates ?? "[]",
         completed_chapters: progress.completed_chapters,
         skill_mastery: progress.skill_mastery,
         updated_at: now,
@@ -152,9 +176,17 @@ export async function migrateGuestUser(guestId: string, targetId: string): Promi
         merged = [];
       }
       const streak = Math.max(Number(existing.streak_days ?? 0), Number(progress.streak_days ?? 0));
+      const mergedActivityDates = Array.from(
+        new Set([...parseDates(existing.activity_dates), ...parseDates(progress.activity_dates)]),
+      ).sort();
       await dbUpdate(
         "user_progress",
-        { completed_chapters: JSON.stringify(merged), streak_days: streak, updated_at: now },
+        {
+          completed_chapters: JSON.stringify(merged),
+          streak_days: streak,
+          activity_dates: JSON.stringify(mergedActivityDates),
+          updated_at: now,
+        },
         "user_id",
         targetId,
         "target_language",
@@ -198,10 +230,19 @@ export async function ingestGuestData(userId: string, guestData: any): Promise<v
   if (guestData.settings && typeof guestData.settings === "object") {
     const targetLanguage = typeof guestData.settings.targetLanguage === "string" ? guestData.settings.targetLanguage : null;
     const cefrLevel = typeof guestData.settings.cefrLevel === "string" ? guestData.settings.cefrLevel : null;
-    if (targetLanguage || cefrLevel) {
-      const updateData: any = { updated_at: now };
-      if (targetLanguage) updateData.target_language = targetLanguage;
-      if (cefrLevel) updateData.cefr_level = cefrLevel;
+    // Only fill in missing values; never overwrite the user's saved data.
+    const existing = await dbSelectOne("users", "target_language, cefr_level", "id", userId);
+    const updateData: any = { updated_at: now };
+    let hasUpdate = false;
+    if (targetLanguage && !existing?.target_language) {
+      updateData.target_language = targetLanguage;
+      hasUpdate = true;
+    }
+    if (cefrLevel && !existing?.cefr_level) {
+      updateData.cefr_level = cefrLevel;
+      hasUpdate = true;
+    }
+    if (hasUpdate) {
       await dbUpdate("users", updateData, "id", userId);
     }
   }

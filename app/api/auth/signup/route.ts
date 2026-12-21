@@ -19,6 +19,7 @@ interface SignupBody {
   password?: string;
   displayName?: string;
   targetLanguage?: string;
+  nativeLanguage?: string;
   cefrLevel?: string;
   guestData?: unknown;
 }
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
       ? data.displayName.trim()
       : email.split("@")[0] || "Learner";
   const targetLanguage = typeof data?.targetLanguage === "string" ? data.targetLanguage : "de";
+  const nativeLanguage = typeof data?.nativeLanguage === "string" ? data.nativeLanguage : "en";
   const cefrLevel = typeof data?.cefrLevel === "string" ? data.cefrLevel : "A2";
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -80,6 +82,7 @@ export async function POST(request: Request) {
         password_salt: salt,
         display_name: displayName,
         target_language: targetLanguage,
+        native_language: nativeLanguage,
         cefr_level: cefrLevel,
         is_guest: 0,
         updated_at: now,
@@ -101,6 +104,7 @@ export async function POST(request: Request) {
       password_salt: salt,
       display_name: displayName,
       target_language: targetLanguage,
+      native_language: nativeLanguage,
       cefr_level: cefrLevel,
       is_guest: 0,
       created_at: now,
@@ -121,6 +125,7 @@ export async function POST(request: Request) {
     email: row?.email ? String(row.email) : null,
     displayName: String(row?.display_name ?? ""),
     targetLanguage: String(row?.target_language ?? targetLanguage),
+    nativeLanguage: String(row?.native_language ?? nativeLanguage),
     cefrLevel: String(row?.cefr_level ?? cefrLevel),
     bio: row?.bio ? String(row.bio) : null,
     isPublicProfile: Boolean(row?.is_public_profile),
