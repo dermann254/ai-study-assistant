@@ -17,6 +17,7 @@ export interface TestCenter {
   city: string;
   country: string;
   examBodyId: string;
+  examDatesUrl: string;
 }
 
 export const EXAM_BODIES: Record<string, ExamBody[]> = {
@@ -270,34 +271,35 @@ export function getExamBodiesForLanguage(languageCode: string): ExamBody[] {
 
 export const TEST_CENTERS: Record<string, TestCenter[]> = {
   de: [
-    { id: "goethe-nairobi", name: "Goethe-Institut Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "goethe" },
-    { id: "goethe-berlin", name: "Goethe-Institut Berlin", city: "Berlin", country: "Germany", examBodyId: "goethe" },
-    { id: "goethe-munich", name: "Goethe-Institut Munich", city: "Munich", country: "Germany", examBodyId: "goethe" },
-    { id: "goethe-frankfurt", name: "Goethe-Institut Frankfurt", city: "Frankfurt", country: "Germany", examBodyId: "goethe" },
-    { id: "telc-nairobi", name: "telc Licensed Center Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "telc" },
-    { id: "osd-nairobi", name: "ÖSD Licensed Center Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "osd" },
+    { id: "testdaf-global", name: "TestDaF Worldwide", city: "Worldwide", country: "Global", examBodyId: "testdaf", examDatesUrl: "https://www.testdaf.de/fuer-teilnehmende/termine/" },
+    { id: "goethe-nairobi", name: "Goethe-Institut Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "goethe", examDatesUrl: "https://www.goethe.de/ins/ke/en/spr/prf.html" },
+    { id: "goethe-berlin", name: "Goethe-Institut Berlin", city: "Berlin", country: "Germany", examBodyId: "goethe", examDatesUrl: "https://www.goethe.de/ins/de/de/spr/prf.html" },
+    { id: "goethe-munich", name: "Goethe-Institut Munich", city: "Munich", country: "Germany", examBodyId: "goethe", examDatesUrl: "https://www.goethe.de/ins/de/de/spr/prf.html" },
+    { id: "goethe-frankfurt", name: "Goethe-Institut Frankfurt", city: "Frankfurt", country: "Germany", examBodyId: "goethe", examDatesUrl: "https://www.goethe.de/ins/de/de/spr/prf.html" },
+    { id: "telc-nairobi", name: "telc Licensed Center Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "telc", examDatesUrl: "https://www.telc.net/en/candidates/exams.html" },
+    { id: "osd-nairobi", name: "ÖSD Licensed Center Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "osd", examDatesUrl: "https://www.osd.at/en/exams/dates/" },
   ],
   fr: [
-    { id: "af-nairobi", name: "Alliance Française Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "delf-dalf" },
-    { id: "af-lagos", name: "Alliance Française Lagos", city: "Lagos", country: "Nigeria", examBodyId: "delf-dalf" },
-    { id: "af-delhi", name: "Alliance Française New Delhi", city: "New Delhi", country: "India", examBodyId: "delf-dalf" },
+    { id: "af-nairobi", name: "Alliance Française Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "delf-dalf", examDatesUrl: "https://www.alliancefrancaise.or.ke/exams/" },
+    { id: "af-lagos", name: "Alliance Française Lagos", city: "Lagos", country: "Nigeria", examBodyId: "delf-dalf", examDatesUrl: "https://www.alliancefrancaise.org.ng/delf-dalf/" },
+    { id: "af-delhi", name: "Alliance Française New Delhi", city: "New Delhi", country: "India", examBodyId: "delf-dalf", examDatesUrl: "https://www.afindia.org/delf-dalf/" },
   ],
   es: [
-    { id: "ic-nairobi", name: "Instituto Cervantes Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "dele" },
-    { id: "ic-online", name: "SIELE Online / Remote Proctored", city: "Online", country: "Online", examBodyId: "sielet" },
+    { id: "ic-nairobi", name: "Instituto Cervantes Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "dele", examDatesUrl: "https://nairobi.cervantes.es/en/exams/dele/" },
+    { id: "ic-online", name: "SIELE Online / Remote Proctored", city: "Online", country: "Online", examBodyId: "sielet", examDatesUrl: "https://www.siele.org/en/exam-dates/" },
   ],
   it: [
-    { id: "cils-nairobi", name: "CILS Licensed Center Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "cils" },
+    { id: "cils-nairobi", name: "CILS Licensed Center Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "cils", examDatesUrl: "https://cils.unistrasi.it/" },
   ],
   pt: [
-    { id: "caple-lisbon", name: "CAPLE Lisbon", city: "Lisbon", country: "Portugal", examBodyId: "caple" },
+    { id: "caple-lisbon", name: "CAPLE Lisbon", city: "Lisbon", country: "Portugal", examBodyId: "caple", examDatesUrl: "https://caple.letras.ulisboa.pt/exames/" },
   ],
   ja: [
-    { id: "jlpt-nairobi", name: "JLPT Test Center Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "jlpt" },
-    { id: "jlpt-online", name: "JFT-Basic Online", city: "Online", country: "Online", examBodyId: "jft-basic" },
+    { id: "jlpt-nairobi", name: "JLPT Test Center Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "jlpt", examDatesUrl: "https://www.jlpt.jp/e/application/overseas_list.html" },
+    { id: "jlpt-online", name: "JFT-Basic Online", city: "Online", country: "Online", examBodyId: "jft-basic", examDatesUrl: "https://jft-basic.org/" },
   ],
   ar: [
-    { id: "alpt-nairobi", name: "ALPT Licensed Center Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "alpt" },
+    { id: "alpt-nairobi", name: "ALPT Licensed Center Nairobi", city: "Nairobi", country: "Kenya", examBodyId: "alpt", examDatesUrl: "https://www.arabacademy.com/alpt/" },
   ],
 };
 

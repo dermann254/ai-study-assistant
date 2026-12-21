@@ -49,6 +49,12 @@ export default function BookExamPage() {
   const [bookingSaved, setBookingSaved] = useState(false);
   const [countdown, setCountdown] = useState<string>("");
 
+  // Live exam dates state
+  const [liveSessions, setLiveSessions] = useState<any[]>([]);
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [liveFallbackNote, setLiveFallbackNote] = useState<string | null>(null);
+  const [liveSourceUrl, setLiveSourceUrl] = useState<string | null>(null);
+
   const selectedBody = useMemo(
     () => examBodies.find((b) => b.id === selectedBodyId) ?? null,
     [examBodies, selectedBodyId],
@@ -73,6 +79,9 @@ export default function BookExamPage() {
     setPreferredDate("");
     setStep(1);
     setBookingSaved(false);
+    setLiveSessions([]);
+    setLiveFallbackNote(null);
+    setLiveSourceUrl(null);
   }, [languageCode]);
 
   // Set default level when body selected
@@ -81,6 +90,48 @@ export default function BookExamPage() {
       setSelectedLevel(selectedBody.levels[0]);
     }
   }, [selectedBody, selectedLevel]);
+
+  // Fetch live exam dates
+  async function fetchLiveDates() {
+    if (!selectedBody || !selectedCenter) return;
+    setLiveLoading(true);
+    setLiveSessions([]);
+    setLiveFallbackNote(null);
+    try {
+      const res = await fetch("/api/exams/live-dates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          examBodyId: selectedBody.id,
+          examBody: selectedBody.name,
+          level: selectedLevel,
+          city: selectedCenter.city,
+          sourceUrl: selectedCenter.examDatesUrl,
+        }),
+      });
+      const data = await res.json();
+      setLiveSessions(Array.isArray(data.sessions) ? data.sessions : []);
+      setLiveFallbackNote(data.fallbackNote ?? null);
+      setLiveSourceUrl(data.sourceUrl ?? selectedCenter.examDatesUrl);
+    } catch (err) {
+      console.error("[book-exam] live dates fetch failed:", err);
+      setLiveFallbackNote("Could not fetch live exam dates. Please check the official portal.");
+      setLiveSourceUrl(selectedCenter.examDatesUrl);
+    } finally {
+      setLiveLoading(false);
+    }
+  }
+
+  // Auto-trigger live dates when exam body or center changes
+  useEffect(() => {
+    if (selectedBody && selectedCenter) {
+      fetchLiveDates();
+    } else {
+      setLiveSessions([]);
+      setLiveFallbackNote(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedBodyId, selectedCenterId, selectedLevel]);
 
   // Countdown timer
   useEffect(() => {
@@ -293,6 +344,99 @@ export default function BookExamPage() {
                 />
               </div>
             </div>
+
+            {/* Live Official Exam Dates */}
+            {selectedBody && selectedCenter && (
+              <div className="mt-6 rounded-[0.25rem] border-2 border-ink bg-canvas p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-lg uppercase leading-none tracking-tight text-ink">
+                    Live Official Exam Dates
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => void fetchLiveDates()}
+                    disabled={liveLoading}
+                    className="btn btn-secondary min-h-[36px] text-xs"
+                  >
+                    {liveLoading ? "Checking..." : "🔍 CHECK LIVE OFFICIAL DATES"}
+                  </button>
+                </div>
+
+                {liveLoading && (
+                  <div className="mt-4 space-y-2">
+                    <p className="text-sm text-ink-soft animate-pulse">
+                      Checking official {selectedBody.name} schedule for {selectedCenter.city}...
+                    </p>
+                    <div className="h-16 rounded bg-ink/10 animate-pulse" />
+                    <div className="h-16 rounded bg-ink/10 animate-pulse" />
+                  </div>
+                )}
+
+                {!liveLoading && liveSessions.length > 0 && (
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    {liveSessions.map((session: any) => (
+                      <div
+                        key={session.id}
+                        className="card flex flex-col gap-2 p-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-sm text-ink">{session.examDate}</span>
+                          <span
+                            className={`rounded-[0.2rem] px-1.5 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.08em] ${
+                              session.availability === "Open"
+                                ? "bg-mint-deep/20 text-mint-deep"
+                                : session.availability === "Limited"
+                                  ? "bg-coral-deep/20 text-coral-deep"
+                                  : "bg-ink/10 text-ink-soft"
+                            }`}
+                          >
+                            {session.availability}
+                          </span>
+                        </div>
+                        {session.registrationPeriod && (
+                          <p className="text-xs text-ink-soft">
+                            Registration: {session.registrationPeriod}
+                          </p>
+                        )}
+                        {session.fee && (
+                          <p className="text-xs text-ink-soft">Fee: {session.fee}</p>
+                        )}
+                        {session.format && (
+                          <p className="text-xs text-ink-soft">Format: {session.format}</p>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPreferredDate(session.examDate);
+                            setBookingForm((prev) => ({ ...prev, examDate: session.examDate }));
+                            setStep(3);
+                          }}
+                          className="btn btn-primary min-h-[36px] text-xs mt-1"
+                        >
+                          Select This Date →
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {!liveLoading && liveSessions.length === 0 && liveFallbackNote && (
+                  <div className="mt-4 rounded-[0.25rem] border-2 border-ink bg-canvas p-3">
+                    <p className="text-sm text-ink-soft">{liveFallbackNote}</p>
+                    {liveSourceUrl && (
+                      <a
+                        href={liveSourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-secondary mt-2 inline-flex min-h-[36px] items-center gap-2 text-xs"
+                      >
+                        Open Official {selectedBody.name} Date Calendar ↗
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="mt-4">
               <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Accredited Test Centers</p>
