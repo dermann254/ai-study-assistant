@@ -242,7 +242,7 @@ export function calculateJapan(annualGross: number): TaxResult {
     if (gross <= 3600000) return Math.floor(gross * 0.3) + 80000;
     if (gross <= 6600000) return Math.floor(gross * 0.2) + 440000;
     if (gross <= 8500000) return Math.floor(gross * 0.1) + 1100000;
-    return 950000; // cap
+    return 1950000; // cap per Japanese tax law (Reiwa 6 year)
   }
   const salaryDeduction = salaryIncomeDeduction(annualGross);
   const taxableIncome = Math.max(0, annualGross - basicDeduction - salaryDeduction);
