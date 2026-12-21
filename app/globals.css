@@ -27,6 +27,11 @@
 @layer base {
   :root {
     color-scheme: light;
+    --brand-primary: #FACC15;
+    --brand-primary-text: #111111;
+    --brand-secondary: #DC2626;
+    --brand-accent-soft: #FEF9C3;
+    --brand-border: #EAB308;
   }
 
   html {
@@ -35,6 +40,7 @@
     overflow-x: hidden;
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
+    transition: background-color 0.3s ease;
   }
 
   body {
@@ -51,8 +57,8 @@
   }
 
   ::selection {
-    background: var(--color-sun);
-    color: var(--color-ink);
+    background: var(--brand-primary);
+    color: var(--brand-primary-text);
   }
 
   :focus-visible {
@@ -128,12 +134,13 @@
   }
 
   .btn-primary {
-    background: var(--color-sun);
-    color: var(--color-ink);
+    background: var(--brand-primary);
+    color: var(--brand-primary-text);
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: #e6ff7a;
+    background: var(--brand-primary);
+    opacity: 0.9;
   }
 
   .btn-secondary {
@@ -230,8 +237,8 @@
   .chip-active,
   .chip-active:hover:not(:disabled) {
     background: var(--color-ink);
-    color: var(--color-sun);
-    box-shadow: 3px 3px 0 0 var(--color-coral);
+    color: var(--brand-primary);
+    box-shadow: 3px 3px 0 0 var(--brand-border);
   }
 
   .tag {
@@ -279,7 +286,7 @@
     width: fit-content;
     border-radius: 0.15rem;
     background: var(--color-ink);
-    color: var(--color-sun);
+    color: var(--brand-primary);
     padding: 0.3rem 0.55rem;
     font-size: 0.66rem;
     font-weight: 700;
@@ -297,8 +304,8 @@
   }
 
   .mark {
-    background: var(--color-sun);
-    color: var(--color-ink);
+    background: var(--brand-primary);
+    color: var(--brand-primary-text);
     padding: 0.02em 0.14em;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
@@ -327,8 +334,8 @@
     flex: none;
     border: 2px solid var(--color-ink);
     border-radius: 0.25rem;
-    background: var(--color-sun);
-    color: var(--color-ink);
+    background: var(--brand-primary);
+    color: var(--brand-primary-text);
     font-family: var(--font-display);
     font-size: 1.35rem;
     font-weight: 400;
@@ -359,7 +366,7 @@
     align-items: flex-start;
     justify-content: flex-end;
     padding: 1rem 1.2rem;
-    background: var(--color-sun);
+    background: var(--brand-primary);
     box-shadow: 5px 5px 0 0 var(--color-ink);
     transform: rotate(-5deg);
   }
@@ -371,7 +378,7 @@
     align-items: flex-end;
     justify-content: center;
     padding: 1rem;
-    background: var(--color-coral);
+    background: var(--brand-secondary);
     box-shadow: 5px 5px 0 0 var(--color-ink);
     transform: rotate(4deg);
   }
@@ -470,6 +477,10 @@
 
 .rise-in {
   animation: rise-in 0.22s ease-out both;
+}
+
+.font-arabic {
+  font-family: "Noto Naskh Arabic", "Amiri", "Segoe UI", Tahoma, sans-serif;
 }
 
 @media (prefers-reduced-motion: reduce) {

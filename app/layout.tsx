@@ -23,6 +23,7 @@ export const metadata: Metadata = {
   },
   description:
     "Talk naturally with a voice-first language tutor. It waits through your pauses, jokes about the mistake, gives the fix, speaks it, and brings every fix back for review.",
+  manifest: "/manifest.json",
 };
 
 export const viewport: Viewport = {
@@ -34,7 +35,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${archivoBlack.variable} ${spaceGrotesk.variable} min-h-screen w-full overflow-x-hidden`}>
-      <body className="min-h-screen w-full overflow-x-hidden font-sans antialiased"><LanguageProviderWrapper>{children}</LanguageProviderWrapper></body>
+      <body className="min-h-screen w-full overflow-x-hidden font-sans antialiased" suppressHydrationWarning><LanguageProviderWrapper>{children}</LanguageProviderWrapper></body>
     </html>
   );
 }

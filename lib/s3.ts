@@ -22,15 +22,18 @@ export async function s3Upload(
   key: string,
   body: Buffer | Uint8Array,
   contentType: string,
+  cacheControl?: string,
 ): Promise<string> {
-  await s3.send(
-    new PutObjectCommand({
-      Bucket: BUCKET,
-      Key: key,
-      Body: body,
-      ContentType: contentType,
-    }),
-  );
+  const commandInput: any = {
+    Bucket: BUCKET,
+    Key: key,
+    Body: body,
+    ContentType: contentType,
+  };
+  if (cacheControl) {
+    commandInput.CacheControl = cacheControl;
+  }
+  await s3.send(new PutObjectCommand(commandInput));
   return key;
 }
 
@@ -47,7 +50,6 @@ export async function s3PresignedUrl(
       Key: key,
       ...(responseContentDisposition ? { ResponseContentDisposition: responseContentDisposition } : {}),
     }),
-    { expiresIn: expiresInSeconds },
+    { expiresIn: expiresInSeconds }
   );
 }
-

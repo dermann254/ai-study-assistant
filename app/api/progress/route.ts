@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
-import { dbSelectOne, dbInsert, dbUpdate, dbSelectWhere } from "@/lib/db";
+import { dbUpdate, dbSelectWhere } from "@/lib/db";
 import { touchProgress } from "@/lib/user-data";
 
 export const runtime = "nodejs";
@@ -27,25 +27,32 @@ export async function GET(request: Request) {
   if (!user) return apiError(401, "not_authenticated", "Log in first.");
   const url = new URL(request.url);
   const language = url.searchParams.get("language") || user.targetLanguage;
-  const rows = await dbSelectWhere(
-    "user_progress",
-    "*",
-    [["user_id", user.id], ["target_language", language]],
-  );
-  const row = rows[0];
-  return NextResponse.json({
-    progress: row
-      ? {
-          userId: user.id,
-          targetLanguage: String(row.target_language),
-          cefrLevel: String(row.cefr_level),
-          streakDays: Number(row.streak_days ?? 0),
-          lastActiveDate: row.last_active_date ? String(row.last_active_date) : null,
-          completedChapters: safeJson(row.completed_chapters, []),
-          skillMastery: safeJson(row.skill_mastery, {}),
-        }
-      : null,
-  });
+
+  try {
+    const rows = await dbSelectWhere(
+      "user_progress",
+      "*",
+      [["user_id", user.id], ["target_language", language]],
+    );
+    const row = rows[0];
+    return NextResponse.json({
+      progress: row
+        ? {
+            userId: user.id,
+            targetLanguage: String(row.target_language),
+            cefrLevel: String(row.cefr_level),
+            streakDays: Number(row.streak_days ?? 0),
+            lastActiveDate: row.last_active_date ? String(row.last_active_date) : null,
+            activityDates: safeJson(row.activity_dates, []),
+            completedChapters: safeJson(row.completed_chapters, []),
+            skillMastery: safeJson(row.skill_mastery, {}),
+          }
+        : null,
+    });
+  } catch (error) {
+    console.error("progress GET error:", error);
+    return apiError(500, "db_error", String(error));
+  }
 }
 
 export async function POST(request: Request) {

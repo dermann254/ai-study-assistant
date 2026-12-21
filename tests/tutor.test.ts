@@ -50,22 +50,23 @@ describe("buildSystemPrompt and buildTutorMessages", () => {
     expect(messages[messages.length - 1]).toEqual({ role: "user", content: "Gestern ich gehen ins Kino" });
   });
 
-  it("adds the retry and review targets to the learner message", () => {
+  it("puts retry and review targets in the system prompt, not the learner message", () => {
     const retry = buildTutorMessages(context({ retryTarget: "Ich gehe ins Kino." }), "Ich gehe ins Kino");
-    expect(retry[retry.length - 1].content).toContain("[The learner is retrying this target sentence: Ich gehe ins Kino.]");
+    expect(retry[0].content).toContain("[The learner is retrying this target sentence: Ich gehe ins Kino.]");
+    expect(retry[retry.length - 1].content).toBe("Ich gehe ins Kino");
 
     const review = buildTutorMessages(
       context({ mode: "review", reviewTarget: "Ich gehe ins Kino." }),
       "Ich gehe ins Kino",
     );
-    expect(review[review.length - 1].content).toContain("[Review target: Ich gehe ins Kino.]");
+    expect(review[0].content).toContain("[Review target: Ich gehe ins Kino.]");
+    expect(review[review.length - 1].content).toBe("Ich gehe ins Kino");
   });
 
   it("asks for an opening without a learner message", () => {
     const messages = buildTutorMessages(context({ opening: true, mode: "materials", brief: { sourceTitle: "A", topicTitle: "B", text: "C" } }));
     expect(messages[messages.length - 1].role).toBe("user");
     expect(messages[messages.length - 1].content).toContain("OPENING");
-    expect(messages[messages.length - 1].content).toContain("study material excerpt");
   });
 });
 

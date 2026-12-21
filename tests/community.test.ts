@@ -120,6 +120,34 @@ vi.mock("@/lib/db", () => {
       if (filter === undefined) return rows;
       return rows.filter((r) => r[filter] === filterValue);
     },
+    dbSelectWhere: async (
+      table: string,
+      columns: string,
+      conditions?: Array<[string, any]>,  // [[col, val], [col, val], ...]
+      orderBy?: { column: string; ascending: boolean },
+      limit?: number,
+    ) => {
+      let rows = store[table] ?? [];
+      if (conditions) {
+        for (const cond of conditions) {
+          const [col, val] = cond;
+          rows = rows.filter((r) => r[col] === val);
+        }
+      }
+      if (orderBy) {
+        rows = [...rows].sort((a, b) => {
+          const av = a[orderBy.column];
+          const bv = b[orderBy.column];
+          if (av === null || av === undefined) return 1;
+          if (bv === null || bv === undefined) return -1;
+          return orderBy.ascending
+            ? String(av).localeCompare(String(bv))
+            : String(bv).localeCompare(String(av));
+        });
+      }
+      if (limit) rows = rows.slice(0, limit);
+      return rows;
+    },
     dbUpdate: async (
       table: string,
       data: any,
