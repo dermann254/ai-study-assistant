@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { MockExamClient } from "@/components/MockExamClient";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 export const metadata: Metadata = {
   title: "Mock Exam Simulator",
@@ -11,7 +12,9 @@ export default function MockExamPage() {
   return (
     <>
       <SiteHeader />
-      <MockExamClient />
+      <ErrorBoundary>
+        <MockExamClient />
+      </ErrorBoundary>
     </>
   );
 }

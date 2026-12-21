@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { LibraryClient } from "@/components/LibraryClient";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { isAiConfigured } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,9 @@ export default function LibraryPage() {
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-8 sm:px-6 sm:pt-12 lg:px-10">
-        <LibraryClient configured={isAiConfigured()} />
+        <ErrorBoundary>
+          <LibraryClient configured={isAiConfigured()} />
+        </ErrorBoundary>
       </main>
     </>
   );
