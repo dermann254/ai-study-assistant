@@ -1,13 +1,33 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { getLanguage, resolveLanguage, getSkillLabels, getExamBodies, OTHER_LANGUAGE_CODE, isLevel, isTease } from "@/lib/languages";
+import { getLanguage, getTargetLanguageConfig, resolveLanguage, getSkillLabels, getExamBodies, OTHER_LANGUAGE_CODE, isLevel, isTease, type TargetLanguageConfig } from "@/lib/languages";
 import { Level, Tease } from "@/lib/types";
 
 import { saveSettings, loadSettingsFromProfile } from "@/lib/storage";
 import { loadStoredVoiceGender, saveStoredVoiceGender, type VoiceGender } from "@/lib/voices";
 
 export const LANGUAGE_CONTEXT_KEY = "sayitagain:language-context:v1";
+export const TARGET_LANG_COOKIE = "active_target_lang";
+
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  try {
+    const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+    return match ? decodeURIComponent(match[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCookie(name: string, value: string): void {
+  if (typeof document === "undefined") return;
+  try {
+    document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=31536000; SameSite=Lax`;
+  } catch {
+    // ignore
+  }
+}
 
 export interface LanguageContextValue {
   languageCode: string;
@@ -23,6 +43,7 @@ export interface LanguageContextValue {
   setLevel: (level: Level) => void;
   setTease: (tease: Tease) => void;
   resolveLanguage: () => { code: string; name: string; locale: string | null };
+  targetConfig: TargetLanguageConfig;
   skillLabels: { speak: string; listen: string; read: string; write: string };
   examBodies: { name: string; url: string; description: string }[];
 }
@@ -50,12 +71,17 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     async function boot() {
       let hasLocal = false;
+      const cookieCode = readCookie(TARGET_LANG_COOKIE);
+      if (cookieCode && (cookieCode === OTHER_LANGUAGE_CODE || getLanguage(cookieCode))) {
+        setLanguageCodeState(cookieCode);
+        hasLocal = true;
+      }
       try {
         const raw = localStorage.getItem(LANGUAGE_CONTEXT_KEY);
         if (raw) {
           const data = JSON.parse(raw) as Record<string, unknown>;
           const storedCode = typeof data.languageCode === "string" ? data.languageCode : "";
-          if (storedCode === OTHER_LANGUAGE_CODE || getLanguage(storedCode)) {
+          if (!hasLocal && (storedCode === OTHER_LANGUAGE_CODE || getLanguage(storedCode))) {
             setLanguageCodeState(storedCode);
             hasLocal = true;
           }
@@ -100,7 +126,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     saveStoredVoiceGender(gender);
   }, []);
 
-  const setLanguageCode = useCallback((code: string) => setLanguageCodeState(code), []);
+  const setLanguageCode = useCallback((code: string) => {
+    setLanguageCodeState(code);
+    writeCookie(TARGET_LANG_COOKIE, code);
+  }, []);
   const setCustomLanguage = useCallback((name: string) => setCustomLanguageState(name), []);
   const setCustomLocale = useCallback((locale: string) => setCustomLocaleState(locale), []);
   const setLevel = useCallback((lvl: Level) => setLevelState(lvl), []);
@@ -127,12 +156,25 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
+    writeCookie(TARGET_LANG_COOKIE, languageCode);
   }, [hydrated, languageCode, customLanguage, customLocale, level, tease]);
 
   const languageRef = useMemo(
     () => resolveLanguage({ languageCode, customLanguage, customLocale }),
     [languageCode, customLanguage, customLocale],
   );
+  const targetConfig = useMemo(() => getTargetLanguageConfig(languageRef.code), [languageRef.code]);
+
+  useEffect(() => {
+    const theme = targetConfig.theme;
+    if (!theme || typeof document === "undefined") return;
+    const root = document.documentElement;
+    root.style.setProperty("--brand-primary", theme.primary);
+    root.style.setProperty("--brand-primary-text", theme.primaryText);
+    root.style.setProperty("--brand-secondary", theme.secondary);
+    root.style.setProperty("--brand-accent-soft", theme.accentSoft);
+    root.style.setProperty("--brand-border", theme.borderAccent);
+  }, [targetConfig]);
   const skillLabels = useMemo(() => getSkillLabels(languageRef.code), [languageRef.code]);
   const examBodies = useMemo(() => getExamBodies(languageRef.code), [languageRef.code]);
   const resolveLanguageStable = useCallback(() => languageRef, [languageRef]);
@@ -152,6 +194,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       setLevel,
       setTease,
       resolveLanguage: resolveLanguageStable,
+      targetConfig,
       skillLabels,
       examBodies,
     }),
@@ -169,6 +212,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       setLevel,
       setTease,
       resolveLanguageStable,
+      targetConfig,
       skillLabels,
       examBodies,
     ],

@@ -10,6 +10,7 @@ export interface AuthUser {
   email: string | null;
   displayName: string;
   targetLanguage: string;
+  nativeLanguage: string;
   cefrLevel: string;
   bio: string | null;
   isPublicProfile: boolean;
@@ -22,6 +23,7 @@ function rowToUser(row: any): AuthUser {
     email: row.email ? String(row.email) : null,
     displayName: String(row.display_name ?? ""),
     targetLanguage: String(row.target_language ?? "de"),
+    nativeLanguage: String(row.native_language ?? "en"),
     cefrLevel: String(row.cefr_level ?? "A2"),
     bio: row.bio ? String(row.bio) : null,
     isPublicProfile: Boolean(row.is_public_profile),

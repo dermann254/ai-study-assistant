@@ -14,6 +14,20 @@ export interface Language {
   locale: string;
   /** Locale understood by NVIDIA Magpie TTS, or null when it is not covered. */
   magpieLocale: string | null;
+  /** Flag-inspired color theme tokens for dynamic UI theming. */
+  theme?: {
+    primary: string;
+    primaryText: string;
+    secondary: string;
+    accentSoft: string;
+    borderAccent: string;
+  };
+  /** Hero card sample correction phrases for this language. */
+  heroSample?: {
+    wrongPhrase: string;
+    correctPhrase: string;
+    dir?: "ltr" | "rtl";
+  };
 }
 
 export interface LanguageRef {
@@ -59,6 +73,7 @@ export interface TurnContext {
   retryTarget?: string | null;
   reviewTarget?: string | null;
   opening?: boolean;
+  nativeLanguage?: string;
 }
 
 export interface TutorTurn {
@@ -141,6 +156,8 @@ export interface LibrarySource {
   ownerUserId?: string | null;
   scope?: string;
   targetLanguage?: string;
+  languageCode?: string | null;
+  cefrLevel?: string | null;
   seriesName?: string;
   category?: string;
 }
@@ -172,6 +189,8 @@ export interface SourceSummary {
   ownerUserId?: string | null;
   scope?: string;
   targetLanguage?: string;
+  languageCode?: string | null;
+  cefrLevel?: string | null;
   seriesName?: string;
   category?: string;
 }

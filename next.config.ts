@@ -8,6 +8,15 @@ const PDF_RUNTIME_FILES = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  async redirects() {
+    return [
+      {
+        source: "/tools/salary",
+        destination: "/tools/net-salary",
+        permanent: true,
+      },
+    ];
+  },
   agentRules: false,
   typescript: {
     ignoreBuildErrors: true,

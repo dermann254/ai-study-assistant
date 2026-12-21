@@ -18,6 +18,13 @@ export function isDbConfigured(): boolean {
   return !!process.env.DATABASE_URL;
 }
 
+/** Execute a raw SQL statement (CREATE TABLE, etc.) */
+export async function dbRaw(sqlText: string): Promise<void> {
+  const s = getDb();
+  await s.query(sqlText, []);
+}
+
+
 /** Validate a SQL identifier (table/column name) to prevent injection. */
 function safeIdent(name: string): string {
   if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name)) {
@@ -200,7 +207,7 @@ export async function dbSelectWhere<T = any>(
     return dbSelect<T>(table, columns, undefined, undefined, undefined, undefined, orderBy, limit);
   }
   const safeTable = safeIdent(table);
-  const safeColumns = columns.split(",").map((c) => safeIdent(c.trim())).join(", ");
+  const safeColumns = columns.trim() === "*" ? "*" : columns.split(",").map((c) => safeIdent(c.trim())).join(", ");
   const params: any[] = [];
   const safeClauses = conditions.map(([col]) => safeIdent(col));
   let template = `SELECT ${safeColumns} FROM ${safeTable} WHERE ${safeClauses.map((_, i) => `${safeClauses[i]} = $${i + 1}`).join(" AND ")}`;
@@ -230,7 +237,7 @@ export async function dbSelectIn<T = any>(
 ): Promise<T[]> {
   if (filterValues.length === 0) return [];
   const safeTable = safeIdent(table);
-  const safeColumns = columns.split(",").map((c) => safeIdent(c.trim())).join(", ");
+  const safeColumns = columns.trim() === "*" ? "*" : columns.split(",").map((c) => safeIdent(c.trim())).join(", ");
   const safeFilter = safeIdent(filter);
   const placeholders = filterValues.map((_, i) => `$${i + 1}`).join(", ");
   const template = `SELECT ${safeColumns} FROM ${safeTable} WHERE ${safeFilter} IN (${placeholders})`;
