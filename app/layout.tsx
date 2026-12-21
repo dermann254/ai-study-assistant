@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Archivo_Black, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { LanguageProviderWrapper } from "@/components/LanguageProviderWrapper";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 const archivoBlack = Archivo_Black({
   subsets: ["latin"],
@@ -35,7 +36,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${archivoBlack.variable} ${spaceGrotesk.variable} min-h-screen w-full overflow-x-hidden`}>
-      <body className="min-h-screen w-full overflow-x-hidden font-sans antialiased" suppressHydrationWarning><LanguageProviderWrapper>{children}</LanguageProviderWrapper></body>
+      <body className="min-h-screen w-full overflow-x-hidden font-sans antialiased" suppressHydrationWarning><LanguageProviderWrapper><ErrorBoundary>{children}</ErrorBoundary></LanguageProviderWrapper></body>
     </html>
   );
 }
