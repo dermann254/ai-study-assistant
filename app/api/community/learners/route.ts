@@ -20,12 +20,18 @@ export async function GET(request: Request) {
     { column: "updated_at", ascending: false },
     20,
   );
-  const learners = rows.map((row: any) => ({
-    id: String(row.id),
-    displayName: String(row.display_name),
-    targetLanguage: String(row.target_language),
-    cefrLevel: String(row.cefr_level),
-    isPublic: Boolean(row.is_public_profile),
-  }));
+  const now = Date.now();
+  const ONLINE_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
+  const learners = rows.map((row: any) => {
+    const updatedAt = row.updated_at ? new Date(row.updated_at).getTime() : 0;
+    return {
+      id: String(row.id),
+      displayName: String(row.display_name),
+      targetLanguage: String(row.target_language),
+      cefrLevel: String(row.cefr_level),
+      isPublic: Boolean(row.is_public_profile),
+      isOnline: updatedAt > 0 && now - updatedAt < ONLINE_WINDOW_MS,
+    };
+  });
   return NextResponse.json({ learners });
 }

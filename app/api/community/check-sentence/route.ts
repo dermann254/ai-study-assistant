@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 interface CheckSentenceBody {
   sentence?: string;
   language?: string;
+  nativeLanguage?: string;
 }
 
 export async function POST(request: Request) {
@@ -18,13 +19,16 @@ export async function POST(request: Request) {
   const data = body.data as CheckSentenceBody;
   const sentence = String(data?.sentence ?? "").trim().slice(0, 500);
   const language = String(data?.language ?? "German");
+  const nativeLanguage = String(data?.nativeLanguage ?? "English");
   if (!sentence) return apiError(400, "empty", "Write a sentence first.");
   try {
     const reply = await chatCompletion([
-      { role: "system", content: `You are a helpful ${language} tutor. Check the learner's sentence. Reply in English with: 1) whether it is correct, 2) a natural version if needed, 3) a short reason. Keep it under 80 words.` },
+      { role: "system", content: `You are a ${language} tutor. Check the learner's sentence. Return JSON with keys: correct (boolean), nativeFix (the corrected natural version in ${language}), reason (short ${nativeLanguage} explanation under 40 words). If the sentence is already correct, nativeFix should equal the original.` },
       { role: "user", content: sentence },
     ], 200);
-    return NextResponse.json({ result: reply });
+    let parsed: any = {};
+    try { parsed = JSON.parse(reply); } catch { parsed = { correct: false, nativeFix: sentence, reason: reply }; }
+    return NextResponse.json({ result: parsed.reason ?? reply, correct: parsed.correct ?? false, nativeFix: parsed.nativeFix ?? sentence });
   } catch {
     return apiError(500, "check_failed", "Could not check the sentence.");
   }
