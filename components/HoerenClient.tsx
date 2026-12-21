@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ArrowRight, LoaderCircle, Play, Pause } from "lucide-react";
 import { useLanguageContext } from "@/lib/language-context";
 import { VoiceToggle } from "@/components/VoiceToggle";
+import { AudioPlayer } from "@/components/AudioPlayer";
+import { QuestionCard } from "@/components/QuestionCard";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 
@@ -406,74 +408,22 @@ export function HoerenClient() {
             <p className="mt-2 text-sm text-ink-soft">Listen to the {languageRef.name} audio, then answer the questions.</p>
 
             {/* Player bar */}
-            <div className="mt-3 rounded-xl border-[1.5px] border-ink bg-surface p-3">
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  className="btn min-h-[44px] btn-primary btn-sm"
-                  onClick={togglePlay}
-                  disabled={audioLoading || (examMode && playCount >= 2 && !!audioUrl && !playing)}
-                >
-                  {audioLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                  {audioLoading ? "Loading…" : playing ? "Pause" : "Play audio"}
-                </button>
-
-                {/* Progress bar */}
-                <div className="flex-1">
-                  <input
-                    type="range"
-                    min={0}
-                    max={duration || 1}
-                    step={0.1}
-                    value={currentTime}
-                    onChange={seek}
-                    className="w-full"
-                  />
-                  <div className="flex justify-between text-xs text-ink-soft">
-                    <span>{formatTime(currentTime)}</span>
-                    <span>{formatTime(duration)}</span>
-                  </div>
-                </div>
-
-                {/* Speed pills */}
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    className={`rounded-full border-[1.5px] border-ink px-2 py-1 text-xs font-semibold min-h-[32px] ${speed === 0.8 ? "bg-ink text-surface" : "bg-surface"}`}
-                    onClick={() => setSpeed(0.8)}
-                  >
-                    0.8x
-                  </button>
-                  <button
-                    type="button"
-                    className={`rounded-full border-[1.5px] border-ink px-2 py-1 text-xs font-semibold min-h-[32px] ${speed === 1.0 ? "bg-ink text-surface" : "bg-surface"}`}
-                    onClick={() => setSpeed(1.0)}
-                  >
-                    1.0x
-                  </button>
-                </div>
-              </div>
-
-              {/* Mode toggle */}
-              <div className="mt-2 flex gap-2">
-                <button
-                  type="button"
-                  className={`rounded-full border-[1.5px] border-ink px-3 py-1 text-xs font-semibold min-h-[32px] ${examMode ? "bg-ink text-surface" : "bg-surface"}`}
-                  onClick={() => setExamMode(true)}
-                >
-                  Exam Mode (Max 2 Plays)
-                </button>
-                <button
-                  type="button"
-                  className={`rounded-full border-[1.5px] border-ink px-3 py-1 text-xs font-semibold min-h-[32px] ${!examMode ? "bg-ink text-surface" : "bg-surface"}`}
-                  onClick={() => setExamMode(false)}
-                >
-                  Practice Mode (Unlimited)
-                </button>
-              </div>
-              {examMode ? (
-                <p className="mt-1 text-xs text-ink-soft">Plays used: {playCount}/2</p>
-              ) : null}
+            <div className="mt-3">
+              <AudioPlayer
+                audioUrl={audioUrl}
+                audioLoading={audioLoading}
+                playing={playing}
+                currentTime={currentTime}
+                duration={duration}
+                speed={speed}
+                examMode={examMode}
+                playCount={playCount}
+                onTogglePlay={togglePlay}
+                onSeek={seek}
+                onSpeedChange={setSpeed}
+                onExamModeChange={setExamMode}
+                formatTime={formatTime}
+              />
             </div>
           </div>
 
@@ -508,97 +458,22 @@ export function HoerenClient() {
                 </button>
               </div>
               <div className="mt-2 space-y-4">
-                {data.exercises.map((ex, i) => {
-                  const userAns = answers[i] ?? "";
-                  const isCorrectResult = checked[i] ? isCorrect(i) : null;
-                  return (
-                    <div key={i} className="space-y-2 rounded-xl border-[1.5px] border-ink bg-surface p-3">
-                      <p className="text-sm font-medium">{i + 1}. {ex.question}</p>
-                      {showQuestionTranslations && ex.questionEn ? (
-                        <p className="text-xs text-ink-soft">{ex.questionEn}</p>
-                      ) : null}
-
-                      {ex.type === "mcq" ? (
-                        <div className="space-y-1">
-                          {ex.options.map((opt) => (
-                            <button
-                              key={opt.label}
-                              type="button"
-                              onClick={() => {
-                                if (!checked[i]) {
-                                  setAnswers((prev) => ({ ...prev, [i]: opt.label }));
-                                }
-                              }}
-                              className={`w-full rounded-lg border-[1.5px] border-ink px-3 py-2 text-left text-sm min-h-[44px] transition-colors ${
-                                checked[i]
-                                  ? opt.label === ex.answer
-                                    ? "bg-mint/30 border-mint-deep"
-                                    : opt.label === userAns
-                                      ? "bg-coral/20 border-coral-deep"
-                                      : "bg-surface"
-                                  : userAns === opt.label
-                                    ? "bg-ink/10"
-                                    : "bg-surface hover:bg-ink/5"
-                              }`}
-                            >
-                              <span className="font-bold mr-2">{opt.label}.</span> {opt.text}
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="flex gap-2">
-                          {[trueLabel, falseLabel].map((label) => {
-                            const val = label === trueLabel ? "true" : "false";
-                            const correctVal = ex.answer.toLowerCase().includes("richtig") || ex.answer.toLowerCase().includes("true") || ex.answer.toLowerCase().includes("vrai") || ex.answer.toLowerCase().includes("verdadero") || ex.answer.toLowerCase().includes("vero") ? "true" : "false";
-                            return (
-                              <button
-                                key={label}
-                                type="button"
-                                onClick={() => {
-                                  if (!checked[i]) {
-                                    setAnswers((prev) => ({ ...prev, [i]: val }));
-                                  }
-                                }}
-                                className={`flex-1 rounded-lg border-[1.5px] border-ink px-3 py-2 text-sm font-semibold min-h-[44px] transition-colors ${
-                                  checked[i]
-                                    ? val === correctVal
-                                      ? "bg-mint/30 border-mint-deep"
-                                      : val === (answers[i] ?? "")
-                                        ? "bg-coral/20 border-coral-deep"
-                                        : "bg-surface"
-                                    : (answers[i] ?? "") === val
-                                      ? "bg-ink/10"
-                                      : "bg-surface hover:bg-ink/5"
-                                }`}
-                              >
-                                {label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      <button
-                        type="button"
-                        className="btn min-h-[44px] btn-secondary btn-sm"
-                        onClick={() => checkAnswer(i)}
-                        disabled={checked[i] || !(answers[i] ?? "").trim()}
-                      >
-                        Check
-                      </button>
-
-                      {checked[i] ? (
-                        <div className={`text-xs ${isCorrectResult ? "text-mint-deep" : "text-coral-deep"}`}>
-                          <p className="font-semibold">{isCorrectResult ? "Correct!" : "Not quite."}</p>
-                          {!isCorrectResult ? <p>Answer: {ex.answer}</p> : null}
-                          {ex.proof ? (
-                            <p className="mt-1 text-ink-soft italic">Proof: &ldquo;{ex.proof}&rdquo;</p>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
+                {data.exercises.map((ex, i) => (
+                  <QuestionCard
+                    key={i}
+                    exercise={ex}
+                    index={i}
+                    userAns={answers[i] ?? ""}
+                    checked={checked}
+                    answers={answers}
+                    setAnswers={setAnswers}
+                    checkAnswer={checkAnswer}
+                    isCorrect={isCorrect}
+                    showQuestionTranslations={showQuestionTranslations}
+                    trueLabel={trueLabel}
+                    falseLabel={falseLabel}
+                  />
+                ))}
               </div>
             </div>
           )}
