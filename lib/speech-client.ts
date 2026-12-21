@@ -434,7 +434,8 @@ export async function speakText({
         ...(gender ? { gender } : {}),
       }),
       // Do not let a slow speech service block the device voice.
-      signal: AbortSignal.timeout(20_000),
+      // Match server maxDuration (45s) with a small safety margin.
+      signal: AbortSignal.timeout(40_000),
     });
     if (response.ok) {
       const data = (await response.json()) as TtsApiResponse | null;
@@ -450,7 +451,12 @@ export async function speakText({
       console.error(`[tts] /api/tts returned HTTP ${response.status}; using speechSynthesis fallback.`);
     }
   } catch (error) {
-    console.error(`[tts] Request failed (${error instanceof Error ? error.name : "unknown"}); using speechSynthesis fallback.`);
+    const isTimeout = error instanceof Error && error.name === "TimeoutError";
+    if (isTimeout) {
+      console.warn("[tts] Request timed out; using speechSynthesis fallback.");
+    } else {
+      console.error(`[tts] Request failed (${error instanceof Error ? error.name : "unknown"}); using speechSynthesis fallback.`);
+    }
   }
 
   // Fall back to browser speechSynthesis when offline, when browser blocked audio playback, or when server requested it
