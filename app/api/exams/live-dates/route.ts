@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   const rl = checkRateLimit(`live-dates:${ip}`, 10, 60 * 1000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: "Too many requests. Try again later." },
+      { error: { code: "rate_limited", message: "Too many requests. Try again later.", retryable: true } },
       { status: 429 },
     );
   }
