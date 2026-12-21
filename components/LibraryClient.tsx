@@ -16,6 +16,7 @@ import {
 import { BookCover } from "@/components/BookCover";
 import { CourseReader } from "@/components/CourseReader";
 import { useLanguageContext } from "@/lib/language-context";
+import { LANGUAGES } from "@/lib/languages";
 import { OPEN_COURSEBOOKS } from "@/src/config/openCoursebooks";
 import type {
   LibraryResponse,
@@ -169,6 +170,12 @@ export function LibraryClient({ configured }: { configured: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [levelFilter, setLevelFilter] = useState<string>("all");
 
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadLanguage, setUploadLanguage] = useState<string>(language.resolveLanguage().code);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
+
   const [selected, setSelected] = useState<{
     sourceId: string;
     page: number;
@@ -242,6 +249,32 @@ export function LibraryClient({ configured }: { configured: boolean }) {
     if (pollRef.current) {
       clearInterval(pollRef.current);
       pollRef.current = null;
+    }
+  }
+
+  async function handleUpload(): Promise<void> {
+    if (!uploadFile) return;
+    setUploading(true);
+    setUploadError(null);
+    setUploadSuccess(null);
+    try {
+      const form = new FormData();
+      form.append("file", uploadFile);
+      form.append("language", uploadLanguage);
+      const res = await fetch("/api/books/upload", { method: "POST", body: form });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json?.error?.message ?? "Upload failed.");
+      }
+      const json = await res.json();
+      setUploadSuccess(json?.targetLanguage ?? uploadLanguage);
+      setUploadFile(null);
+      setUploadLanguage(language.resolveLanguage().code);
+      setReloadKey((value) => value + 1);
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "Upload failed.");
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -416,6 +449,65 @@ export function LibraryClient({ configured }: { configured: boolean }) {
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setDiscoverOpen(true)}>
           Discover Free Coursebooks
         </button>
+      </div>
+
+      <div className="mt-6 rounded-xl border-[1.5px] border-dashed border-ink bg-surface p-4 sm:p-5">
+        <p className="eyebrow">Add your own PDF</p>
+        <h3 className="mt-1 font-display text-xl uppercase leading-none tracking-tight">Upload a coursebook</h3>
+        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+          Choose a PDF and its language. It will appear in the library only when that target language is selected.
+        </p>
+        <form className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] items-end" onSubmit={(event) => {
+          event.preventDefault();
+          void handleUpload();
+        }}>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <label htmlFor="upload-file" className="sr-only">Choose a PDF file</label>
+            <input
+              id="upload-file"
+              type="file"
+              accept=".pdf"
+              className="block w-full text-sm text-ink file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-ink file:text-sun hover:file:bg-ink/90"
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                setUploadFile(file);
+                if (file) setUploadError(null);
+              }}
+            />
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2 items-end sm:items-end">
+            <label htmlFor="upload-language" className="sr-only">Book language</label>
+            <select
+              id="upload-language"
+              value={uploadLanguage}
+              onChange={(event) => setUploadLanguage(event.target.value)}
+              className="input !rounded-[0.3rem] !py-3 text-sm"
+            >
+              {LANGUAGES.map((lang) => (
+                <option key={lang.code} value={lang.code}>
+                  {lang.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="submit"
+            disabled={!uploadFile || uploading}
+            className={`btn ${uploading || !uploadFile ? "btn-secondary" : "btn-primary"} btn-sm`}
+          >
+            {uploading ? "Uploading…" : "Upload PDF"}
+          </button>
+        </form>
+        {uploadError ? (
+          <p className="mt-2 text-sm font-medium text-coral-deep" role="alert">
+            {uploadError}
+          </p>
+        ) : null}
+        {uploadSuccess ? (
+          <p className="mt-2 text-sm font-medium text-mint-deep" role="status">
+            Uploaded as {uploadSuccess}. Refresh the library to see it.
+          </p>
+        ) : null}
       </div>
 
       <form className="mt-6" role="search" onSubmit={(event) => event.preventDefault()}>

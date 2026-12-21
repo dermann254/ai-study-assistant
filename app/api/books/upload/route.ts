@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) return apiError(400, "missing_file", "Upload a PDF file in the 'file' field.");
   if (file.size > MAX_FILE_BYTES) return apiError(413, "file_too_large", "The PDF is too large.");
 
-  const language = languageName(formData.get("language")?.toString() ?? null);
+  const language = languageName(formData.get("language")?.toString() ?? null) ?? user.targetLanguage;
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
   const key = `user-uploads/${user.id}/${safeName}`;
   const bytes = Buffer.from(await file.arrayBuffer());
