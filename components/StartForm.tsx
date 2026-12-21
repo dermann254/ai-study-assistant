@@ -14,7 +14,7 @@ import { LEVELS, TEASE_LEVELS, type Level, type Tease } from "@/lib/types";
 
 const ASK_IDEAS = ["Translate", "Explain grammar", "Quiz me", "Role-play", "Check writing", "Study plan"];
 
-export function StartForm({ configured }: { configured: boolean }) {
+export function StartForm({ configured = true }: { configured?: boolean }) {
   const router = useRouter();
   const {
     languageCode: ctxLanguageCode,
@@ -50,7 +50,7 @@ export function StartForm({ configured }: { configured: boolean }) {
     };
   }, []);
 
-  const blocked = !loaded || !configured;
+  const blocked = !loaded;
 
   function go(path: string) {
     if (blocked) return;
@@ -107,7 +107,7 @@ export function StartForm({ configured }: { configured: boolean }) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setTease(teaseOption)}
-                    className={"rounded-2xl border-[1.5px] border-ink p-3 text-left transition-colors " + (active ? "bg-sun shadow-hard-sm" : "bg-surface hover:bg-canvas")}
+                    className={"rounded-2xl border-[1.5px] border-ink p-3 text-left transition-colors " + (active ? "bg-[var(--brand-primary)] text-[var(--brand-primary-text)] shadow-hard-sm" : "bg-surface hover:bg-canvas")}
                   >
                     <span className="block text-sm font-bold">{TEASE_LABELS[teaseOption].name}</span>
                     <span className="mt-0.5 block text-xs leading-snug text-ink-soft">{TEASE_LABELS[teaseOption].hint}</span>
@@ -117,23 +117,6 @@ export function StartForm({ configured }: { configured: boolean }) {
             </div>
             <p className="mt-2 text-xs text-ink-soft">Jokes always target the mistake, never the person.</p>
           </fieldset>
-
-          {!configured ? (
-            <div className="rounded-2xl border-[1.5px] border-dashed border-ink bg-sun/60 p-4" role="note">
-              <p className="font-display text-lg font-bold">One setup step first</p>
-              <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                Add your NVIDIA API key to{" "}
-                <code className="rounded bg-surface px-1 py-0.5 font-mono text-[0.8em]">.env.local</code> in the project
-                folder. Then restart the dev server. The key stays on the server and never reaches the browser.
-              </p>
-              <pre className="mt-3 overflow-x-auto rounded-xl border-[1.5px] border-ink bg-ink px-3 py-2.5 font-mono text-xs text-surface">
-                NVIDIA_API_KEY=nvapi-your-key-here
-              </pre>
-              <p className="mt-2 text-xs text-ink-soft">
-                You can still browse your Library and Review pages. Sessions start when the key is in place.
-              </p>
-            </div>
-          ) : null}
 
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <button
@@ -150,7 +133,7 @@ export function StartForm({ configured }: { configured: boolean }) {
               className="btn btn-secondary w-full min-h-[50px] sm:w-auto"
               onClick={() => go("/library")}
               disabled={blocked}
-              title={!configured ? "Add NVIDIA_API_KEY to .env.local to start a session." : undefined}
+
             >
               <BookOpen className="h-4 w-4" aria-hidden="true" /> From my materials
             </button>
@@ -204,8 +187,8 @@ export function StartForm({ configured }: { configured: boolean }) {
       </section>
 
       <aside className="grid min-w-0 gap-5 lg:col-span-5" aria-label="What the tutor can do">
-        <div className="rounded-card-lg border-2 border-ink bg-cobalt p-5 text-surface shadow-hard sm:p-6">
-          <p className="text-[0.68rem] font-bold uppercase tracking-[0.14em] text-sun">Ask for anything</p>
+        <div className="rounded-card-lg border-2 border-ink bg-[var(--brand-primary)] p-5 text-[var(--brand-primary-text)] shadow-hard sm:p-6">
+          <p className="text-[0.68rem] font-bold uppercase tracking-[0.14em] text-[var(--brand-primary)]">Ask for anything</p>
           <h2 className="mt-3 font-display text-2xl uppercase leading-[0.95] sm:text-3xl">
             Your tutor is not stuck on one script.
           </h2>
@@ -215,8 +198,15 @@ export function StartForm({ configured }: { configured: boolean }) {
           </p>
           <ul className="mt-4 flex flex-wrap gap-1.5 text-xs font-semibold text-ink">
             {ASK_IDEAS.map((item) => (
-              <li key={item} className="rounded-full border border-ink bg-surface px-2.5 py-1">
-                {item}
+              <li key={item}>
+                <button
+                  type="button"
+                  onClick={() => go("/session?mode=free&prompt=" + encodeURIComponent(item))}
+                  disabled={blocked}
+                  className="rounded-full border border-ink bg-surface px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-[var(--brand-primary)]/40 disabled:opacity-50"
+                >
+                  {item}
+                </button>
               </li>
             ))}
           </ul>
@@ -243,7 +233,7 @@ export function StartForm({ configured }: { configured: boolean }) {
             </button>
           </div>
           <p className="mt-4 flex items-start gap-2 rounded-xl bg-surface/20 px-3 py-2 text-xs leading-relaxed text-surface">
-            <span className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-sun" aria-hidden="true" />
+            <span className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-[var(--brand-primary)]" aria-hidden="true" />
             New: the mic waits through your pauses. Tap it once to talk hands-free.
           </p>
         </div>
@@ -252,7 +242,7 @@ export function StartForm({ configured }: { configured: boolean }) {
           <p className="eyebrow">How it goes</p>
           <ol className="mt-3 space-y-3.5">
             <li className="flex gap-3">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[0.25rem] border-2 border-ink bg-ink font-display text-sm text-sun">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[0.25rem] border-2 border-ink bg-ink font-display text-sm text-[var(--brand-primary)]">
                 1
               </span>
               <div>

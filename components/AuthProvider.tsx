@@ -19,6 +19,7 @@ import type { Level } from "@/lib/types";
 interface ProfilePatch {
   displayName?: string;
   targetLanguage?: string;
+  nativeLanguage?: string;
   cefrLevel?: string;
   bio?: string;
   isPublicProfile?: boolean;
@@ -33,7 +34,7 @@ interface AuthContextValue {
   closeAuth: () => void;
   refreshUser: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
-  signup: (email: string, password: string, displayName?: string) => Promise<void>;
+  signup: (email: string, password: string, displayName?: string, nativeLanguage?: string) => Promise<void>;
   continueAsGuest: () => Promise<void>;
   logout: () => Promise<void>;
   updateProfile: (patch: Partial<{ displayName: string; targetLanguage: string; cefrLevel: string; bio: string; isPublicProfile: boolean }>) => Promise<void>;
@@ -176,7 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthOpen(false);
   }, [language, refreshUser]);
 
-  const signup = useCallback(async (email: string, password: string, displayName?: string) => {
+  const signup = useCallback(async (email: string, password: string, displayName?: string, nativeLanguage?: string) => {
     const res = await fetch("/api/auth/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -185,6 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
         displayName,
         targetLanguage: language.languageCode,
+        nativeLanguage: nativeLanguage ?? "en",
         cefrLevel: language.level,
         guestData: {
           settings: { targetLanguage: language.languageCode, cefrLevel: language.level },
@@ -233,6 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({
         displayName: patch.displayName,
         targetLanguage: patch.targetLanguage,
+        nativeLanguage: patch.nativeLanguage,
         cefrLevel: patch.cefrLevel,
         bio: patch.bio,
         isPublicProfile: patch.isPublicProfile,

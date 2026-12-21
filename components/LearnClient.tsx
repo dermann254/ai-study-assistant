@@ -35,6 +35,15 @@ export function LearnClient() {
   const [drillAnswers, setDrillAnswers] = useState<Record<number, string>>({});
   const [completed, setCompleted] = useState(false);
 
+  useEffect(() => {
+    try {
+      const topicParam = new URLSearchParams(window.location.search).get("topic");
+      if (topicParam) setTopic(topicParam.slice(0, 80));
+    } catch {
+      // ignore
+    }
+  }, []);
+
   // Defensive mapping: map AI JSON to LessonData, handling varied key names
   function mapLessonData(raw: any): LessonData {
     // Map phrases: handle both {german, english, context} and {target, english, natural} schemas

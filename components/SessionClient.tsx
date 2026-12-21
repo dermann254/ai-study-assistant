@@ -278,7 +278,7 @@ function SimpleTop() {
           <span className="font-display text-lg uppercase tracking-tight text-surface">Say It Again</span>
         </Link>
       </div>
-      <div className="h-1 bg-sun" aria-hidden="true" />
+      <div className="h-1 bg-[var(--brand-primary)]" aria-hidden="true" />
     </header>
   );
 }
@@ -766,6 +766,8 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
         if (currentIndexRef.current >= queueRef.current.length - 1) {
           setReviewComplete(true);
         }
+        // Record today's review activity so the streak calendar shows it.
+        void fetch("/api/activity", { method: "POST" });
       }
 
       speakTutor(tutorMessage, result, currentBoot.language);
@@ -1419,7 +1421,7 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
               <Link href="/" className="rounded-sm font-display text-lg uppercase tracking-tight text-surface">
                 Say It Again
               </Link>
-              <span className="tag bg-sun">{modeLabel}</span>
+              <span className="tag bg-[var(--brand-primary)] text-[var(--brand-primary-text)]">{modeLabel}</span>
               <span className="tag">
                 {language.name} · {boot.level} · {TEASE_LABELS[boot.tease].name}
               </span>
@@ -1770,7 +1772,7 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
             ) : null}
 
             {retryHint && (phase === "idle" || phase === "listening") ? (
-              <div className="mb-2 flex items-start justify-between gap-2 rounded-xl border-[1.5px] border-ink bg-sun px-3 py-2 text-xs sm:text-sm">
+              <div className="mb-2 flex items-start justify-between gap-2 rounded-xl border-[1.5px] border-ink bg-[var(--brand-primary)] px-3 py-2 text-xs sm:text-sm text-[var(--brand-primary-text)]">
                 <span className="min-w-0">
                   <span className="font-bold">Say it again:</span> <span className="break-words font-medium">{retryHint}</span>
                 </span>
@@ -1805,7 +1807,7 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
                     className={`relative grid h-16 w-16 place-items-center rounded-full border-2 border-ink transition-all sm:h-20 sm:w-20 ${
                       phase === "listening"
                         ? "scale-105 bg-coral text-ink shadow-none"
-                        : "bg-cobalt text-surface shadow-hard hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
+                        : "bg-[var(--brand-primary)] text-[var(--brand-primary-text)] shadow-hard hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
                     } disabled:cursor-not-allowed`}
                     aria-label={talkAriaLabel}
                     aria-pressed={phase === "listening"}

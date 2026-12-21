@@ -14,7 +14,7 @@ export function SkillLinks() {
       english: "Speaking",
       desc: "Speak in a roleplay scene",
       icon: Mic,
-      tone: "bg-sun text-ink",
+      tone: "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]",
     },
     {
       href: "/hoeren",
@@ -41,7 +41,7 @@ export function SkillLinks() {
       english: "Writing",
       desc: "Write and get checked",
       icon: PenLine,
-      tone: "bg-cobalt text-surface",
+      tone: "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]",
     },
   ];
 

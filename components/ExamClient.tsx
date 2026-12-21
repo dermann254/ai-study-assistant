@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { ExternalLink, Play } from "lucide-react";
-import { ExamMockClient } from "@/components/ExamMockClient";
 import { useLanguageContext } from "@/lib/language-context";
 
 type Level = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
@@ -20,24 +20,13 @@ const BOARD_SLUGS: Record<string, string> = {
 };
 
 export function ExamClient() {
+  const router = useRouter();
   const { resolveLanguage, examBodies: ctxExamBodies } = useLanguageContext();
   const [active, setActive] = useState<string | null>(null);
   const [level, setLevel] = useState<Level>("B1");
-  const [mockBoard, setMockBoard] = useState<string | null>(null);
   const langName = resolveLanguage().name;
 
   const examBodies = ctxExamBodies || [];
-
-  if (mockBoard) {
-    return (
-      <ExamMockClient
-        board={mockBoard}
-        level={level}
-        language={resolveLanguage()}
-        onBack={() => setMockBoard(null)}
-      />
-    );
-  }
 
   return (
     <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
@@ -65,7 +54,7 @@ export function ExamClient() {
                 onClick={() => setActive(body.name)}
                 aria-pressed={active === body.name}
                 className={`rounded-2xl border-[1.5px] border-ink p-3 text-left transition-colors ${
-                  active === body.name ? "bg-sun shadow-hard-sm" : "bg-surface hover:bg-canvas"
+                  active === body.name ? "bg-[var(--brand-primary)] text-[var(--brand-primary-text)] shadow-hard-sm" : "bg-surface hover:bg-canvas"
                 }`}
               >
                 <span className="block text-sm font-bold">{body.name}</span>
@@ -113,7 +102,7 @@ export function ExamClient() {
                 <button
                     type="button"
                     className="btn min-h-[44px] btn-primary btn-sm"
-                    onClick={() => setMockBoard(boardSlug)}
+                    onClick={() => router.push(`/mock-exam?board=${encodeURIComponent(boardSlug)}&level=${encodeURIComponent(level)}`)}
                   >
                     <Play className="h-4 w-4" />
                     Start Mock Exam ({level})

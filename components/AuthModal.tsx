@@ -3,8 +3,20 @@
 import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguageContext } from "@/lib/language-context";
-import { LANGUAGES } from "@/lib/languages";
+import { LANGUAGES, PRIMARY_LANGUAGES, TARGET_LANGUAGES } from "@/lib/languages";
 import type { Level } from "@/lib/types";
+
+const NATIVE_LANGUAGE_OPTIONS = [
+  { code: "en", label: "English" },
+  { code: "sw", label: "Swahili" },
+  { code: "fr", label: "French" },
+  { code: "es", label: "Spanish" },
+  { code: "ar", label: "Arabic" },
+  { code: "hi", label: "Hindi" },
+  { code: "pt", label: "Portuguese" },
+  { code: "de", label: "German" },
+  { code: "other", label: "Other" },
+];
 
 export function AuthModal() {
   const auth = useAuth();
@@ -12,6 +24,8 @@ export function AuthModal() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [nativeLanguage, setNativeLanguage] = useState("en");
+  const [targetLanguage, setTargetLanguage] = useState(language.languageCode);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -35,7 +49,12 @@ export function AuthModal() {
     setBusy(true);
     setError(null);
     try {
-      await auth.signup(email, password, displayName || undefined);
+      // Set the active language to the chosen target before signup so the
+      // account is created with the right course.
+      if (targetLanguage !== language.languageCode) {
+        language.setLanguageCode(targetLanguage);
+      }
+      await auth.signup(email, password, displayName || undefined, nativeLanguage);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create account.");
     } finally {
@@ -92,12 +111,49 @@ export function AuthModal() {
 
             <form className="mt-4 space-y-3" onSubmit={auth.authMode === "signup" ? handleSignup : handleLogin}>
               {auth.authMode === "signup" ? (
-                <input
-                  className="w-full rounded-xl border-2 border-ink bg-canvas px-3 py-2 text-sm"
-                  placeholder="Display name"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                />
+                <>
+                  <input
+                    className="w-full rounded-xl border-2 border-ink bg-canvas px-3 py-2 text-sm"
+                    placeholder="Display name"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                  />
+                  <label className="block text-xs font-bold uppercase tracking-[0.12em] text-ink-soft">
+                    I speak (native language)
+                    <select
+                      className="mt-1 w-full rounded-xl border-2 border-ink bg-canvas px-3 py-2 text-sm"
+                      value={nativeLanguage}
+                      onChange={(e) => setNativeLanguage(e.target.value)}
+                    >
+                      {NATIVE_LANGUAGE_OPTIONS.map((opt) => (
+                        <option key={opt.code} value={opt.code}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-xs font-bold uppercase tracking-[0.12em] text-ink-soft">
+                    I want to learn (target language)
+                    <div className="mt-1 grid grid-cols-4 gap-2">
+                      {PRIMARY_LANGUAGES.map((code) => {
+                        const cfg = TARGET_LANGUAGES[code];
+                        if (!cfg) return null;
+                        const active = targetLanguage === code;
+                        return (
+                          <button
+                            key={code}
+                            type="button"
+                            className={`flex flex-col items-center gap-1 rounded-xl border-2 px-2 py-2 text-xs font-bold ${
+                              active ? "border-ink bg-[var(--brand-primary)] text-[var(--brand-primary-text)]" : "border-ink/30 bg-canvas text-ink"
+                            }`}
+                            onClick={() => setTargetLanguage(code)}
+                          >
+                            <span className="text-lg">{cfg.flag}</span>
+                            <span>{cfg.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </label>
+                </>
               ) : null}
               <input
                 className="w-full rounded-xl border-2 border-ink bg-canvas px-3 py-2 text-sm"
@@ -144,6 +200,7 @@ function ProfileForm() {
   const [displayName, setDisplayName] = useState(user.displayName);
   const [bio, setBio] = useState(user.bio ?? "");
   const [targetLanguage, setTargetLanguage] = useState(user.targetLanguage);
+  const [nativeLanguage, setNativeLanguage] = useState(user.nativeLanguage ?? "en");
   const [cefrLevel, setCefrLevel] = useState(user.cefrLevel);
   const [levelOptions, setLevelOptions] = useState<{ value: Level; label: string }[]>(cefrOptionsFor(user.targetLanguage));
   const [isPublicProfile, setIsPublicProfile] = useState(Boolean(user.isPublicProfile));
@@ -191,6 +248,7 @@ function ProfileForm() {
         displayName,
         bio,
         targetLanguage,
+        nativeLanguage,
         cefrLevel,
         isPublicProfile,
       });
@@ -262,6 +320,16 @@ function ProfileForm() {
           <option key={item.value} value={item.value}>
             {item.label}
           </option>
+        ))}
+      </select>
+      {fieldLabel("NATIVE LANGUAGE")}
+      <select
+        className="w-full rounded-xl border-2 border-ink bg-canvas px-3 py-2 text-sm focus:outline-none"
+        value={nativeLanguage}
+        onChange={(e) => setNativeLanguage(e.target.value)}
+      >
+        {NATIVE_LANGUAGE_OPTIONS.map((opt) => (
+          <option key={opt.code} value={opt.code}>{opt.label}</option>
         ))}
       </select>
       <div className="flex items-start gap-2 pt-1">
