@@ -175,9 +175,11 @@ export async function createStudyGuide(params: {
   warning?: string;
   targetLanguage?: string;
   outputLanguage?: "target" | "en";
+  nativeLanguage?: string;
 }): Promise<StudyGuideResponse> {
-  const { source, page, mode, pageText, textSource, needsOcr, warning, targetLanguage, outputLanguage } = params;
-  const teachingLanguage = outputLanguage === "en" ? "English" : (targetLanguage || source.targetLanguage || "German");
+  const { source, page, mode, pageText, textSource, needsOcr, warning, targetLanguage, outputLanguage, nativeLanguage } = params;
+  const nativeName = nativeLanguage || "English";
+  const teachingLanguage = outputLanguage === "en" ? nativeName : (targetLanguage || source.targetLanguage || "German");
   const targetName = targetLanguage || source.targetLanguage || "German";
   const baseWarning = params.warning ?? "";
 

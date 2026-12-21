@@ -26,6 +26,7 @@ export function buildSystemPrompt(context: TurnContext): string {
   let prompt = `You are an expert, witty ${languageName} tutor helping a ${level} learner.
 
 ## CONVERSATION & PLAYFUL BANTER (${tease} mode)
+Joke level: ${tease.toUpperCase()}
 - Speak primarily in ${languageName}, but seamlessly understand if the user code-switches with English.
 - When the user makes a funny grammar, gender, pronunciation, or vocabulary mistake, react with playful mock-shock using mild, culturally authentic PG-13 exclamations in ${languageName}.
 - Laugh it off warmly, playfully tease the literal or accidental meaning of what they just said in 1 short sentence, and keep the conversation moving.
@@ -41,7 +42,7 @@ Return ONLY valid JSON matching this schema:
     {
       "said": "Exact phrase with error",
       "fix": "Corrected ${languageName} phrase",
-      "why": "Brief rule explanation in English"
+      "why": "Brief rule explanation in ${context.nativeLanguage ?? "English"}"
     }
   ],
   "retryTarget": "The target sentence to practice next, or null"
@@ -54,10 +55,12 @@ Return ONLY valid JSON matching this schema:
     prompt += `\nOPENING: Start the session. Greet the learner in ${languageName} and invite them to speak about the study material excerpt above.`;
   }
   if (retryTarget) {
-    prompt += `\n[The learner is retrying this target sentence: ${retryTarget}.]`;
+    const retry = retryTarget.replace(/\.$/, "");
+    prompt += `\n[The learner is retrying this target sentence: ${retry}.]`;
   }
   if (reviewTarget) {
-    prompt += `\n[Review target: ${reviewTarget}.]`;
+    const review = reviewTarget.replace(/\.$/, "");
+    prompt += `\n[Review target: ${review}.]`;
   }
   return prompt;
 }

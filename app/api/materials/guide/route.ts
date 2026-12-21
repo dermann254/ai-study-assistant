@@ -30,6 +30,7 @@ export async function POST(request: Request) {
       mode?: string;
       targetLanguage?: string;
       outputLanguage?: string;
+      nativeLanguage?: string;
       pageImage?: string;
     };
     const sourceId = (data.sourceId ?? "").toString().trim();
@@ -84,6 +85,7 @@ export async function POST(request: Request) {
       warning,
       targetLanguage: data.targetLanguage,
       outputLanguage: data.outputLanguage === "en" ? "en" : "target",
+      nativeLanguage: data.nativeLanguage,
     });
     return NextResponse.json(guide);
   } catch (error) {
