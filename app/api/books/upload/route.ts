@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
-import fs from "node:fs/promises";
-import path from "node:path";
 import { apiError, originAllowed } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
-import { ensureUserMaterialsDir } from "@/lib/db";
+import { s3Upload, s3PresignedUrl } from "@/lib/s3";
 import { upsertMaterial } from "@/lib/materials-store";
 
 export const runtime = "nodejs";
@@ -26,16 +24,23 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) return apiError(400, "missing_file", "Upload a PDF file in the 'file' field.");
   if (file.size > MAX_FILE_BYTES) return apiError(413, "file_too_large", "The PDF is too large.");
 
-  const dir = ensureUserMaterialsDir(user.id);
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const filePath = path.join(dir, safeName);
+  const key = `user-uploads/${user.id}/${safeName}`;
   const bytes = Buffer.from(await file.arrayBuffer());
-  await fs.writeFile(filePath, bytes);
+  const contentType = file.type ?? "application/pdf";
 
   try {
-    await upsertMaterial(filePath, "user", user.id);
+    await s3Upload(key, bytes, contentType);
+  } catch (error) {
+    return apiError(500, "upload_failed", error instanceof Error ? error.message : "Could not upload the file to storage.");
+  }
+
+  try {
+    await upsertMaterial(key, "user", user.id, undefined, contentType);
   } catch (error) {
     return apiError(500, "classify_failed", error instanceof Error ? error.message : "Could not classify the uploaded book.");
   }
-  return NextResponse.json({ ok: true, filePath });
+
+  const fileUrl = await s3PresignedUrl(key);
+  return NextResponse.json({ ok: true, key, fileUrl });
 }

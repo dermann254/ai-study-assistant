@@ -3,6 +3,10 @@ import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb, dbInsert } from "@/lib/db";
 
+function safeDisplayName(row: any, fallback: string): string {
+  return String(row.users_display_name ?? row.display_name ?? fallback);
+}
+
 export const runtime = "nodejs";
 
 interface MessageBody {
@@ -18,19 +22,21 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const room = url.searchParams.get("room") || "general";
 
-  const sb = getDb();
-  const { data: rows, error } = await sb
-    .from("community_posts")
-    .select("*, users(display_name)")
-    .eq("room_id", room)
-    .order("created_at", { ascending: false })
-    .limit(50);
-  if (error) throw error;
-  const messages = (rows ?? []).reverse().map((row: any) => ({
+  const sql = getDb();
+  const result = await sql`
+    SELECT community_posts.*, users.display_name AS users_display_name
+    FROM community_posts
+    LEFT JOIN users ON community_posts.user_id = users.id
+    WHERE community_posts.room_id = ${room}
+    ORDER BY community_posts.created_at DESC
+    LIMIT 50
+  `;
+  const rows = result as any[];
+  const messages = rows.reverse().map((row: any) => ({
     id: String(row.id),
     roomId: String(row.room_id ?? room),
     userId: String(row.user_id),
-    displayName: String(row.users?.display_name ?? row.user_id),
+    displayName: safeDisplayName(row, row.user_id),
     targetLanguage: row.target_language ? String(row.target_language) : null,
     cefrLevel: row.cefr_level ? String(row.cefr_level) : null,
     body: String(row.body),

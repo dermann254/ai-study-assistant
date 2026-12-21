@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
-import { getDb, dbSelectOne, dbInsert, dbUpdate } from "@/lib/db";
+import { dbSelectOne, dbInsert, dbUpdate, dbSelectWhere } from "@/lib/db";
 import { touchProgress } from "@/lib/user-data";
 
 export const runtime = "nodejs";
@@ -27,13 +27,12 @@ export async function GET(request: Request) {
   if (!user) return apiError(401, "not_authenticated", "Log in first.");
   const url = new URL(request.url);
   const language = url.searchParams.get("language") || user.targetLanguage;
-  const sb = getDb();
-  const { data: rows } = await sb
-    .from("user_progress")
-    .select("*")
-    .eq("user_id", user.id)
-    .eq("target_language", language);
-  const row = (rows ?? [])[0];
+  const rows = await dbSelectWhere(
+    "user_progress",
+    "*",
+    [["user_id", user.id], ["target_language", language]],
+  );
+  const row = rows[0];
   return NextResponse.json({
     progress: row
       ? {
@@ -62,12 +61,12 @@ export async function POST(request: Request) {
   await touchProgress(user.id, targetLanguage, cefrLevel);
 
   if (typeof data?.completedChapter === "string" && data.completedChapter) {
-    const { data: rows } = await getDb()
-      .from("user_progress")
-      .select("completed_chapters")
-      .eq("user_id", user.id)
-      .eq("target_language", targetLanguage);
-    const current = safeJson((rows ?? [])[0]?.completed_chapters, []);
+    const rows = await dbSelectWhere(
+      "user_progress",
+      "completed_chapters",
+      [["user_id", user.id], ["target_language", targetLanguage]],
+    );
+    const current = safeJson(rows[0]?.completed_chapters, []);
     if (!current.includes(data.completedChapter)) {
       current.push(data.completedChapter);
       await dbUpdate(
@@ -82,12 +81,12 @@ export async function POST(request: Request) {
   }
 
   if (data?.skillMastery && typeof data.skillMastery === "object") {
-    const { data: rows } = await getDb()
-      .from("user_progress")
-      .select("skill_mastery")
-      .eq("user_id", user.id)
-      .eq("target_language", targetLanguage);
-    const current = safeJson((rows ?? [])[0]?.skill_mastery, {});
+    const rows = await dbSelectWhere(
+      "user_progress",
+      "skill_mastery",
+      [["user_id", user.id], ["target_language", targetLanguage]],
+    );
+    const current = safeJson(rows[0]?.skill_mastery, {});
     const merged = { ...current, ...data.skillMastery };
     await dbUpdate(
       "user_progress",

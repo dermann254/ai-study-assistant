@@ -229,58 +229,6 @@ async function proxyDownloadFromCdn(url: string, fileName: string): Promise<Resp
   return new Response(upstream.body, { status: 200, headers });
 }
 
-async function serveLocalFile(
-  filePath: string,
-  fileName: string,
-  rangeHeader: string | null,
-  downloadFileName: string | null,
-): Promise<Response> {
-  if (!fs.existsSync(filePath)) {
-    return apiError(404, "pdf_not_found", "PDF file not found on this server.");
-  }
-  let stat: fs.Stats;
-  try {
-    stat = fs.statSync(filePath);
-  } catch {
-    return apiError(404, "pdf_not_found", "PDF file not found on this server.");
-  }
-
-  const range = parseRangeHeader(rangeHeader);
-  let start = 0;
-  let end = stat.size - 1;
-  let status = 200;
-  if (range) {
-    if (range.start >= stat.size) {
-      return new Response(null, {
-        status: 416,
-        headers: { "Content-Range": `bytes */${stat.size}`, "Accept-Ranges": "bytes" },
-      });
-    }
-    start = range.start;
-    end = range.end !== null ? Math.min(range.end, stat.size - 1) : stat.size - 1;
-    status = 206;
-  }
-
-  let body: Buffer;
-  try {
-    body = fs.readFileSync(filePath).subarray(start, end + 1);
-  } catch {
-    return apiError(404, "pdf_not_found", "PDF file not found on this server.");
-  }
-
-  const headers: Record<string, string> = {
-    "Content-Type": "application/pdf",
-    "Content-Disposition": downloadFileName ? attachmentHeader(downloadFileName) : `inline; filename="${fileName.replace(/"/g, "_")}"`,
-    "Accept-Ranges": "bytes",
-    "Content-Length": String(body.byteLength),
-    "Cache-Control": "public, max-age=3600",
-  };
-  if (status === 206) {
-    headers["Content-Range"] = `bytes ${start}-${end}/${stat.size}`;
-  }
-  return new Response(body as unknown as BodyInit, { status, headers });
-}
-
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -316,8 +264,7 @@ export async function GET(request: Request) {
       });
     }
 
-    // Fallback: local file (development only).
-    return await serveLocalFile(id, id, request.headers.get("range"), download ? id : null);
+    return apiError(404, "pdf_not_found", "PDF file not found.");
   } catch {
     return apiError(500, "file_failed", "Could not open this PDF file. Try again.", true);
   }
@@ -369,19 +316,7 @@ export async function HEAD(request: Request) {
       return await proxyExternalPdf(openBook.url, request, { headOnly: true });
     }
 
-    const filePath = path.join(process.cwd(), "study materials", id);
-    if (!fs.existsSync(filePath)) {
-      return apiError(404, "pdf_not_found", "PDF file not found on this server.");
-    }
-    const stat = fs.statSync(filePath);
-    return new Response(null, {
-      status: 200,
-      headers: {
-        "Content-Type": "application/pdf",
-        "Accept-Ranges": "bytes",
-        "Content-Length": stat.size.toString(),
-      },
-    });
+    return apiError(404, "pdf_not_found", "PDF file not found.");
   } catch {
     return apiError(500, "file_failed", "Could not open this PDF file. Try again.", true);
   }

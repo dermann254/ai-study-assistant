@@ -100,6 +100,18 @@ function triggerBrowserDownload(url: string): void {
   anchor.remove();
 }
 
+function isUserUpload(source: SourceSummary): boolean {
+  return source.scope === "user" && Boolean(source.file);
+}
+
+async function downloadUserFile(key: string): Promise<void> {
+  const res = await fetch(`/api/download?key=${encodeURIComponent(key)}`);
+  if (!res.ok) return;
+  const json = await res.json();
+  const url = (json as { url?: string }).url;
+  if (url) window.location.href = url;
+}
+
 function sectionOf(source: SourceSummary): LibrarySection {
   if (source.section) return source.section;
   if (source.kind === "grammar") return "Reference & Grammar";
@@ -592,15 +604,27 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                         </button>
                         <div className="flex items-center justify-between gap-2 border-t border-ink/15 px-4 py-2">
                           <span className="text-xs text-ink-soft">PDF coursebook</span>
-                          <a
-                            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
-                            href={fileHref(source, true)}
-                            download
-                            aria-label={`Download ${source.title} PDF`}
-                          >
-                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                            Download PDF
-                          </a>
+                          {isUserUpload(source) ? (
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                              onClick={() => void downloadUserFile(source.file!)}
+                              aria-label={`Download ${source.title} PDF`}
+                            >
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                              Download PDF
+                            </button>
+                          ) : (
+                            <a
+                              className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                              href={fileHref(source, true)}
+                              download
+                              aria-label={`Download ${source.title} PDF`}
+                            >
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                              Download PDF
+                            </a>
+                          )}
                         </div>
                         </div>
                       </li>
@@ -741,15 +765,27 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                     </button>
                     <div className="flex items-center justify-between gap-2 border-t border-ink/15 px-4 py-2">
                       <span className="text-xs text-ink-soft">PDF coursebook</span>
-                      <a
-                        className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
-                        href={fileHref(source, true)}
-                        download
-                        aria-label={`Download ${source.title} PDF`}
-                      >
-                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                        Download PDF
-                      </a>
+                      {isUserUpload(source) ? (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                          onClick={() => void downloadUserFile(source.file!)}
+                          aria-label={`Download ${source.title} PDF`}
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          Download PDF
+                        </button>
+                      ) : (
+                        <a
+                          className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                          href={fileHref(source, true)}
+                          download
+                          aria-label={`Download ${source.title} PDF`}
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          Download PDF
+                        </a>
+                      )}
                     </div>
                     </div>
                   </li>

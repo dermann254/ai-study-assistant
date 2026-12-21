@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
-import { getDb, dbInsert } from "@/lib/db";
+import { dbInsert, dbSelectWhere } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -33,14 +33,11 @@ export async function GET(request: Request) {
   const language = url.searchParams.get("language");
   const level = url.searchParams.get("level");
 
-  const sb = getDb();
-  let qb = sb.from("shared_decks").select("*").eq("is_public", 1);
-  if (language) qb = qb.eq("target_language", language);
-  if (level) qb = qb.eq("cefr_level", level);
-  qb = qb.order("created_at", { ascending: false }).limit(50);
-  const { data: rows, error } = await qb;
-  if (error) throw error;
-  const decks = (rows ?? []).map((row: any) => ({
+  const conditions: [string, any][] = [["is_public", 1]];
+  if (language) conditions.push(["target_language", language]);
+  if (level) conditions.push(["cefr_level", level]);
+  const rows = await dbSelectWhere("shared_decks", "*", conditions, { column: "created_at", ascending: false }, 50);
+  const decks = rows.map((row: any) => ({
     id: String(row.id),
     title: String(row.title),
     ownerId: String(row.owner_user_id),

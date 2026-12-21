@@ -27,3 +27,4 @@ public/pdf-wasm/
 public/pdf-cmaps/
 public/pdf-standard_fonts/
 public/pdf-icc/
+.neon

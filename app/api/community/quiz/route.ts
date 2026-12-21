@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
-import { getDb, dbInsert, dbSelectOne, dbSelect, dbUpdate, dbDelete } from "@/lib/db";
+import { getDb, dbInsert, dbSelectOne, dbSelect, dbUpdate, dbDelete, dbSelectIn } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -29,28 +29,18 @@ export async function GET(request: Request) {
   if (!originAllowed(request)) return apiError(403, "bad_origin", "This app does not accept requests from that page.");
   const url = new URL(request.url);
   const room = url.searchParams.get("room") || "general";
-  const sb = getDb();
+  const sql = getDb();
   const now = Date.now();
 
   // Expire any sessions whose end time has passed.
-  const { data: sessions, error: sessError } = await sb
-    .from("community_quiz_sessions")
-    .select("id, ends_at, status")
-    .eq("room_id", room)
-    .eq("status", "active");
-  if (sessError) throw sessError;
-  for (const s of (sessions ?? [])) {
+  const sessions = await dbSelect("community_quiz_sessions", "id, ends_at, status", "room_id", room, "status", "active");
+  for (const s of sessions) {
     if (new Date(String(s.ends_at)).getTime() <= now) {
       await dbUpdate("community_quiz_sessions", { status: "ended" }, "id", s.id);
     }
   }
 
-  const { data: sessionList } = await sb
-    .from("community_quiz_sessions")
-    .select("*")
-    .eq("room_id", room)
-    .order("started_at", { ascending: false })
-    .limit(1);
+  const sessionList = await dbSelect("community_quiz_sessions", "*", "room_id", room, undefined, undefined, { column: "started_at", ascending: false }, 1);
   const session = (sessionList ?? [])[0];
   if (!session) return NextResponse.json({ session: null });
 
@@ -60,16 +50,12 @@ export async function GET(request: Request) {
     session.status = "ended";
   }
 
-  const { data: deckList } = await sb.from("shared_decks").select("*").eq("id", session.deck_id).limit(1);
+  const deckList = await dbSelect("shared_decks", "*", "id", session.deck_id, undefined, undefined, undefined, 1);
   const deck = (deckList ?? [])[0];
   const cards = deck ? safeJson(deck.cards, []) : [];
 
-  const { data: answerRows } = await sb
-    .from("community_quiz_answers")
-    .select("user_id, correct")
-    .eq("session_id", session.id);
-  const rows = (answerRows ?? []) as any[];
-  // Aggregate per user
+  const answerRows = await dbSelect("community_quiz_answers", "user_id, correct", "session_id", session.id);
+  const rows = answerRows as any[];
   const userMap = new Map<string, { total: number; correct: number }>();
   for (const r of rows) {
     const uid = String(r.user_id);
@@ -81,8 +67,8 @@ export async function GET(request: Request) {
   const userIds = Array.from(userMap.keys());
   const names = new Map<string, string>();
   if (userIds.length) {
-    const { data: userRows } = await sb.from("users").select("id, display_name").in("id", userIds);
-    for (const row of (userRows ?? [])) names.set(String(row.id), String(row.display_name));
+    const userRows = await dbSelectIn("users", "id, display_name", "id", userIds);
+    for (const row of userRows) names.set(String(row.id), String(row.display_name));
   }
   const leaderboard = Array.from(userMap.entries()).map(([userId, stats]) => ({
     userId,
@@ -116,19 +102,19 @@ export async function POST(request: Request) {
   const body = await readJson(request);
   if (!body.ok) return apiError(400, "invalid_json", "Invalid JSON.");
   const data = body.data as QuizBody;
-  const sb = getDb();
+  const sql = getDb();
 
   if (data?.action === "start") {
     const room = String(data?.room ?? "general").slice(0, 64);
     const deckId = String(data?.deckId ?? "").trim();
     if (!deckId) return apiError(400, "missing_deck", "Choose a deck.");
-    const { data: deckList } = await sb.from("shared_decks").select("*").eq("id", deckId).limit(1);
+    const deckList = await dbSelect("shared_decks", "*", "id", deckId, undefined, undefined, undefined, 1);
     const deck = (deckList ?? [])[0];
     if (!deck) return apiError(404, "deck_not_found", "Deck not found.");
     const rl = checkRateLimit(`quiz-start:${user.id}`, 1, 5 * 60 * 1000);
     if (!rl.allowed) return apiError(429, "rate_limited", "You can start one quiz every 5 minutes.");
     // End any existing active session for this room.
-    await sb.from("community_quiz_sessions").update({ status: "ended" }).eq("room_id", room).eq("status", "active");
+    await dbUpdate("community_quiz_sessions", { status: "ended" }, "room_id", room, "status", "active");
     const now = new Date();
     const ends = new Date(now.getTime() + 5 * 60 * 1000);
     const id = `quiz_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -157,7 +143,7 @@ export async function POST(request: Request) {
       await dbUpdate("community_quiz_sessions", { status: "ended" }, "id", sessionId);
       return apiError(410, "quiz_ended", "The quiz has ended.");
     }
-    const { data: deckList2 } = await sb.from("shared_decks").select("*").eq("id", session.deck_id).limit(1);
+    const deckList2 = await dbSelect("shared_decks", "*", "id", session.deck_id, undefined, undefined, undefined, 1);
     const deck = (deckList2 ?? [])[0];
     const cards = deck ? safeJson(deck.cards, []) : [];
     if (cardIndex >= cards.length) return apiError(400, "invalid_card", "Invalid card.");
@@ -174,12 +160,11 @@ export async function POST(request: Request) {
         created_at: nowIso(),
       });
     } catch {
-      await sb
-        .from("community_quiz_answers")
-        .update({ answer, correct })
-        .eq("session_id", sessionId)
-        .eq("user_id", user.id)
-        .eq("card_index", cardIndex);
+      await sql`
+        UPDATE community_quiz_answers
+        SET answer = ${answer}, correct = ${correct}
+        WHERE session_id = ${sessionId} AND user_id = ${user.id} AND card_index = ${cardIndex}
+      `;
     }
     return NextResponse.json({ ok: true, correct: Boolean(correct) });
   }

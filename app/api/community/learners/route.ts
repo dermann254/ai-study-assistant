@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed } from "@/lib/http";
-import { getDb } from "@/lib/db";
+import { dbSelectWhere } from "@/lib/db";
 
 export const runtime = "nodejs";
 
@@ -10,14 +10,17 @@ export async function GET(request: Request) {
   const language = url.searchParams.get("language");
   const level = url.searchParams.get("level");
 
-  const sb = getDb();
-  let qb = sb.from("users").select("id, display_name, target_language, cefr_level, is_public_profile, updated_at");
-  if (language) qb = qb.eq("target_language", language);
-  if (level) qb = qb.eq("cefr_level", level);
-  qb = qb.order("updated_at", { ascending: false }).limit(20);
-  const { data: rows, error } = await qb;
-  if (error) throw error;
-  const learners = (rows ?? []).map((row: any) => ({
+  const conditions: [string, any][] = [];
+  if (language) conditions.push(["target_language", language]);
+  if (level) conditions.push(["cefr_level", level]);
+  const rows = await dbSelectWhere(
+    "users",
+    "id, display_name, target_language, cefr_level, is_public_profile, updated_at",
+    conditions,
+    { column: "updated_at", ascending: false },
+    20,
+  );
+  const learners = rows.map((row: any) => ({
     id: String(row.id),
     displayName: String(row.display_name),
     targetLanguage: String(row.target_language),

@@ -12,8 +12,12 @@
     "build:library": "python scripts/build_library.py"
   },
   "dependencies": {
+    "@aws-sdk/s3-request-presigner": "^3.1194.0",
     "@grpc/grpc-js": "^1.14.7",
     "@grpc/proto-loader": "^0.8.1",
+    "@neon/config": "^1.18.1",
+    "@neon/env": "^2.1.30",
+    "@neondatabase/serverless": "^1.2.2",
     "@supabase/supabase-js": "^2.120.1",
     "@vercel/blob": "^2.9.0",
     "dotenv": "^18.0.10",

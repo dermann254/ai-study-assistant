@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 dotenv.config({ path: join(process.cwd(), ".env.local") });
 
-const REQUIRED = ["NVIDIA_API_KEY"];
+const REQUIRED = ["NVIDIA_API_KEY", "DATABASE_URL"];
 const missing = REQUIRED.filter((key) => !process.env[key]);
 
 if (missing.length > 0) {

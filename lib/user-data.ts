@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
-  getDb,
   dbInsert,
   dbSelectOne,
   dbSelect,
@@ -22,7 +21,6 @@ export function yesterdayIsoDate(): string {
 }
 
 export async function touchProgress(userId: string, targetLanguage: string, cefrLevel: string): Promise<void> {
-  const sb = getDb();
   const today = todayIsoDate();
   // Note: user_progress has composite key (user_id, target_language); Supabase eq only filters one column.
   // We fetch all for this user and filter in JS.
@@ -98,11 +96,10 @@ export function moveDirSync(src: string, dst: string): void {
 
 export async function migrateGuestUser(guestId: string, targetId: string): Promise<void> {
   if (guestId === targetId) return;
-  const sb = getDb();
   const now = new Date().toISOString();
 
   // Materials
-  await sb.from("materials").update({ owner_user_id: targetId, updated_at: now }).eq("owner_user_id", guestId);
+  await dbUpdate("materials", { owner_user_id: targetId, updated_at: now }, "owner_user_id", guestId);
 
   // Review cards: insert missing.
   const guestCards = await dbSelect("review_cards", "*", "user_id", guestId);
@@ -196,7 +193,6 @@ export async function migrateGuestUser(guestId: string, targetId: string): Promi
 
 export async function ingestGuestData(userId: string, guestData: any): Promise<void> {
   if (!guestData || typeof guestData !== "object") return;
-  const sb = getDb();
   const now = new Date().toISOString();
 
   if (guestData.settings && typeof guestData.settings === "object") {

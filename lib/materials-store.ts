@@ -1,6 +1,9 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { dbInsert, dbSelect, isDbConfigured } from "@/lib/db";
 import rawLibrary from "@/data/library.json";
+import { languageRefFromCode } from "@/lib/languages";
 import type { LibrarySource, TopicSummary } from "@/lib/types";
 
 const BUILTIN_ROOT = path.join(process.cwd(), "study materials");
@@ -131,17 +134,59 @@ export async function materialTopics(sourceId: string): Promise<TopicSummary[]> 
   }));
 }
 
+function userSourceFromRow(row: any): LibrarySource {
+  return {
+    id: `user_${String(row.id)}`,
+    title: String(row.file_name ?? row.key),
+    level: null,
+    kind: "coursebook",
+    status: "ready",
+    topicCount: 0,
+    topics: [],
+    pageCount: 1,
+    file: String(row.key),
+    section: null,
+    sublevel: null,
+    order: undefined,
+    badges: [],
+    audio: null,
+    cover: null,
+    sizeBytes: Number.isFinite(Number(row.size_bytes)) ? Number(row.size_bytes) : undefined,
+    filePath: undefined,
+    scope: "user",
+    targetLanguage: row.target_language ? String(row.target_language) : null,
+    seriesName: undefined,
+    category: "Coursebook",
+  };
+}
+
+/** Fetch the signed-in user's own materials from Neon so they appear in the library. */
+async function listUserMaterials(userId: string): Promise<LibrarySource[]> {
+  if (!isDbConfigured()) return [];
+  try {
+    const rows = await dbSelect<any>("user_materials", "*", "user_id", userId);
+    return Array.isArray(rows) ? rows.map((row) => userSourceFromRow(row)) : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function listMaterialSources(userId: string | null, languageCode: string | null, showAll: boolean): Promise<LibrarySource[]> {
   const library = rawLibrary as any;
   const sources = Array.isArray(library?.sources) ? library.sources : [];
 
   let result = sources.map((source: any) => sourceToLibrarySource(source));
 
+  if (userId) {
+    result = [...result, ...(await listUserMaterials(userId))];
+  }
+
   if (!showAll && languageCode) {
+    const languageName = languageRefFromCode(languageCode).name;
     result = result.filter(
       (source: LibrarySource) =>
         source.scope === "builtin" ||
-        source.targetLanguage === languageCode ||
+        source.targetLanguage === languageName ||
         !source.targetLanguage,
     );
   }
@@ -226,15 +271,30 @@ function normalizeName(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-// --- Stubs for user-upload features that require Supabase (not available) ---
+// --- User-upload features ---
 
 export async function upsertMaterial(
   filePath: string,
   scope: "builtin" | "user",
   userId: string | null,
   languageHint?: string,
+  contentType?: string,
 ): Promise<void> {
-  console.warn("[materials-store] upsertMaterial is disabled without Supabase:", filePath);
+  if (scope !== "user" || !userId) return;
+  try {
+    await dbInsert("user_materials", {
+      id: `um_${crypto.randomUUID()}`,
+      user_id: userId,
+      key: filePath,
+      bucket: process.env.R2_BUCKET ?? "uploads",
+      file_name: filePath.split("/").pop() ?? filePath,
+      content_type: contentType ?? "application/octet-stream",
+      size_bytes: 0,
+      target_language: languageHint ?? null,
+    });
+  } catch (error) {
+    console.warn("[materials-store] upsertMaterial failed:", error instanceof Error ? error.message : error);
+  }
 }
 
 interface SyncJob {

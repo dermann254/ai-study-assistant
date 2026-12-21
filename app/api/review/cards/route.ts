@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
-import { getDb, dbDelete, dbInsert } from "@/lib/db";
+import { dbDelete, dbInsert, dbSelect } from "@/lib/db";
 
 export const runtime = "nodejs";
 
@@ -29,14 +29,8 @@ export async function GET(request: Request) {
   if (!originAllowed(request)) return apiError(403, "bad_origin", "This app does not accept requests from that page.");
   const user = await getCurrentUser();
   if (!user) return apiError(401, "not_authenticated", "Log in first.");
-  const sb = getDb();
-  const { data: rows, error } = await sb
-    .from("review_cards")
-    .select("*")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  const cards = (rows ?? []).map((row: any) => ({
+  const rows = await dbSelect("review_cards", "*", "user_id", user.id, undefined, undefined, { column: "created_at", ascending: false });
+  const cards = rows.map((row: any) => ({
     id: String(row.id),
     languageCode: row.language_code ? String(row.language_code) : null,
     languageName: String(row.language_name),

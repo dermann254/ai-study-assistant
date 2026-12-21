@@ -1,12 +1,17 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { neon } from "@neondatabase/serverless";
 
-export function getSupabaseServerClient(): SupabaseClient | null {
-  const url = process.env.SUPABASE_URL?.trim() || process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.SUPABASE_ANON_KEY?.trim();
-  if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false } });
+let sqlFn: ReturnType<typeof neon> | null = null;
+
+/** Returns a Neon SQL tagged-template function. Throws if DATABASE_URL is missing. */
+export function getNeonSql(): ReturnType<typeof neon> {
+  if (!sqlFn) {
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error("Neon not configured: DATABASE_URL is missing");
+    sqlFn = neon(url);
+  }
+  return sqlFn;
 }
 
-export function isSupabaseConfigured(): boolean {
-  return getSupabaseServerClient() !== null;
+export function isNeonConfigured(): boolean {
+  return !!process.env.DATABASE_URL;
 }

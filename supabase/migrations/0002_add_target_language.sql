@@ -1,2 +1,0 @@
--- Add target_language column to profiles table
-alter table profiles add column if not exists target_language text not null default 'de' check (target_language in ('de','en','es','fr','it','pt','nl','sv','no','da','fi','pl','cs','sk','hu','ro','bg','el','tr','ru','uk','hr','sr','ar','he','fa','hi','ur','zh','ja','ko','vi','id','ms','sw','tl'));
