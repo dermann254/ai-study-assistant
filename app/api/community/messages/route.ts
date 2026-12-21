@@ -15,6 +15,7 @@ interface MessageBody {
   targetLanguage?: string;
   cefrLevel?: string;
   guestName?: string;
+  id?: string;
 }
 
 export async function GET(request: Request) {
@@ -54,8 +55,18 @@ export async function POST(request: Request) {
   const room = String(data?.room ?? "general").slice(0, 64);
   const text = String(data?.body ?? "").trim().slice(0, 1000);
   if (!text) return apiError(400, "empty_message", "Write a message first.");
+
+  // Use deterministic ID if provided (e.g., seed-${channel}-1), else generate random
+  const id = typeof data?.id === "string" && data.id.trim() ? data.id.trim().slice(0, 64) : `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+  // Check if message with this ID already exists — prevents duplicates on remount
+  const sql = getDb();
+  const existing = await sql`SELECT id FROM community_posts WHERE id = ${id} LIMIT 1`;
+  if (existing.length > 0) {
+    return NextResponse.json({ ok: true, id, duplicate: true });
+  }
+
   const now = new Date().toISOString();
-  const id = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const userId = user?.id ?? String(data?.guestName ?? "guest").slice(0, 40);
   await dbInsert("community_posts", {
     id,

@@ -353,24 +353,21 @@ export function CommunityClient() {
     return () => clearInterval(timer);
   }, [quiz.session]);
 
-  // Seed starter messages if none exist — guarded against React Strict Mode double-mount
-  const seededRef = useRef(false);
+  // Seed starter messages with deterministic IDs — prevents duplicates on Strict Mode remount
+  // IDs are seed-${langCode}-1 and seed-${langCode}-2; API checks before inserting
   useEffect(() => {
-    if (seededRef.current) return;
-    if (messages.length === 0 && starters.length > 0) {
-      seededRef.current = true;
-      const seed = async () => {
-        for (const starter of starters.slice(0, 2)) {
-          await fetch("/api/community/messages", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ room, body: starter.body, targetLanguage: ref.code, cefrLevel: language.level, guestName: starter.name }),
-          });
-        }
-        await load();
-      };
-      void seed();
-    }
+    if (messages.length > 0) return;
+    const seed = async () => {
+      for (let i = 1; i <= 2; i++) {
+        await fetch("/api/community/messages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ room, body: starters[i - 1]?.body, targetLanguage: ref.code, cefrLevel: language.level, guestName: starters[i - 1]?.name, id: `seed-${ref.code}-${i}` }),
+        });
+      }
+      await load();
+    };
+    void seed();
   }, [messages.length, starters, room, ref.code, language.level, load]);
 
   // Guest name management
