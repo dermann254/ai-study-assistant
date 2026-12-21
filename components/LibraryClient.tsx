@@ -16,6 +16,8 @@ import {
 import { BookCover } from "@/components/BookCover";
 import { CourseReader } from "@/components/CourseReader";
 import { useLanguageContext } from "@/lib/language-context";
+import { getDeviceStorageUsage, listOfflineBooks, saveBookOffline, deleteOfflineBook, getBookSourceUrl, updateBookExtractedPages, updateBookGuide } from "@/lib/offline-storage";
+import { extractPdfTextClientSide } from "@/lib/client-pdf-extractor";
 import { LANGUAGES } from "@/lib/languages";
 import { OPEN_COURSEBOOKS } from "@/src/config/openCoursebooks";
 import type {
@@ -133,12 +135,12 @@ function matchesLevel(source: SourceSummary, filter: string): boolean {
 
 function badgeClass(badge: string): string {
   const key = badge.toUpperCase();
-  if (key.includes("KURSBUCH")) return "bg-sun";
+  if (key.includes("KURSBUCH")) return "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]";
   if (key.includes("ARBEITSBUCH") || key.includes("ÜBUNGSBUCH")) return "bg-mint";
   if (key.includes("ÜBUNGEN")) return "bg-coral text-surface";
-  if (key.includes("AUDIO")) return "bg-cobalt text-surface";
+  if (key.includes("AUDIO")) return "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]";
   if (key.includes("LEHRER")) return "bg-canvas";
-  if (key.includes("GRAMMATIK")) return "bg-ink text-sun";
+  if (key.includes("GRAMMATIK")) return "bg-ink text-[var(--brand-primary)]";
   return "bg-surface";
 }
 
@@ -161,7 +163,11 @@ export function LibraryClient({ configured }: { configured: boolean }) {
   const [discoverAll, setDiscoverAll] = useState(false);
   const [includeAudio, setIncludeAudio] = useState(false);
   const [downloadJob, setDownloadJob] = useState<DownloadJob | null>(null);
-  const [, setDownloadError] = useState<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<string>("");
+  const [downloadPercent, setDownloadPercent] = useState<number>(0);
+  const [downloadComplete, setDownloadComplete] = useState<boolean>(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [completedBookId, setCompletedBookId] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [topics, setTopics] = useState<TopicSummary[]>([]);
   const [query, setQuery] = useState("");
@@ -169,12 +175,18 @@ export function LibraryClient({ configured }: { configured: boolean }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [levelFilter, setLevelFilter] = useState<string>("all");
+  const [offlineBooks, setOfflineBooks] = useState<any[]>([]);
+  const [storageUsage, setStorageUsage] = useState<{ usedMB: number; quotaMB: number } | null>(null);
+  const [offlineDownloadProgress, setOfflineDownloadProgress] = useState<Record<string, number>>({});
+  const [offlinePdfUrl, setOfflinePdfUrl] = useState<string | null>(null);
 
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadLanguage, setUploadLanguage] = useState<string>(language.resolveLanguage().code);
+  const [uploadLevel, setUploadLevel] = useState<string>("B1");
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
+  const [uploadCompression, setUploadCompression] = useState<{ originalSize: number; compressedSize: number; compressed: boolean; ratio: number } | null>(null);
 
   const [selected, setSelected] = useState<{
     sourceId: string;
@@ -185,30 +197,89 @@ export function LibraryClient({ configured }: { configured: boolean }) {
   const [chaptersLoading, setChaptersLoading] = useState(false);
   const chapterRequestRef = useRef(0);
 
-  function startDownload(book: OpenCoursebook): void {
+  function triggerBrowserDownloadBlob(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function startDownload(book: OpenCoursebook): Promise<void> {
     setDownloadError(null);
-    void (async () => {
-      try {
-        const res = await fetch("/api/materials/download-oer", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: book.id, includeAudio }),
-        });
-        const json = await res.json();
-        if (!res.ok || !json.ok) throw new Error(json?.error?.message ?? "Download failed to start.");
-        const job = json.job as DownloadJob;
-        setDownloadJob(job);
-        if (job.downloadUrl) {
-          // Hosted app: start the browser download right away.
-          triggerBrowserDownload(job.downloadUrl);
-          return;
-        }
-        if (job.status === "done") return;
-        startPolling(job.jobId);
-      } catch (error) {
-        setDownloadError(error instanceof Error ? error.message : "Download failed to start.");
+    setDownloadComplete(false);
+    setCompletedBookId(null);
+    setDownloadProgress("Downloading coursebook PDF...");
+    setDownloadPercent(0);
+
+    try {
+      const res = await fetch(`/api/books/discover/proxy?id=${encodeURIComponent(book.id)}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json?.error ?? "Failed to fetch from source");
       }
-    })();
+
+      const contentLength = res.headers.get("content-length");
+      const total = contentLength ? parseInt(contentLength, 10) : 0;
+      const reader = res.body?.getReader();
+      if (!reader) throw new Error("No response body");
+
+      const chunks: Uint8Array[] = [];
+      let received = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          received += value.length;
+          if (total > 0) {
+            const percent = Math.round((received / total) * 100);
+            setDownloadPercent(percent);
+            const mbReceived = (received / 1024 / 1024).toFixed(1);
+            const mbTotal = (total / 1024 / 1024).toFixed(1);
+            setDownloadProgress(`Downloading: ${mbReceived} MB / ${mbTotal} MB (${percent}%)`);
+          } else {
+            const mbReceived = (received / 1024 / 1024).toFixed(1);
+            setDownloadProgress(`Downloading: ${mbReceived} MB`);
+          }
+        }
+      }
+
+      const blob = new Blob(chunks, { type: "application/pdf" });
+      setDownloadProgress("Classifying chapters...");
+      setDownloadPercent(100);
+
+      // Save to IndexedDB (offline library)
+      const lang = LANGUAGES.find((l) => l.code === book.language.toLowerCase().slice(0, 2)) ?? LANGUAGES[0];
+      await saveBookOffline(
+        {
+          id: `open_${book.id}`,
+          title: book.title,
+          languageCode: lang.code,
+          level: book.cefrLevel,
+          source: "local",
+          pageCount: 0,
+        },
+        blob,
+      );
+
+      // Trigger browser download to device
+      triggerBrowserDownloadBlob(blob, book.fileName);
+
+      setDownloadComplete(true);
+      setCompletedBookId(book.id);
+      setDownloadProgress("✓ Saved to Library & Downloads");
+      setDownloadPercent(100);
+    } catch (error) {
+      setDownloadError(error instanceof Error ? error.message : "Download failed");
+      setDownloadProgress("");
+      setDownloadPercent(0);
+    }
   }
 
   function startPolling(jobId: string): void {
@@ -257,10 +328,12 @@ export function LibraryClient({ configured }: { configured: boolean }) {
     setUploading(true);
     setUploadError(null);
     setUploadSuccess(null);
+    setUploadCompression(null);
     try {
       const form = new FormData();
       form.append("file", uploadFile);
       form.append("language", uploadLanguage);
+      form.append("level", uploadLevel);
       const res = await fetch("/api/books/upload", { method: "POST", body: form });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
@@ -268,6 +341,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       }
       const json = await res.json();
       setUploadSuccess(json?.targetLanguage ?? uploadLanguage);
+      setUploadCompression(json?.compression ?? null);
       setUploadFile(null);
       setUploadLanguage(language.resolveLanguage().code);
       setReloadKey((value) => value + 1);
@@ -278,11 +352,104 @@ export function LibraryClient({ configured }: { configured: boolean }) {
     }
   }
 
+  async function handleLocalImport(): Promise<void> {
+    if (!uploadFile) return;
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const lang = LANGUAGES.find((l) => l.code === uploadLanguage);
+      const bookId = `local_${Date.now()}`;
+      const record = await saveBookOffline(
+        {
+          id: bookId,
+          title: uploadFile.name,
+          languageCode: uploadLanguage,
+          level: uploadLevel,
+          source: "local",
+          pageCount: 0,
+        },
+        uploadFile,
+      );
+      // Extract text client-side
+      const { extractedPages, chapters } = await extractPdfTextClientSide(
+        uploadFile,
+        (page, total) => {
+          setOfflineDownloadProgress((prev) => ({
+            ...prev,
+            [bookId]: Math.round((page / total) * 100),
+          }));
+        },
+      );
+      await updateBookExtractedPages(bookId, extractedPages, chapters);
+      // Generate a study guide from the first page of extracted text
+      const firstPageText = extractedPages[1] ?? Object.values(extractedPages)[0] ?? "";
+      if (firstPageText) {
+        try {
+          const res = await fetch("/api/materials/guide-from-text", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pageText: firstPageText, targetLanguage: uploadLanguage }),
+          });
+          if (res.ok) {
+            const guide = await res.json();
+            await updateBookGuide(bookId, guide);
+          }
+        } catch {
+          // ignore guide generation errors during import
+        }
+      }
+      setOfflineBooks((prev) => [...prev, record]);
+      setStorageUsage(await getDeviceStorageUsage());
+      setUploadSuccess(`Imported locally: ${uploadFile.name}`);
+      setUploadFile(null);
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "Local import failed.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function downloadForOffline(source: SourceSummary): Promise<void> {
+    const bookId = source.id;
+    const r2Url = `/api/materials/file?id=${encodeURIComponent(source.file ?? source.id)}&download=1`;
+    setOfflineDownloadProgress((prev) => ({ ...prev, [bookId]: 0 }));
+    try {
+      const record = await saveBookOffline(
+        {
+          id: bookId,
+          title: source.title,
+          languageCode: source.languageCode ?? "de",
+          level: source.level ?? "B1",
+          source: "r2",
+          pageCount: source.pageCount,
+        },
+        r2Url,
+        (percent) => {
+          setOfflineDownloadProgress((prev) => ({ ...prev, [bookId]: percent }));
+        },
+      );
+      setOfflineBooks((prev) => [...prev.filter((b) => b.id !== bookId), record]);
+      setStorageUsage(await getDeviceStorageUsage());
+    } catch (error) {
+      console.error("Offline download failed:", error);
+    } finally {
+      setOfflineDownloadProgress((prev) => {
+        const next = { ...prev };
+        delete next[bookId];
+        return next;
+      });
+    }
+  }
+
   useEffect(() => {
     return () => {
       stopPolling();
     };
   }, []);
+
+  useEffect(() => {
+    setUploadLanguage(language.languageCode);
+  }, [language.languageCode]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -303,6 +470,20 @@ export function LibraryClient({ configured }: { configured: boolean }) {
     }
   }, [levelFilter]);
 
+  // Load offline books and storage usage on mount
+  useEffect(() => {
+    (async () => {
+      try {
+        const books = await listOfflineBooks();
+        setOfflineBooks(books);
+        const usage = await getDeviceStorageUsage();
+        setStorageUsage(usage);
+      } catch {
+        // ignore
+      }
+    })();
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
     const trimmed = query.trim();
@@ -311,7 +492,9 @@ export function LibraryClient({ configured }: { configured: boolean }) {
         setLoading(true);
         setError(null);
         try {
-          const url = trimmed ? `/api/library?q=${encodeURIComponent(trimmed)}` : "/api/library";
+          const params = new URLSearchParams({ language: language.languageCode });
+          if (trimmed) params.set("q", trimmed);
+          const url = `/api/library?${params.toString()}`;
           const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
           if (!response.ok) throw new Error("Library request failed");
           const data = (await response.json()) as LibraryResponse;
@@ -331,7 +514,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, reloadKey]);
+  }, [query, reloadKey, language.languageCode]);
 
   const sortedSources = useMemo(
     () =>
@@ -377,6 +560,18 @@ export function LibraryClient({ configured }: { configured: boolean }) {
     setSelected({ sourceId, page: Math.max(1, page), topicTitle: topicTitle ?? null });
     setChapters([]);
     setChaptersLoading(true);
+    // Check if book is available offline and load blob URL
+    try {
+      const offlineBook = offlineBooks.find((b) => b.id === sourceId);
+      if (offlineBook) {
+        const blobUrl = await getBookSourceUrl(sourceId);
+        setOfflinePdfUrl(blobUrl);
+      } else {
+        setOfflinePdfUrl(null);
+      }
+    } catch {
+      setOfflinePdfUrl(null);
+    }
     try {
       const response = await fetch(`/api/library?source=${encodeURIComponent(sourceId)}`, { cache: "no-store" });
       if (!response.ok) throw new Error("Source request failed");
@@ -396,6 +591,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
     setSelected(null);
     setChapters([]);
     setChaptersLoading(false);
+    setOfflinePdfUrl(null);
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -410,6 +606,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
         initialTopicTitle={selected.topicTitle}
         configured={configured}
         onBack={closeReader}
+        offlinePdfUrl={offlinePdfUrl}
       />
     );
   }
@@ -445,6 +642,32 @@ export function LibraryClient({ configured }: { configured: boolean }) {
         </div>
       ) : null}
 
+      {storageUsage ? (
+        <div className="mt-4 rounded-2xl border-[1.5px] border-ink bg-surface p-4 text-sm">
+          <p className="font-semibold">Offline Library: {storageUsage.usedMB} MB used on device</p>
+          {offlineBooks.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {offlineBooks.map((book) => (
+                <span key={book.id} className="text-xs bg-canvas px-2 py-1 rounded-lg border border-ink">
+                  {book.title} ({(book.sizeBytes / 1024 / 1024).toFixed(1)} MB)
+                  <button
+                    type="button"
+                    className="ml-1 text-coral-deep"
+                    onClick={async () => {
+                      await deleteOfflineBook(book.id);
+                      setOfflineBooks((prev) => prev.filter((b) => b.id !== book.id));
+                      setStorageUsage(await getDeviceStorageUsage());
+                    }}
+                  >
+                    Remove
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setDiscoverOpen(true)}>
           Discover Free Coursebooks
@@ -467,7 +690,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
               id="upload-file"
               type="file"
               accept=".pdf"
-              className="block w-full text-sm text-ink file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-ink file:text-sun hover:file:bg-ink/90"
+              className="block w-full text-sm text-ink file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-ink file:text-[var(--brand-primary)] hover:file:bg-ink/90"
               onChange={(event) => {
                 const file = event.target.files?.[0] ?? null;
                 setUploadFile(file);
@@ -489,6 +712,23 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                 </option>
               ))}
             </select>
+            <label htmlFor="upload-level" className="sr-only">Book CEFR level</label>
+            <select
+              id="upload-level"
+              value={uploadLevel}
+              onChange={(event) => setUploadLevel(event.target.value)}
+              className="input !rounded-[0.3rem] !py-3 text-sm"
+              aria-label="Book CEFR level"
+            >
+              {["A1", "A2", "B1", "B2", "C1", "C2"].map((lvl) => (
+                <option key={lvl} value={lvl}>{lvl}</option>
+              ))}
+            </select>
+            <div className="mt-2 rounded-xl border bg-surface p-3 text-xs text-ink-soft">
+              <p className="font-semibold">Device Only (No Cloud)</p>
+              <p className="mt-1">Import PDF directly to browser storage. The file stays on your device—no upload to R2.
+                <br/>Use "Quiz Me" with AI Tutor on extracted text only.</p>
+            </div>
           </div>
           <button
             type="submit"
@@ -497,6 +737,14 @@ export function LibraryClient({ configured }: { configured: boolean }) {
           >
             {uploading ? "Uploading…" : "Upload PDF"}
           </button>
+          <button
+            type="button"
+            disabled={!uploadFile || uploading}
+            className="btn btn-outline btn-sm"
+            onClick={() => handleLocalImport()}
+          >
+            {uploading ? "Importing…" : "Import Local (Device Only)"}
+          </button>
         </form>
         {uploadError ? (
           <p className="mt-2 text-sm font-medium text-coral-deep" role="alert">
@@ -504,9 +752,16 @@ export function LibraryClient({ configured }: { configured: boolean }) {
           </p>
         ) : null}
         {uploadSuccess ? (
-          <p className="mt-2 text-sm font-medium text-mint-deep" role="status">
-            Uploaded as {uploadSuccess}. Refresh the library to see it.
-          </p>
+          <div className="mt-2 space-y-1" role="status">
+            <p className="text-sm font-medium text-mint-deep">
+              Uploaded as {uploadSuccess}. Refresh the library to see it.
+            </p>
+            {uploadCompression?.compressed ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-mint px-2 py-0.5 text-xs font-bold text-mint-deep">
+                Compressed {uploadCompression.ratio}% ({(uploadCompression.originalSize / 1024 / 1024).toFixed(1)} MB → {(uploadCompression.compressedSize / 1024 / 1024).toFixed(1)} MB)
+              </span>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
@@ -570,33 +825,35 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                         <p className="font-bold">{book.title}</p>
                         <p className="text-xs text-ink-soft">{book.language} · {book.cefrLevel} · {book.license}</p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        {downloadJob && downloadJob.bookId === book.id ? (
+                      <div className="flex flex-col items-end gap-2">
+                        {downloadComplete && completedBookId === book.id ? (
                           <>
-                            <div className="flex flex-col items-start gap-1">
-                              <span className="text-xs font-medium text-ink-soft">{downloadJob.message}</span>
-                              {downloadJob.status === "error" && downloadJob.error ? (
-                                <span className="text-xs font-medium text-coral-deep">{downloadJob.error}</span>
-                              ) : null}
+                            <span className="text-xs font-bold text-mint-deep">✓ Saved to Library & Downloads</span>
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => setDiscoverOpen(false)}
+                            >
+                              Open Book →
+                            </button>
+                          </>
+                        ) : downloadError && !downloadComplete ? (
+                          <>
+                            <span className="text-xs font-medium text-coral-deep">{downloadError}</span>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => startDownload(book)}
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Retry
+                            </button>
+                          </>
+                        ) : downloadProgress && !downloadComplete ? (
+                          <>
+                            <span className="text-xs font-medium text-ink-soft">{downloadProgress}</span>
+                            <div className="w-48 h-1.5 bg-surface rounded-full overflow-hidden mt-1">
+                              <div className="h-full bg-[var(--brand-primary)] transition-all duration-300" style={{ width: `${downloadPercent}%` }} />
                             </div>
-                            {downloadJob.status === "error" ? (
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => startDownload(book)}
-                              >
-                                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Retry
-                              </button>
-                            ) : (
-                              <button type="button" className="btn btn-primary btn-sm" onClick={() => startDownload(book)}>
-                                Download & Classify
-                              </button>
-                            )}
-                            {(downloadJob.status === "downloading_pdf" || downloadJob.status === "downloading_audio") && (
-                              <div className="w-full h-1.5 bg-surface rounded-full overflow-hidden mt-1">
-                                <div className="h-full bg-sun transition-all duration-300" style={{ width: `${downloadJob.progress}%` }} />
-                              </div>
-                            )}
                           </>
                         ) : (
                           <button
@@ -681,7 +938,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                           <BookCover source={source} className="h-32 w-24" compact />
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-center gap-1.5">
-                              <span className="tag bg-ink text-sun">{source.sublevel || source.level || "Study"}</span>
+                              <span className="tag bg-ink text-[var(--brand-primary)]">{source.sublevel || source.level || "Study"}</span>
                               {(source.badges ?? []).filter((badge) => badge !== "ALL LEVELS").map((badge) => (
                                 <span key={badge} className={`tag ${badgeClass(badge)}`}>
                                   {badge}
@@ -696,27 +953,44 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                         </button>
                         <div className="flex items-center justify-between gap-2 border-t border-ink/15 px-4 py-2">
                           <span className="text-xs text-ink-soft">PDF coursebook</span>
-                          {isUserUpload(source) ? (
-                            <button
-                              type="button"
-                              className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
-                              onClick={() => void downloadUserFile(source.file!)}
-                              aria-label={`Download ${source.title} PDF`}
-                            >
-                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                              Download PDF
-                            </button>
-                          ) : (
-                            <a
-                              className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
-                              href={fileHref(source, true)}
-                              download
-                              aria-label={`Download ${source.title} PDF`}
-                            >
-                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                              Download PDF
-                            </a>
-                          )}
+                          <div className="flex items-center gap-3">
+                            {offlineBooks.some((b) => b.id === source.id) ? (
+                              <span className="text-xs font-bold text-mint-deep">✓ Offline</span>
+                            ) : offlineDownloadProgress[source.id] !== undefined ? (
+                              <span className="text-xs text-ink-soft">{offlineDownloadProgress[source.id]}%</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                                onClick={() => void downloadForOffline(source)}
+                                aria-label={`Download ${source.title} for offline`}
+                              >
+                                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                Download for Offline
+                              </button>
+                            )}
+                            {isUserUpload(source) ? (
+                              <button
+                                type="button"
+                                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                                onClick={() => void downloadUserFile(source.file!)}
+                                aria-label={`Download ${source.title} PDF`}
+                              >
+                                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                Download PDF
+                              </button>
+                            ) : (
+                              <a
+                                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                                href={fileHref(source, true)}
+                                download
+                                aria-label={`Download ${source.title} PDF`}
+                              >
+                                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                Download PDF
+                              </a>
+                            )}
+                          </div>
                         </div>
                         </div>
                       </li>
@@ -791,7 +1065,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                 <div>
                   <p className="mini-label">CEFR Level Section</p>
                   <h2 id={`section-${section.id}`} className="mt-1 flex items-center gap-2.5 font-display text-2xl uppercase leading-none tracking-tight sm:text-3xl">
-                    <span className="rounded-[0.2rem] border-2 border-ink bg-ink px-2 py-1 text-base text-sun">
+                    <span className="rounded-[0.2rem] border-2 border-ink bg-ink px-2 py-1 text-base text-[var(--brand-primary)]">
                       {section.code}
                     </span>
                     {section.title}
@@ -816,7 +1090,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                       <BookCover source={source} className="h-36 w-[6.5rem]" />
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <span className="tag bg-ink text-sun">{source.sublevel || source.level || "Study"}</span>
+                          <span className="tag bg-ink text-[var(--brand-primary)]">{source.sublevel || source.level || "Study"}</span>
                           {(source.badges ?? []).filter((badge) => badge !== "ALL LEVELS").map((badge) => (
                             <span key={badge} className={`tag ${badgeClass(badge)}`}>
                               {badge}
@@ -857,27 +1131,44 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                     </button>
                     <div className="flex items-center justify-between gap-2 border-t border-ink/15 px-4 py-2">
                       <span className="text-xs text-ink-soft">PDF coursebook</span>
-                      {isUserUpload(source) ? (
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
-                          onClick={() => void downloadUserFile(source.file!)}
-                          aria-label={`Download ${source.title} PDF`}
-                        >
-                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                          Download PDF
-                        </button>
-                      ) : (
-                        <a
-                          className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
-                          href={fileHref(source, true)}
-                          download
-                          aria-label={`Download ${source.title} PDF`}
-                        >
-                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                          Download PDF
-                        </a>
-                      )}
+                      <div className="flex items-center gap-3">
+                        {offlineBooks.some((b) => b.id === source.id) ? (
+                          <span className="text-xs font-bold text-mint-deep">✓ Offline</span>
+                        ) : offlineDownloadProgress[source.id] !== undefined ? (
+                          <span className="text-xs text-ink-soft">{offlineDownloadProgress[source.id]}%</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                            onClick={() => void downloadForOffline(source)}
+                            aria-label={`Download ${source.title} for offline`}
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            Download for Offline
+                          </button>
+                        )}
+                        {isUserUpload(source) ? (
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                            onClick={() => void downloadUserFile(source.file!)}
+                            aria-label={`Download ${source.title} PDF`}
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            Download PDF
+                          </button>
+                        ) : (
+                          <a
+                            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                            href={fileHref(source, true)}
+                            download
+                            aria-label={`Download ${source.title} PDF`}
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            Download PDF
+                          </a>
+                        )}
+                      </div>
                     </div>
                     </div>
                   </li>

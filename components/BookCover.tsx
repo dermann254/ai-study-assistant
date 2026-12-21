@@ -8,15 +8,15 @@ type CoverSource = Pick<SourceSummary, "id" | "title" | "cover" | "section" | "l
 function toneFor(section?: string): string {
   switch (section) {
     case "A1":
-      return "bg-sun text-ink";
+      return "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]";
     case "A2":
       return "bg-mint text-ink";
     case "B1":
       return "bg-coral text-surface";
     case "B2":
-      return "bg-cobalt text-surface";
+      return "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]";
     case "C1-C2":
-      return "bg-ink text-sun";
+      return "bg-ink text-[var(--brand-primary)]";
     default:
       return "bg-surface text-ink";
   }

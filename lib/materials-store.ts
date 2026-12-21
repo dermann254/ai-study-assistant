@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { dbInsert, dbSelect, isDbConfigured } from "@/lib/db";
 import rawLibrary from "@/data/library.json";
-import { languageRefFromCode } from "@/lib/languages";
+import { getLanguage, LANGUAGES, languageRefFromCode } from "@/lib/languages";
 import type { LibrarySource, TopicSummary } from "@/lib/types";
 
 const BUILTIN_ROOT = path.join(process.cwd(), "study materials");
@@ -138,7 +138,7 @@ function userSourceFromRow(row: any): LibrarySource {
   return {
     id: `user_${String(row.id)}`,
     title: String(row.file_name ?? row.key),
-    level: null,
+    level: row.cefr_level ? String(row.cefr_level) : null,
     kind: "coursebook",
     status: "ready",
     topicCount: 0,
@@ -155,6 +155,8 @@ function userSourceFromRow(row: any): LibrarySource {
     filePath: undefined,
     scope: "user",
     targetLanguage: row.target_language ? String(row.target_language) : null,
+    languageCode: row.language_code ? String(row.language_code) : null,
+    cefrLevel: row.cefr_level ? String(row.cefr_level) : null,
     seriesName: undefined,
     category: "Coursebook",
   };
@@ -183,12 +185,11 @@ export async function listMaterialSources(userId: string | null, languageCode: s
 
   if (!showAll && languageCode) {
     const languageName = languageRefFromCode(languageCode).name;
-    result = result.filter(
-      (source: LibrarySource) =>
-        source.scope === "builtin" ||
-        source.targetLanguage === languageName ||
-        !source.targetLanguage,
-    );
+    result = result.filter((source: LibrarySource) => {
+      if (source.scope === "builtin") return true;
+      if (source.languageCode) return source.languageCode === languageCode;
+      return source.targetLanguage === languageName || !source.targetLanguage;
+    });
   }
   return result.sort((a: LibrarySource, b: LibrarySource) => (a.order ?? 9999) - (b.order ?? 9999) || a.title.localeCompare(b.title));
 }
@@ -273,27 +274,53 @@ function normalizeName(value: string): string {
 
 // --- User-upload features ---
 
+function resolveLanguageTag(hint?: string | null): { code: string | null; name: string | null } {
+  if (!hint) return { code: null, name: null };
+  const trimmed = hint.trim();
+  if (!trimmed) return { code: null, name: null };
+  const byCode = getLanguage(trimmed.toLowerCase());
+  if (byCode) return { code: byCode.code, name: byCode.name };
+  const byName = LANGUAGES.find((l) => l.name.toLowerCase() === trimmed.toLowerCase());
+  if (byName) return { code: byName.code, name: byName.name };
+  return { code: null, name: trimmed };
+}
+
 export async function upsertMaterial(
   filePath: string,
   scope: "builtin" | "user",
   userId: string | null,
   languageHint?: string,
   contentType?: string,
+  cefrLevel?: string,
 ): Promise<void> {
   if (scope !== "user" || !userId) return;
+  const tag = resolveLanguageTag(languageHint);
+  const level = cefrLevel && /^(A1|A2|B1|B2|C1|C2)$/i.test(cefrLevel.trim()) ? cefrLevel.trim().toUpperCase() : null;
+  const base = {
+    id: `um_${crypto.randomUUID()}`,
+    user_id: userId,
+    key: filePath,
+    bucket: process.env.R2_BUCKET ?? "uploads",
+    file_name: filePath.split("/").pop() ?? filePath,
+    content_type: contentType ?? "application/octet-stream",
+    size_bytes: 0,
+    target_language: tag.name,
+  };
   try {
-    await dbInsert("user_materials", {
-      id: `um_${crypto.randomUUID()}`,
-      user_id: userId,
-      key: filePath,
-      bucket: process.env.R2_BUCKET ?? "uploads",
-      file_name: filePath.split("/").pop() ?? filePath,
-      content_type: contentType ?? "application/octet-stream",
-      size_bytes: 0,
-      target_language: languageHint ?? null,
-    });
+    await dbInsert("user_materials", { ...base, language_code: tag.code, cefr_level: level });
   } catch (error) {
-    console.warn("[materials-store] upsertMaterial failed:", error instanceof Error ? error.message : error);
+    const message = error instanceof Error ? error.message : String(error);
+    // Tolerate databases where migration 003 has not added the new columns yet.
+    if (/language_code|cefr_level|column/i.test(message)) {
+      try {
+        await dbInsert("user_materials", base);
+        return;
+      } catch (retryError) {
+        console.warn("[materials-store] upsertMaterial retry failed:", retryError instanceof Error ? retryError.message : retryError);
+        return;
+      }
+    }
+    console.warn("[materials-store] upsertMaterial failed:", message);
   }
 }
 

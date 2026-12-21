@@ -49,12 +49,12 @@ const PAGE_IMAGE_WAIT_MS = 9000;
 
 function badgeClass(badge: string): string {
   const key = badge.toUpperCase();
-  if (key.includes("KURSBUCH")) return "bg-sun";
+  if (key.includes("KURSBUCH")) return "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]";
   if (key.includes("ARBEITSBUCH") || key.includes("ÜBUNGSBUCH")) return "bg-mint";
   if (key.includes("ÜBUNGEN")) return "bg-coral text-surface";
-  if (key.includes("AUDIO")) return "bg-cobalt text-surface";
+  if (key.includes("AUDIO")) return "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]";
   if (key.includes("LEHRER")) return "bg-canvas";
-  if (key.includes("GRAMMATIK")) return "bg-ink text-sun";
+  if (key.includes("GRAMMATIK")) return "bg-ink text-[var(--brand-primary)]";
   return "bg-surface";
 }
 
@@ -66,6 +66,7 @@ export function CourseReader({
   initialTopicTitle,
   configured,
   onBack,
+  offlinePdfUrl,
 }: {
   source: SourceSummary;
   chapters: TopicSummary[];
@@ -74,6 +75,7 @@ export function CourseReader({
   initialTopicTitle?: string | null;
   configured: boolean;
   onBack: () => void;
+  offlinePdfUrl?: string | null;
 }) {
   const language = useLanguageContext();
   const voiceGender = language.voiceGender;
@@ -418,7 +420,7 @@ export function CourseReader({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="tag bg-ink text-sun">{source.sublevel || source.level || "Study"}</span>
+              <span className="tag bg-ink text-[var(--brand-primary)]">{source.sublevel || source.level || "Study"}</span>
               {(source.badges ?? []).filter((badge) => badge !== "ALL LEVELS").map((badge) => (
                 <span key={badge} className={`tag ${badgeClass(badge)}`}>
                   {badge}
@@ -533,7 +535,7 @@ export function CourseReader({
           </div>
           <div className="relative flex min-h-[420px] items-center justify-center overflow-auto bg-[#525659] p-3 lg:min-h-[68vh]">
             <PdfCanvasViewer
-              url={`/api/materials/file?id=${encodeURIComponent(source.file ?? source.id)}`}
+              url={offlinePdfUrl ?? `/api/materials/file?id=${encodeURIComponent(source.file ?? source.id)}`}
               pageNumber={page}
               zoom={zoom}
               fitToWidth={fitToWidth}
@@ -630,7 +632,7 @@ export function CourseReader({
           aria-live="polite"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-ink p-3 text-surface">
-            <h3 className="flex items-center gap-2 font-display text-base uppercase tracking-tight text-sun">
+            <h3 className="flex items-center gap-2 font-display text-base uppercase tracking-tight text-[var(--brand-primary)]">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               AI Study Coach
             </h3>
@@ -672,7 +674,7 @@ export function CourseReader({
                 </div>
               </div>
             ) : guideError ? (
-              <div className="rounded-[0.35rem] border-2 border-ink bg-sun p-4" role="alert">
+              <div className="rounded-[0.35rem] border-2 border-ink bg-[var(--brand-primary)] p-4 text-[var(--brand-primary-text)]" role="alert">
                 <p className="font-semibold">The study coach could not finish this page.</p>
                 <p className="mt-1 text-sm leading-relaxed">{guideError}</p>
                 <button type="button" className="btn btn-secondary btn-sm mt-3" onClick={() => void loadGuide(page)}>
@@ -682,7 +684,7 @@ export function CourseReader({
             ) : guideData ? (
               <>
                 {guideData.warning ? (
-                  <div className="rounded-[0.35rem] border-[1.5px] border-ink bg-sun px-3 py-2 text-xs leading-relaxed" role="status">
+                  <div className="rounded-[0.35rem] border-[1.5px] border-ink bg-[var(--brand-primary)] px-3 py-2 text-xs leading-relaxed text-[var(--brand-primary-text)]" role="status">
                     {guideData.warning}
                   </div>
                 ) : null}
@@ -731,7 +733,7 @@ export function CourseReader({
                     <ul className="mt-2 space-y-1 text-sm leading-relaxed">
                       {guide.grammarRules.map((rule, index) => (
                         <li key={`${index}-${rule.slice(0, 20)}`} className="flex gap-2">
-                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-cobalt" aria-hidden="true" />
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-primary)]" aria-hidden="true" />
                           <span>{rule}</span>
                         </li>
                       ))}
@@ -878,7 +880,7 @@ export function CourseReader({
                                   const isChosen = selected === optionIndex;
                                   const isRight = optionIndex === question.answerIndex;
                                   const classes = !answered
-                                    ? "border-ink/25 bg-canvas hover:bg-sun"
+                                    ? "border-ink/25 bg-canvas hover:bg-[var(--brand-primary)]"
                                     : isRight
                                       ? "border-mint-deep bg-mint"
                                       : isChosen
