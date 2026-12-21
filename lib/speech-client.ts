@@ -422,6 +422,7 @@ export async function speakText({
   let fallbackLocale =
     langRef.code === "other" && langRef.locale ? langRef.locale : entry.browserLocale || getBrowserLocale(langRef.code);
   let audioBlocked = false;
+  let serverRequestedFallback = false;
 
   try {
     const response = await fetch("/api/tts", {
@@ -438,6 +439,7 @@ export async function speakText({
     if (response.ok) {
       const data = (await response.json()) as TtsApiResponse | null;
       if (data?.locale) fallbackLocale = data.locale;
+      if (data?.fallback) serverRequestedFallback = true;
       if (!data?.fallback && typeof data?.audio === "string" && data.audio) {
         const started = await playWav(data.audio, { rate, onEnd });
         if (started) return "magpie";
@@ -451,8 +453,8 @@ export async function speakText({
     console.error(`[tts] Request failed (${error instanceof Error ? error.name : "unknown"}); using speechSynthesis fallback.`);
   }
 
-  // Fall back to browser speechSynthesis when offline, or when browser blocked audio playback
-  const shouldFallback = typeof navigator === "undefined" || !navigator.onLine || audioBlocked;
+  // Fall back to browser speechSynthesis when offline, when browser blocked audio playback, or when server requested it
+  const shouldFallback = typeof navigator === "undefined" || !navigator.onLine || audioBlocked || serverRequestedFallback;
   if (shouldFallback) {
     const outcome = await speakInBrowser(trimmed, fallbackLocale, { rate, onEnd, gender: gender ?? null });
     if (outcome !== "started") {

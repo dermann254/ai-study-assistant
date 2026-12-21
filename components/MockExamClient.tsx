@@ -432,8 +432,8 @@ export function MockExamClient() {
     if (cachedAudioUrl) {
       const audioEl = new Audio(cachedAudioUrl);
       audioEl.onended = () => setAudioPlaying(false);
+      audioEl.onerror = () => setAudioPlaying(false);
       audioEl.play().catch(() => setAudioPlaying(false));
-      setAudioPlaying(false);
       return;
     }
 
@@ -467,8 +467,8 @@ export function MockExamClient() {
             setCachedAudioUrl(audioUrl); // cache for instant replay
             const audioEl = new Audio(audioUrl);
             audioEl.onended = () => setAudioPlaying(false);
+            audioEl.onerror = () => setAudioPlaying(false);
             audioEl.play().catch(() => setAudioPlaying(false));
-            setAudioPlaying(false); // will be set by onEnd if needed
             return;
           }
         }

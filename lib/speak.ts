@@ -89,16 +89,6 @@ async function idbSet(key: string, blob: Blob): Promise<void> {
   }
 }
 
-/** Cache management: evict oldest entry when over capacity */
-function cacheEvict(key: string): void {
-  if (AUDIO_CACHE.size >= CACHE_KEY_MAX) {
-    const firstKey = AUDIO_CACHE.keys().next().value;
-    if (firstKey && firstKey !== key) {
-      AUDIO_CACHE.delete(firstKey);
-    }
-  }
-}
-
 /** Create a cache key from language, gender, and text hash */
 function makeCacheKey(languageCode: string, voiceGender: string, text: string): string {
   const raw = `${languageCode}|${voiceGender}|${text}`;
@@ -129,18 +119,8 @@ function playAudioFromUrl(url: string): Promise<void> {
       cleanup();
       resolve();
     };
-    // Safety timeout proportional to audio duration (duration + 10s buffer, min 30s)
-    const setSafetyTimeout = () => {
-      const durationMs = isFinite(audio.duration) && audio.duration > 0 ? audio.duration * 1000 : 0;
-      const safetyMs = Math.max(30_000, durationMs + 10_000);
-      timeout = setTimeout(done, safetyMs);
-    };
-    audio.onloadedmetadata = () => {
-      // Reset timeout now that duration is known
-      clearTimeout(timeout);
-      setSafetyTimeout();
-    };
-    setSafetyTimeout();
+    // Safety timeout: 30 seconds
+    timeout = setTimeout(done, 30_000);
     audio.oncanplaythrough = () => {
       const playPromise = audio.play();
       if (playPromise && playPromise.catch) {
@@ -218,7 +198,11 @@ export async function playNativeSpeech({
         const blob = new Blob([bytes], { type: "audio/mpeg" });
         const url = URL.createObjectURL(blob);
         AUDIO_CACHE.set(cacheKey, blob);
-        cacheEvict(cacheKey);
+        // Evict oldest in-memory entry if over capacity
+        if (AUDIO_CACHE.size > CACHE_KEY_MAX) {
+          const oldest = AUDIO_CACHE.keys().next().value;
+          if (oldest) AUDIO_CACHE.delete(oldest);
+        }
         // Store in IndexedDB for persistence
         idbSet(cacheKey, blob);
         return playAudioFromUrl(url);
