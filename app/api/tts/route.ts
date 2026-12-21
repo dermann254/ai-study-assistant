@@ -1,9 +1,24 @@
 import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { getVoiceEntryOrOther, supportsEdgeTTS } from "@/src/config/voices";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
+
+// Get client IP from headers for rate limiting
+function getClientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded && forwarded !== "") {
+    return forwarded.split(",")[0].trim();
+  }
+  const realIp = request.headers.get("x-real-ip");
+  if (realIp && realIp !== "") {
+    return realIp;
+  }
+  // Fallback: Next.js request IP may be available in some setups
+  return "unknown";
+}
 
 const EDGE_VOICE_MAP: Record<string, { female: string; male: string }> = {
   "de-DE": { female: "de-DE-KatjaNeural", male: "de-DE-ConradNeural" },
@@ -56,6 +71,12 @@ async function synthesizeEdgeMp3(
 export async function POST(request: Request) {
   if (!originAllowed(request)) {
     return apiError(403, "bad_origin", "This app does not accept requests from that page.");
+  }
+  // Rate limit: 30 TTS requests per minute per IP
+  const ip = getClientIp(request);
+  const rl = checkRateLimit(`tts:${ip}`, 30, 60 * 1000);
+  if (!rl.allowed) {
+    return apiError(429, "rate_limited", "Too many requests. Try again later.", true);
   }
   const body = await readJson(request);
   if (!body.ok) {

@@ -1,7 +1,20 @@
 export const runtime = "nodejs";
 
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { nvidiaJsonCompletion, extractJsonFromReply } from "@/lib/nvidia";
+
+function getClientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded && forwarded !== "") {
+    return forwarded.split(",")[0].trim();
+  }
+  const realIp = request.headers.get("x-real-ip");
+  if (realIp && realIp !== "") {
+    return realIp;
+  }
+  return "unknown";
+}
 
 interface LiveExamSession {
   id: string;
@@ -42,6 +55,15 @@ function stripHtml(html: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  // Rate limit: 10 live-date requests per minute per IP (calls external AI)
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`live-dates:${ip}`, 10, 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests. Try again later." },
+      { status: 429 },
+    );
+  }
   try {
     const body = await req.json();
     const examBodyId = typeof body.examBodyId === "string" ? body.examBodyId.trim() : "";
