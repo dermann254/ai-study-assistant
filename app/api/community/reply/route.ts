@@ -6,6 +6,30 @@ import { nvidiaJsonCompletion } from "@/lib/nvidia";
 
 export const runtime = "nodejs";
 
+function sanitizeReplyText(text: string): string {
+  let cleaned = text.trim();
+  // If it looks like a JSON object, try to extract the first string value
+  if (cleaned.startsWith("{") && cleaned.endsWith("}")) {
+    try {
+      const obj = JSON.parse(cleaned);
+      const values = Object.values(obj);
+      const firstStr = values.find((v) => typeof v === "string");
+      if (firstStr) {
+        cleaned = firstStr as string;
+      } else {
+        // Strip braces and quotes manually
+        cleaned = cleaned.replace(/^\{/, "").replace(/\}$/, "").replace(/^"|"$/g, "").trim();
+      }
+    } catch {
+      // Not valid JSON — strip braces and quotes manually
+      cleaned = cleaned.replace(/^\{/, "").replace(/\}$/, "").replace(/^"|"$/g, "").trim();
+    }
+  }
+  // Strip surrounding quotes
+  cleaned = cleaned.replace(/^"|"$/g, "").trim();
+  return cleaned;
+}
+
 interface ReplyBody {
   message: string;
   targetLanguage: string;
@@ -62,6 +86,33 @@ export async function POST(request: Request) {
       parsed = { reply: raw };
     }
 
+    // Extract reply text cleanly — handle empty-key JSON objects like {"": "..."}
+    let replyText = "";
+    if (parsed && typeof parsed === "object") {
+      replyText =
+        parsed.reply ||
+        parsed.spoken_reply ||
+        parsed.spokenReply ||
+        parsed.message ||
+        parsed.text ||
+        "";
+      // If none of the known keys exist, take the first string value
+      if (!replyText) {
+        const values = Object.values(parsed);
+        const firstStr = values.find((v) => typeof v === "string");
+        if (firstStr) replyText = firstStr as string;
+      }
+    }
+    if (!replyText || typeof replyText !== "string") {
+      replyText = raw;
+    }
+
+    // Strip surrounding JSON braces/quotes if Nemotron returned a raw JSON object
+    replyText = sanitizeReplyText(replyText);
+
+    // Ensure sender name is always populated
+    const senderName = `AI Study Partner`;
+
     // Save the user message to community posts
     const user = await getCurrentUser();
     const userId = user?.id ?? `guest_${Date.now()}`;
@@ -78,7 +129,6 @@ export async function POST(request: Request) {
     });
 
     // Save the AI reply
-    const replyText = parsed.reply || parsed.spoken_reply || raw;
     if (replyText && replyText.trim()) {
       await dbInsert("community_posts", {
         id: `msg_ai_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -94,6 +144,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true,
       reply: replyText || "",
+      senderName,
     });
   } catch (error) {
     console.error("[community/reply] failed:", error);

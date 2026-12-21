@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LoaderCircle, Send, ShieldCheck, Plus, Play, MessageCircle, BookOpen, Users, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useLanguageContext } from "@/lib/language-context";
@@ -10,6 +10,44 @@ interface Message {
   displayName: string;
   body: string;
   createdAt: string;
+}
+
+// Deduplicate messages by id and collapse identical consecutive {sender, body} within 3s
+function dedupeMessages(msgs: Message[]): Message[] {
+  const seen = new Set<string>();
+  const result: Message[] = [];
+  for (const m of msgs) {
+    if (seen.has(m.id)) continue;
+    seen.add(m.id);
+    // Collapse identical consecutive sender+body within 3 seconds
+    const last = result[result.length - 1];
+    if (
+      last &&
+      last.displayName === m.displayName &&
+      last.body === m.body &&
+      Math.abs(new Date(m.createdAt).getTime() - new Date(last.createdAt).getTime()) < 3000
+    ) {
+      continue;
+    }
+    result.push(m);
+  }
+  return result;
+}
+
+function sanitizeReplyText(text: string): string {
+  let cleaned = text.trim();
+  if (cleaned.startsWith("{") && cleaned.endsWith("}")) {
+    try {
+      const obj = JSON.parse(cleaned);
+      const values = Object.values(obj);
+      const firstStr = values.find((v) => typeof v === "string");
+      if (firstStr) cleaned = firstStr as string;
+    } catch {
+      cleaned = cleaned.replace(/^\{/, "").replace(/\}$/, "").replace(/^"|"$/g, "").trim();
+    }
+  }
+  cleaned = cleaned.replace(/^"|"$/g, "").trim();
+  return cleaned;
 }
 
 interface Learner {
@@ -264,6 +302,12 @@ export function CommunityClient() {
   const [soloAnswer, setSoloAnswer] = useState("");
   const [soloResult, setSoloResult] = useState<string | null>(null);
 
+  // Auto-scroll ref for chat feed
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length]);
+
   const load = useCallback(async () => {
     const [msgRes, learnerRes, deckRes, quizRes] = await Promise.all([
       fetch(`/api/community/messages?room=${encodeURIComponent(room)}`, { cache: "no-store" }),
@@ -273,7 +317,8 @@ export function CommunityClient() {
     ]);
     if (msgRes.ok) {
       const json = await msgRes.json();
-      setMessages(Array.isArray(json?.messages) ? json.messages : []);
+      const raw = Array.isArray(json?.messages) ? json.messages : [];
+      setMessages(dedupeMessages(raw));
     }
     if (learnerRes.ok) {
       const json = await learnerRes.json();
@@ -308,9 +353,12 @@ export function CommunityClient() {
     return () => clearInterval(timer);
   }, [quiz.session]);
 
-  // Seed starter messages if none exist
+  // Seed starter messages if none exist — guarded against React Strict Mode double-mount
+  const seededRef = useRef(false);
   useEffect(() => {
+    if (seededRef.current) return;
     if (messages.length === 0 && starters.length > 0) {
+      seededRef.current = true;
       const seed = async () => {
         for (const starter of starters.slice(0, 2)) {
           await fetch("/api/community/messages", {
@@ -364,7 +412,7 @@ export function CommunityClient() {
       body: messageText,
       createdAt: new Date().toISOString(),
     };
-    setMessages((prev) => [...prev, optimisticMsg]);
+    setMessages((prev) => dedupeMessages([...prev, optimisticMsg]));
     setText("");
 
     try {
@@ -388,15 +436,18 @@ export function CommunityClient() {
 
       if (replyRes.ok) {
         const replyJson = await replyRes.json();
-        if (replyJson.reply) {
+        const rawReply = replyJson.reply || "";
+        const cleanReply = sanitizeReplyText(rawReply);
+        const senderName = replyJson.senderName || "AI Study Partner";
+        if (cleanReply) {
           // Optimistic: append AI reply immediately
           const aiMsg: Message = {
             id: `ai_${Date.now()}`,
-            displayName: "AI Study Partner",
-            body: replyJson.reply,
+            displayName: senderName,
+            body: cleanReply,
             createdAt: new Date().toISOString(),
           };
-          setMessages((prev) => [...prev, aiMsg]);
+          setMessages((prev) => dedupeMessages([...prev, aiMsg]));
         }
       }
 
@@ -404,7 +455,7 @@ export function CommunityClient() {
     } catch (error) {
       setSendError(error instanceof Error ? error.message : "Failed to send message.");
       // Remove optimistic message on failure
-      setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
+      setMessages((prev) => dedupeMessages(prev.filter((m) => m.id !== optimisticId)));
       setText(messageText);
     } finally {
       setSending(false);
@@ -582,6 +633,7 @@ export function CommunityClient() {
                   <p className="mt-1 text-[0.65rem] text-ink-soft">{new Date(message.createdAt).toLocaleTimeString()}</p>
                 </div>
               ))}
+              <div ref={messagesEndRef} />
             </div>
             {translation ? <p className="border-t-2 border-ink bg-surface p-2 text-xs text-ink-soft">Translation: {translation}</p> : null}
             {checkResult ? <p className="border-t-2 border-ink bg-[var(--brand-primary)] p-2 text-xs text-[var(--brand-primary-text)]">{checkResult}</p> : null}
