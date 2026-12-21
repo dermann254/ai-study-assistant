@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, LoaderCircle, Play } from "lucide-react";
-import { speakText } from "@/lib/speech-client";
+import { speakText, unlockAudio } from "@/lib/speech-client";
 import { useLanguageContext } from "@/lib/language-context";
+import { VoiceToggle } from "@/components/VoiceToggle";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 
@@ -107,6 +108,7 @@ export function HoerenClient() {
 
   async function play() {
     if (!data?.text) return;
+    unlockAudio();
     setPlaying(true);
     try {
       await speakText({
@@ -174,6 +176,7 @@ export function HoerenClient() {
           <h1 className="font-display text-3xl uppercase leading-[0.95] tracking-tight sm:text-4xl">Listen and understand</h1>
         </div>
         <div className="flex items-center gap-2">
+          <VoiceToggle />
           <label className="text-xs font-semibold text-ink-soft">Level</label>
           <select value={level} onChange={(e) => setLevel(e.target.value)} className="rounded-full border-[1.5px] border-ink bg-surface px-3 py-1.5 text-sm min-h-[44px]">
             {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}

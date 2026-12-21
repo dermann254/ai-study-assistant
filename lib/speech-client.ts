@@ -421,6 +421,7 @@ export async function speakText({
   const entry = getVoiceEntryOrOther(langRef.code);
   let fallbackLocale =
     langRef.code === "other" && langRef.locale ? langRef.locale : entry.browserLocale || getBrowserLocale(langRef.code);
+  let audioBlocked = false;
 
   try {
     const response = await fetch("/api/tts", {
@@ -440,7 +441,8 @@ export async function speakText({
       if (!data?.fallback && typeof data?.audio === "string" && data.audio) {
         const started = await playWav(data.audio, { rate, onEnd });
         if (started) return "magpie";
-        console.error("[tts] Browser blocked audio playback; trying speechSynthesis fallback.");
+        audioBlocked = true;
+        console.warn("[tts] Browser blocked audio playback; trying speechSynthesis fallback.");
       }
     } else {
       console.error(`[tts] /api/tts returned HTTP ${response.status}; using speechSynthesis fallback.`);
@@ -449,13 +451,20 @@ export async function speakText({
     console.error(`[tts] Request failed (${error instanceof Error ? error.name : "unknown"}); using speechSynthesis fallback.`);
   }
 
-  const outcome = await speakInBrowser(trimmed, fallbackLocale, { rate, onEnd, gender: gender ?? null });
-  if (outcome !== "started") {
-    console.error(
-      `[tts] speechSynthesis could not speak ${fallbackLocale}. Check that a voice for this locale is installed.`,
-    );
+  // Fall back to browser speechSynthesis when offline, or when browser blocked audio playback
+  const shouldFallback = typeof navigator === "undefined" || !navigator.onLine || audioBlocked;
+  if (shouldFallback) {
+    const outcome = await speakInBrowser(trimmed, fallbackLocale, { rate, onEnd, gender: gender ?? null });
+    if (outcome !== "started") {
+      console.error(
+        `[tts] speechSynthesis could not speak ${fallbackLocale}. Check that a voice for this locale is installed.`,
+      );
+    }
+    return outcome === "started" ? "browser" : "none";
   }
-  return outcome === "started" ? "browser" : "none";
+  // Online: do not fall back to robotic browser voices
+  onEnd?.();
+  return "none";
 }
 
 /**

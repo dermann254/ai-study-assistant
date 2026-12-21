@@ -3,25 +3,28 @@
 import { useState } from "react";
 import { LoaderCircle, Volume2 } from "lucide-react";
 import { useLanguageContext } from "@/lib/language-context";
-import { speakText } from "@/lib/speech-client";
-
-const SAMPLE_FIX = "Gestern bin ich ins Kino gegangen.";
-const SAMPLE_LANGUAGE = { code: "de", name: "German", locale: "de-DE" };
+import { getLanguage } from "@/lib/languages";
+import { playNativeSpeech } from "@/lib/speak";
 
 /** "Hear it aloud" button for the hero sample correction. Uses the selected assistant voice gender. */
 export function HearItButton() {
-  const { voiceGender } = useLanguageContext();
+  const { languageCode, voiceGender, resolveLanguage } = useLanguageContext();
   const [busy, setBusy] = useState(false);
+
+  const resolved = resolveLanguage();
+  const preset = getLanguage(resolved.code) ?? getLanguage(languageCode);
+  const sample = preset?.heroSample;
+  const text = sample?.correctPhrase ?? "Gestern bin ich ins Kino gegangen.";
+  const langRef = { code: preset?.code ?? "de", name: preset?.name ?? "German", locale: preset?.locale ?? "de-DE" };
 
   async function hear() {
     if (busy) return;
     setBusy(true);
     try {
-      await speakText({
-        text: SAMPLE_FIX,
-        language: SAMPLE_LANGUAGE,
-        gender: voiceGender,
-        onEnd: () => setBusy(false),
+      await playNativeSpeech({
+        text,
+        languageCode: langRef.code,
+        voiceGender,
       });
     } finally {
       setBusy(false);
