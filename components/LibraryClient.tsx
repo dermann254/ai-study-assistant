@@ -107,6 +107,19 @@ function isUserUpload(source: SourceSummary): boolean {
   return source.scope === "user" && Boolean(source.file);
 }
 
+/** Resolve the language code of a book, falling back to the selected target language. */
+function languageCodeForSource(source: SourceSummary, fallbackCode: string): string {
+  if (source.languageCode) return source.languageCode;
+  const name =
+    source.targetLanguage ??
+    source.badges?.find((badge) => LANGUAGES.some((item) => item.name.toLowerCase() === badge.toLowerCase()));
+  if (name) {
+    const match = LANGUAGES.find((item) => item.name.toLowerCase() === name.toLowerCase());
+    if (match) return match.code;
+  }
+  return fallbackCode;
+}
+
 async function downloadUserFile(key: string): Promise<void> {
   const res = await fetch(`/api/download?key=${encodeURIComponent(key)}`);
   if (!res.ok) return;
@@ -212,7 +225,10 @@ export function LibraryClient({ configured }: { configured: boolean }) {
   }
 
   async function finishDownload(blob: Blob, book: OpenCoursebook): Promise<void> {
-    const lang = LANGUAGES.find((l) => l.code === book.language.toLowerCase().slice(0, 2)) ?? LANGUAGES[0];
+    const lang =
+      LANGUAGES.find((l) => l.name.toLowerCase() === book.language.toLowerCase()) ??
+      LANGUAGES.find((l) => l.code === book.language.toLowerCase().slice(0, 2)) ??
+      LANGUAGES[0];
     await saveBookOffline(
       {
         id: `open_${book.id}`,
@@ -427,19 +443,29 @@ export function LibraryClient({ configured }: { configured: boolean }) {
 
   async function downloadForOffline(source: SourceSummary): Promise<void> {
     const bookId = source.id;
-    const r2Url = `/api/materials/file?id=${encodeURIComponent(source.file ?? source.id)}&download=1`;
     setOfflineDownloadProgress((prev) => ({ ...prev, [bookId]: 0 }));
     try {
+      let sourceUrl: string;
+      if (isUserUpload(source)) {
+        // User uploads live in private storage; get a signed URL first.
+        const res = await fetch(`/api/download?key=${encodeURIComponent(source.file!)}`);
+        if (!res.ok) throw new Error("Could not get the download link for this file.");
+        const json = (await res.json()) as { url?: string };
+        if (!json.url) throw new Error("Could not get the download link for this file.");
+        sourceUrl = json.url;
+      } else {
+        sourceUrl = `/api/materials/file?id=${encodeURIComponent(source.file ?? source.id)}&download=1`;
+      }
       const record = await saveBookOffline(
         {
           id: bookId,
           title: source.title,
-          languageCode: source.languageCode ?? "de",
+          languageCode: languageCodeForSource(source, language.languageCode),
           level: source.level ?? "B1",
           source: "r2",
           pageCount: source.pageCount,
         },
-        r2Url,
+        sourceUrl,
         (percent) => {
           setOfflineDownloadProgress((prev) => ({ ...prev, [bookId]: percent }));
         },
@@ -661,9 +687,9 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       {storageUsage ? (
         <div className="mt-4 rounded-2xl border-[1.5px] border-ink bg-surface p-4 text-sm">
           <p className="font-semibold">Offline Library: {storageUsage.usedMB} MB used on device</p>
-          {offlineBooks.length > 0 ? (
+          {offlineBooks.filter((book) => book.languageCode === language.languageCode).length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-2">
-              {offlineBooks.map((book) => (
+              {offlineBooks.filter((book) => book.languageCode === language.languageCode).map((book) => (
                 <span key={book.id} className="text-xs bg-canvas px-2 py-1 rounded-lg border border-ink">
                   {book.title} ({(book.sizeBytes / 1024 / 1024).toFixed(1)} MB)
                   <button

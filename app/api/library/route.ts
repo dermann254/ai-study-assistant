@@ -4,10 +4,12 @@ import { getCurrentUser } from "@/lib/auth";
 import { getTopic, searchLibrary } from "@/lib/library";
 import { listMaterialSources, materialTopics } from "@/lib/materials-store";
 import { OPEN_COURSEBOOKS } from "@/src/config/openCoursebooks";
-import { languageRefFromCode } from "@/lib/languages";
+import { languageRefFromCode, LANGUAGES } from "@/lib/languages";
 import type { LibraryResponse, TopicSummary } from "@/lib/types";
 
 function openCoursebookToSource(book: (typeof OPEN_COURSEBOOKS)[number]): any {
+  const languageCode =
+    LANGUAGES.find((item) => item.name.toLowerCase() === book.language.toLowerCase())?.code ?? null;
   return {
     id: "open_" + book.id,
     title: book.title,
@@ -25,6 +27,7 @@ function openCoursebookToSource(book: (typeof OPEN_COURSEBOOKS)[number]): any {
     cover: null,
     sizeBytes: undefined,
     targetLanguage: book.language,
+    languageCode,
     scope: "open",
     filePath: undefined,
     audioFolderPath: undefined,
