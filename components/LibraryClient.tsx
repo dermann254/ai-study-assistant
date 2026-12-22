@@ -163,11 +163,14 @@ export function LibraryClient({ configured }: { configured: boolean }) {
   const [discoverAll, setDiscoverAll] = useState(false);
   const [includeAudio, setIncludeAudio] = useState(false);
   const [downloadJob, setDownloadJob] = useState<DownloadJob | null>(null);
-  const [downloadProgress, setDownloadProgress] = useState<string>("");
-  const [downloadPercent, setDownloadPercent] = useState<number>(0);
-  const [downloadComplete, setDownloadComplete] = useState<boolean>(false);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
-  const [completedBookId, setCompletedBookId] = useState<string | null>(null);
+  type DownloadStatus = "idle" | "downloading" | "generating" | "done" | "error" | "blocked";
+  const [downloadState, setDownloadState] = useState<{
+    status: DownloadStatus;
+    book: OpenCoursebook | null;
+    progress: number;
+    message: string;
+    error: string | null;
+  }>({ status: "idle", book: null, progress: 0, message: "", error: null });
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [topics, setTopics] = useState<TopicSummary[]>([]);
   const [query, setQuery] = useState("");
@@ -208,19 +211,36 @@ export function LibraryClient({ configured }: { configured: boolean }) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  async function startDownload(book: OpenCoursebook): Promise<void> {
-    setDownloadError(null);
-    setDownloadComplete(false);
-    setCompletedBookId(null);
-    setDownloadProgress("Downloading coursebook PDF...");
-    setDownloadPercent(0);
+  async function finishDownload(blob: Blob, book: OpenCoursebook): Promise<void> {
+    const lang = LANGUAGES.find((l) => l.code === book.language.toLowerCase().slice(0, 2)) ?? LANGUAGES[0];
+    await saveBookOffline(
+      {
+        id: `open_${book.id}`,
+        title: book.title,
+        languageCode: lang.code,
+        level: book.cefrLevel,
+        source: "local",
+        pageCount: 0,
+      },
+      blob,
+    );
+    triggerBrowserDownloadBlob(blob, book.fileName);
+    setDownloadState({ status: "done", book, progress: 100, message: "✓ Saved to Library & Downloads", error: null });
+  }
 
+  async function startDownload(book: OpenCoursebook): Promise<void> {
+    setDownloadState({ status: "downloading", book, progress: 0, message: "Downloading coursebook PDF…", error: null });
     try {
       const res = await fetch(`/api/books/discover/proxy?id=${encodeURIComponent(book.id)}`, {
         cache: "no-store",
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
+        if (json?.available === false) {
+          // External host blocked — offer instant AI coursebook or open mirror
+          setDownloadState({ status: "blocked", book, progress: 0, message: "External source blocked direct download", error: null });
+          return;
+        }
         throw new Error(json?.error ?? "Failed to fetch from source");
       }
 
@@ -239,46 +259,42 @@ export function LibraryClient({ configured }: { configured: boolean }) {
           received += value.length;
           if (total > 0) {
             const percent = Math.round((received / total) * 100);
-            setDownloadPercent(percent);
-            const mbReceived = (received / 1024 / 1024).toFixed(1);
-            const mbTotal = (total / 1024 / 1024).toFixed(1);
-            setDownloadProgress(`Downloading: ${mbReceived} MB / ${mbTotal} MB (${percent}%)`);
+            setDownloadState((prev) => ({ ...prev, progress: percent, message: `Downloading: ${((received / 1024 / 1024).toFixed(1))} MB / ${((total / 1024 / 1024).toFixed(1))} MB (${percent}%)` }));
           } else {
-            const mbReceived = (received / 1024 / 1024).toFixed(1);
-            setDownloadProgress(`Downloading: ${mbReceived} MB`);
+            setDownloadState((prev) => ({ ...prev, message: `Downloading: ${((received / 1024 / 1024).toFixed(1))} MB` }));
           }
         }
       }
 
-      const blob = new Blob(chunks, { type: "application/pdf" });
-      setDownloadProgress("Classifying chapters...");
-      setDownloadPercent(100);
-
-      // Save to IndexedDB (offline library)
-      const lang = LANGUAGES.find((l) => l.code === book.language.toLowerCase().slice(0, 2)) ?? LANGUAGES[0];
-      await saveBookOffline(
-        {
-          id: `open_${book.id}`,
-          title: book.title,
-          languageCode: lang.code,
-          level: book.cefrLevel,
-          source: "local",
-          pageCount: 0,
-        },
-        blob,
-      );
-
-      // Trigger browser download to device
-      triggerBrowserDownloadBlob(blob, book.fileName);
-
-      setDownloadComplete(true);
-      setCompletedBookId(book.id);
-      setDownloadProgress("✓ Saved to Library & Downloads");
-      setDownloadPercent(100);
+      const blob = new Blob(chunks as BlobPart[], { type: "application/pdf" });
+      setDownloadState((prev) => ({ ...prev, progress: 100, message: "Classifying chapters…" }));
+      await finishDownload(blob, book);
     } catch (error) {
-      setDownloadError(error instanceof Error ? error.message : "Download failed");
-      setDownloadProgress("");
-      setDownloadPercent(0);
+      setDownloadState({ status: "error", book, progress: 0, message: "", error: error instanceof Error ? error.message : "Download failed" });
+    }
+  }
+
+  async function generateInstantCoursebook(book: OpenCoursebook): Promise<void> {
+    setDownloadState({ status: "generating", book, progress: 0, message: "Generating instant coursebook…", error: null });
+    try {
+      const res = await fetch("/api/books/discover/generate-instant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: book.id,
+          title: book.title,
+          language: book.language,
+          cefrLevel: book.cefrLevel,
+        }),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json?.error ?? "Instant coursebook generation failed");
+      }
+      const blob = await res.blob();
+      await finishDownload(blob, book);
+    } catch (error) {
+      setDownloadState({ status: "error", book, progress: 0, message: "", error: error instanceof Error ? error.message : "Instant coursebook generation failed" });
     }
   }
 
@@ -826,9 +842,49 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                         <p className="text-xs text-ink-soft">{book.language} · {book.cefrLevel} · {book.license}</p>
                       </div>
                       <div className="flex flex-col items-end gap-2">
-                        {downloadComplete && completedBookId === book.id ? (
+                        {downloadState.book?.id === book.id && downloadState.status === "blocked" ? (
                           <>
-                            <span className="text-xs font-bold text-mint-deep">✓ Saved to Library & Downloads</span>
+                            <span className="text-xs font-medium text-coral-deep">External source blocked direct download</span>
+                            {book.language === "Japanese" && (
+                              <span className="text-xs text-orange-600 mt-1">⚠ Japanese text may render as blank boxes (no CJK font embedded).</span>
+                            )}
+                            <div className="flex flex-col gap-1 mt-1">
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={() => generateInstantCoursebook(book)}
+                              >
+                                ✨ Generate Instant AI Coursebook
+                              </button>
+                              <a
+                                href={book.infoUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-outline btn-sm"
+                              >
+                                Open Source Mirror ↗
+                              </a>
+                            </div>
+                          </>
+                        ) : downloadState.book?.id === book.id && downloadState.status === "generating" ? (
+                          <>
+                            <span className="text-xs font-medium text-ink-soft">{downloadState.message}</span>
+                            {downloadState.error ? (
+                              <>
+                                <span className="text-xs font-medium text-coral-deep">{downloadState.error}</span>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline btn-sm mt-2"
+                                  onClick={() => generateInstantCoursebook(book)}
+                                >
+                                  Try Again
+                                </button>
+                              </>
+                            ) : null}
+                          </>
+                        ) : downloadState.book?.id === book.id && downloadState.status === "done" ? (
+                          <>
+                            <span className="text-xs font-bold text-mint-deep">{downloadState.message}</span>
                             <button
                               type="button"
                               className="btn btn-primary btn-sm"
@@ -837,9 +893,9 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                               Open Book →
                             </button>
                           </>
-                        ) : downloadError && !downloadComplete ? (
+                        ) : downloadState.book?.id === book.id && downloadState.status === "error" ? (
                           <>
-                            <span className="text-xs font-medium text-coral-deep">{downloadError}</span>
+                            <span className="text-xs font-medium text-coral-deep">{downloadState.error}</span>
                             <button
                               type="button"
                               className="btn btn-secondary btn-sm"
@@ -848,11 +904,11 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Retry
                             </button>
                           </>
-                        ) : downloadProgress && !downloadComplete ? (
+                        ) : downloadState.book?.id === book.id && downloadState.status === "downloading" ? (
                           <>
-                            <span className="text-xs font-medium text-ink-soft">{downloadProgress}</span>
+                            <span className="text-xs font-medium text-ink-soft">{downloadState.message}</span>
                             <div className="w-48 h-1.5 bg-surface rounded-full overflow-hidden mt-1">
-                              <div className="h-full bg-[var(--brand-primary)] transition-all duration-300" style={{ width: `${downloadPercent}%` }} />
+                              <div className="h-full bg-[var(--brand-primary)] transition-all duration-300" style={{ width: `${downloadState.progress}%` }} />
                             </div>
                           </>
                         ) : (

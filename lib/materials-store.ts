@@ -95,7 +95,7 @@ function sourceToLibrarySource(source: any): LibrarySource {
     sizeBytes: source.sizeBytes ? Number(source.sizeBytes) : undefined,
     filePath: url || path.join(BUILTIN_ROOT, fileName),
     scope: "builtin",
-    targetLanguage: "en",
+    targetLanguage: "German",
     seriesName: String(source.title).split("·")[0].trim() || String(source.title),
     category,
   };
@@ -145,7 +145,7 @@ function userSourceFromRow(row: any): LibrarySource {
     topics: [],
     pageCount: 1,
     file: String(row.key),
-    section: null,
+    section: undefined,
     sublevel: null,
     order: undefined,
     badges: [],
@@ -154,7 +154,7 @@ function userSourceFromRow(row: any): LibrarySource {
     sizeBytes: Number.isFinite(Number(row.size_bytes)) ? Number(row.size_bytes) : undefined,
     filePath: undefined,
     scope: "user",
-    targetLanguage: row.target_language ? String(row.target_language) : null,
+    targetLanguage: row.target_language ? String(row.target_language) : undefined,
     languageCode: row.language_code ? String(row.language_code) : null,
     cefrLevel: row.cefr_level ? String(row.cefr_level) : null,
     seriesName: undefined,
@@ -183,10 +183,9 @@ export async function listMaterialSources(userId: string | null, languageCode: s
     result = [...result, ...(await listUserMaterials(userId))];
   }
 
-  if (!showAll && languageCode) {
+      if (!showAll && languageCode) {
     const languageName = languageRefFromCode(languageCode).name;
     result = result.filter((source: LibrarySource) => {
-      if (source.scope === "builtin") return true;
       if (source.languageCode) return source.languageCode === languageCode;
       return source.targetLanguage === languageName || !source.targetLanguage;
     });

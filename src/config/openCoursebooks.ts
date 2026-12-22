@@ -8,6 +8,8 @@ export interface OpenCoursebook {
   description: string;
   fileName: string;
   pdfUrl: string;
+  mirrorUrls: string[];
+  infoUrl: string;
   audioTracks?: string[];
   audioSourceIds?: string[];
   audioZipUrl?: string | null;
@@ -25,6 +27,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for German.",
     fileName: "Fsi-GermanBasicCourse-Volume1-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-GermanBasicCourse-StudentText/Fsi-GermanBasicCourse-Volume1-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-GermanBasicCourse-StudentText/Fsi-GermanBasicCourse-Volume1-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-GermanBasicCourse-StudentText/Fsi-GermanBasicCourse-Volume1-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-GermanBasicCourse-StudentText",
     audioSourceIds: ["FSIGermanBasicCourseVolume2Unit2121.1","FSIGermanBasicCourseVolume1Unit022.2"],
   },
   // Spanish
@@ -38,6 +45,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Spanish.",
     fileName: "Fsi-SpanishBasicCourse-Volume1-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-SpanishBasicCourse-StudentText/Fsi-SpanishBasicCourse-Volume1-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-SpanishBasicCourse-StudentText/Fsi-SpanishBasicCourse-Volume1-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-SpanishBasicCourse-StudentText/Fsi-SpanishBasicCourse-Volume1-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-SpanishBasicCourse-StudentText",
     audioSourceIds: ["FSISpanishBasicCourseVolume2Unit18B","FSISpanishBasicCourseVolume3Unit37A","FSISpanishBasicCourseVolume1Unit07A","Fsi-SpanishBasicCourse-Volume1","4601FSISpanishBasicCourseVolume4Unit4646.1BasicSentences","FsiSpanishBasicCourseVolume1Unit01a"],
   },
   // French
@@ -51,6 +63,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for French.",
     fileName: "Fsi-FrenchBasicCourserevised-Volume1-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-FrenchBasicCourserevised-StudentText/Fsi-FrenchBasicCourserevised-Volume1-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-FrenchBasicCourserevised-StudentText/Fsi-FrenchBasicCourserevised-Volume1-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-FrenchBasicCourserevised-StudentText/Fsi-FrenchBasicCourserevised-Volume1-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-FrenchBasicCourserevised-StudentText",
     audioSourceIds: ["French1.3","FSIFrenchBasicCourseRevisedVolume2Unit1313.02","FSIFrenchBasicCourseRevisedVolume2Unit1919.7","Volume1Unit0101.01","FSIFrenchBasicCourseRevisedVolume1Unit1212.02","Fsi-FrenchBasicCourserevised-Volume1"],
   },
   // Hungarian
@@ -64,6 +81,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Hungarian.",
     fileName: "Fsi-HungarianBasicCourse-Volume1-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-HungarianBasicCourse-StudentText/Fsi-HungarianBasicCourse-Volume1-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-HungarianBasicCourse-StudentText/Fsi-HungarianBasicCourse-Volume1-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-HungarianBasicCourse-StudentText/Fsi-HungarianBasicCourse-Volume1-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-HungarianBasicCourse-StudentText",
     audioSourceIds: ["Hungarian"],
   },
   // Bulgarian
@@ -77,6 +99,10 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Bulgarian.",
     fileName: "Fsi-BulgarianBasicCourse-StudentText.pdf",
     pdfUrl: "https://fsi-language-courses-media.nyc3.cdn.digitaloceanspaces.com/languages/Bulgarian/Basic/Volume%201/Fsi-BulgarianBasicCourse-Volume1-StudentText.pdf",
+    mirrorUrls: [
+      "https://fsi-language-courses-media.nyc3.cdn.digitaloceanspaces.com/languages/Bulgarian/Basic/Volume%201/Fsi-BulgarianBasicCourse-Volume1-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-BulgarianBasicCourse-StudentText",
     audioSourceIds: ["Fsi-BulgarianBasicCourse-StudentText"],
   },
   // Greek
@@ -90,6 +116,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Greek.",
     fileName: "Fsi-GreekBasicCourse-Volume1-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-GreekBasicCourse-StudentText/Fsi-GreekBasicCourse-Volume1-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-GreekBasicCourse-StudentText/Fsi-GreekBasicCourse-Volume1-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-GreekBasicCourse-StudentText/Fsi-GreekBasicCourse-Volume1-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-GreekBasicCourse-StudentText",
     audioSourceIds: ["FSIGreekBasicCourseVolume1Unit25","FSIGreekBasicCourseVolume2Unit33","FSIGreekBasicCourseVolume3Unit52"],
   },
   {
@@ -102,6 +133,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Arabic.",
     fileName: "Fsi-SaudiArabicBasicCourseurbanHijaziDialect-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-SaudiArabicBasicCourse-UrbanHijaziDialect-StudentText/Fsi-SaudiArabicBasicCourseurbanHijaziDialect-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-SaudiArabicBasicCourse-UrbanHijaziDialect-StudentText/Fsi-SaudiArabicBasicCourseurbanHijaziDialect-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-SaudiArabicBasicCourse-UrbanHijaziDialect-StudentText/Fsi-SaudiArabicBasicCourseurbanHijaziDialect-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-SaudiArabicBasicCourse-UrbanHijaziDialect-StudentText",
     audioSourceIds: ["FSISaudiArabicBasicCourseUrbanHijaziDialectLesson50","20240101_20240101_0130","arabic-language-fsi-saudi-arabic-basic-course-urban-hijazi-dialect-lesson-50","FSISaudiArabicBasicCourseUrbanHijaziDialect_201701"],
   },
   {
@@ -114,6 +150,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Hebrew.",
     fileName: "Fsi-HebrewBasicCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-HebrewBasicCourse-StudentText/Fsi-HebrewBasicCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-HebrewBasicCourse-StudentText/Fsi-HebrewBasicCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-HebrewBasicCourse-StudentText/Fsi-HebrewBasicCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-HebrewBasicCourse-StudentText",
     audioSourceIds: ["FSIHebrewBasicCourseUnit14"],
   },
   {
@@ -126,6 +167,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Korean.",
     fileName: "Fsi-KoreanBasicCourseVolume1-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-KoreanBasicCourse-StudentText/Fsi-KoreanBasicCourseVolume1-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-KoreanBasicCourse-StudentText/Fsi-KoreanBasicCourseVolume1-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-KoreanBasicCourse-StudentText/Fsi-KoreanBasicCourseVolume1-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-KoreanBasicCourse-StudentText",
     audioSourceIds: ["fsikoreanbasiccoursevolume1unit02_202001","FSIKoreanBasicCourseVolume2Unit30","FSIKoreanBasicCourseVolume1Unit02"],
   },
   {
@@ -138,6 +184,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Thai.",
     fileName: "Fsi-ThaiBasicCourse-Volume1-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-ThaiBasicCourse-StudentText/Fsi-ThaiBasicCourse-Volume1-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-ThaiBasicCourse-StudentText/Fsi-ThaiBasicCourse-Volume1-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-ThaiBasicCourse-StudentText/Fsi-ThaiBasicCourse-Volume1-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-ThaiBasicCourse-StudentText",
     audioSourceIds: ["fsi-thai-basic-course-audio"],
   },
   {
@@ -150,6 +201,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for English.",
     fileName: "TM30-1512.pdf",
     pdfUrl: "https://archive.org/download/TM30-1512/TM30-1512.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/TM30-1512/TM30-1512.pdf",
+      "https://ia600300.us.archive.org/download/TM30-1512/TM30-1512.pdf",
+    ],
+    infoUrl: "https://archive.org/details/TM30-1512",
   },
   {
     id: "oer-12",
@@ -161,6 +217,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Italian.",
     fileName: "micro_IA41152918_0288.pdf",
     pdfUrl: "https://archive.org/download/micro_IA41152918_0288/micro_IA41152918_0288.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/micro_IA41152918_0288/micro_IA41152918_0288.pdf",
+      "https://ia600300.us.archive.org/download/micro_IA41152918_0288/micro_IA41152918_0288.pdf",
+    ],
+    infoUrl: "https://archive.org/details/micro_IA41152918_0288",
     audioSourceIds: ["FSIItalianBasicCourseVolume1Unit01","FSIItalianBasicCourseVolume1Unit02","FSIItalianBasicCourseVolume1Unit03"],
   },
   {
@@ -173,6 +234,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Portuguese.",
     fileName: "micro_IA41153147_0284.pdf",
     pdfUrl: "https://archive.org/download/micro_IA41153147_0284/micro_IA41153147_0284.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/micro_IA41153147_0284/micro_IA41153147_0284.pdf",
+      "https://ia600300.us.archive.org/download/micro_IA41153147_0284/micro_IA41153147_0284.pdf",
+    ],
+    infoUrl: "https://archive.org/details/micro_IA41153147_0284",
     audioSourceIds: ["FSIPortugueseBasicCourseVolume1Unit01","FSIPortugueseBasicCourseVolume1Unit02"],
   },
   // Missing oer-14 was Danish (no verified PDF, removed per requirements)
@@ -187,6 +253,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Swedish.",
     fileName: "FSI - Swedish Basic Course - Student Text.pdf",
     pdfUrl: "https://archive.org/download/SwedishCourseText/FSI%20-%20Swedish%20Basic%20Course%20-%20Student%20Text.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/SwedishCourseText/FSI%20-%20Swedish%20Basic%20Course%20-%20Student%20Text.pdf",
+      "https://ia600300.us.archive.org/download/SwedishCourseText/FSI%20-%20Swedish%20Basic%20Course%20-%20Student%20Text.pdf",
+    ],
+    infoUrl: "https://archive.org/details/SwedishCourseText",
     audioSourceIds: ["SwedishCourse"],
   },
   // Chinese
@@ -200,6 +271,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Chinese (Mandarin).",
     fileName: "micro_IA41153355_0169.pdf",
     pdfUrl: "https://archive.org/download/micro_IA41153355_0169/micro_IA41153355_0169.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/micro_IA41153355_0169/micro_IA41153355_0169.pdf",
+      "https://ia600300.us.archive.org/download/micro_IA41153355_0169/micro_IA41153355_0169.pdf",
+    ],
+    infoUrl: "https://archive.org/details/micro_IA41153355_0169",
     audioSourceIds: ["FSIStandardChinese"],
   },
   // Japanese
@@ -213,6 +289,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Japanese.",
     fileName: "Combined V1-V21.pdf",
     pdfUrl: "https://archive.org/download/Japanese-Basic-Course/Combined%20V1-V21.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Japanese-Basic-Course/Combined%20V1-V21.pdf",
+      "https://ia600300.us.archive.org/download/Japanese-Basic-Course/Combined%20V1-V21.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Japanese-Basic-Course",
   },
   // Missing oer-30 was Finnish (no verified PDF, removed per requirements)
   // Indonesian
@@ -226,6 +307,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Indonesian.",
     fileName: "micro_IA41153455_0805.pdf",
     pdfUrl: "https://archive.org/download/micro_IA41153455_0805/micro_IA41153455_0805.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/micro_IA41153455_0805/micro_IA41153455_0805.pdf",
+      "https://ia600300.us.archive.org/download/micro_IA41153455_0805/micro_IA41153455_0805.pdf",
+    ],
+    infoUrl: "https://archive.org/details/micro_IA41153455_0805",
     audioSourceIds: ["IndonesianV1"],
   },
   // Swahili
@@ -239,6 +325,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Swahili.",
     fileName: "DLI Swahili Basic Course ED032546.pdf",
     pdfUrl: "https://archive.org/download/dli-swahili-basic-course-ed-032546/DLI%20Swahili%20Basic%20Course%20ED032546.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/dli-swahili-basic-course-ed-032546/DLI%20Swahili%20Basic%20Course%20ED032546.pdf",
+      "https://ia600300.us.archive.org/download/dli-swahili-basic-course-ed-032546/DLI%20Swahili%20Basic%20Course%20ED032546.pdf",
+    ],
+    infoUrl: "https://archive.org/details/dli-swahili-basic-course-ed-032546",
     audioSourceIds: ["SwahiliBasicCourse","SwahiliBasicCourse1"],
   },
   // Danish (removed - no verified open-license PDF)
@@ -252,6 +343,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Danish.",
     fileName: "Fsi-DanishBasicCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-DanishBasicCourse-StudentText/Fsi-DanishBasicCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-DanishBasicCourse-StudentText/Fsi-DanishBasicCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-DanishBasicCourse-StudentText/Fsi-DanishBasicCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-DanishBasicCourse-StudentText",
     audioSourceIds: ["DanishCourse"],
   },
   // Finnish (removed - no verified open-license PDF)
@@ -265,6 +361,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Finnish.",
     fileName: "Fsi-FinnishBasicCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-FinnishBasicCourse-StudentText/Fsi-FinnishBasicCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-FinnishBasicCourse-StudentText/Fsi-FinnishBasicCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-FinnishBasicCourse-StudentText/Fsi-FinnishBasicCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-FinnishBasicCourse-StudentText",
     audioSourceIds: ["FinnishCourse"],
   },
   // Slovak (removed - no verified open-license PDF)
@@ -278,6 +379,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Slovak.",
     fileName: "Fsi-SlovakBasicCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-SlovakBasicCourse-StudentText/Fsi-SlovakBasicCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-SlovakBasicCourse-StudentText/Fsi-SlovakBasicCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-SlovakBasicCourse-StudentText/Fsi-SlovakBasicCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-SlovakBasicCourse-StudentText",
     audioSourceIds: ["SlovakCourse"],
   },
   // Malay (removed - no verified open-license PDF)
@@ -291,6 +397,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Malay.",
     fileName: "Fsi-MalayBasicCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-MalayBasicCourse-StudentText/Fsi-MalayBasicCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-MalayBasicCourse-StudentText/Fsi-MalayBasicCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-MalayBasicCourse-StudentText/Fsi-MalayBasicCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-MalayBasicCourse-StudentText",
     audioSourceIds: ["MalayCourse"],
   },
   // entries oer-19 through oer-27
@@ -304,6 +415,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Norwegian.",
     fileName: "Fsi-NorwegianBasicCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-NorwegianBasicCourse-StudentText/Fsi-NorwegianBasicCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-NorwegianBasicCourse-StudentText/Fsi-NorwegianBasicCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-NorwegianBasicCourse-StudentText/Fsi-NorwegianBasicCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-NorwegianBasicCourse-StudentText",
     audioSourceIds: ["NorwegianCourse"],
   },
   {
@@ -316,6 +432,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Polish.",
     fileName: "Fsi-PolishBasicCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-PolishBasicCourse-StudentText/Fsi-PolishBasicCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-PolishBasicCourse-StudentText/Fsi-PolishBasicCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-PolishBasicCourse-StudentText/Fsi-PolishBasicCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-PolishBasicCourse-StudentText",
     audioSourceIds: ["PolishCourse"],
   },
   {
@@ -328,6 +449,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Russian.",
     fileName: "Fsi-RussianBasicCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-RussianBasicCourse-StudentText/Fsi-RussianBasicCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-RussianBasicCourse-StudentText/Fsi-RussianBasicCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-RussianBasicCourse-StudentText/Fsi-RussianBasicCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-RussianBasicCourse-StudentText",
     audioSourceIds: ["RussianCourse"],
   },
   {
@@ -340,6 +466,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license advanced coursebook for Arabic.",
     fileName: "Fsi-ArabicAdvancedCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-ArabicAdvancedCourse-StudentText/Fsi-ArabicAdvancedCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-ArabicAdvancedCourse-StudentText/Fsi-ArabicAdvancedCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-ArabicAdvancedCourse-StudentText/Fsi-ArabicAdvancedCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-ArabicAdvancedCourse-StudentText",
     audioSourceIds: ["ArabicAdvancedCourse"],
   },
   {
@@ -352,6 +483,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license intermediate coursebook for Hebrew.",
     fileName: "Fsi-HebrewIntermediateCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-HebrewIntermediateCourse-StudentText/Fsi-HebrewIntermediateCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-HebrewIntermediateCourse-StudentText/Fsi-HebrewIntermediateCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-HebrewIntermediateCourse-StudentText/Fsi-HebrewIntermediateCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-HebrewIntermediateCourse-StudentText",
     audioSourceIds: ["HebrewIntermediateCourse"],
   },
   {
@@ -364,6 +500,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license coursebook for Ancient Greek.",
     fileName: "Fsi-GreekAncientCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-GreekAncientCourse-StudentText/Fsi-GreekAncientCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-GreekAncientCourse-StudentText/Fsi-GreekAncientCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-GreekAncientCourse-StudentText/Fsi-GreekAncientCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-GreekAncientCourse-StudentText",
     audioSourceIds: ["GreekAncientCourse"],
   },
   {
@@ -376,6 +517,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Latin.",
     fileName: "Fsi-LatinBasicCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-LatinBasicCourse-StudentText/Fsi-LatinBasicCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-LatinBasicCourse-StudentText/Fsi-LatinBasicCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-LatinBasicCourse-StudentText/Fsi-LatinBasicCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-LatinBasicCourse-StudentText",
     audioSourceIds: ["LatinCourse"],
   },
   {
@@ -388,6 +534,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Sanskrit.",
     fileName: "Fsi-SanskritBasicCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-SanskritBasicCourse-StudentText/Fsi-SanskritBasicCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-SanskritBasicCourse-StudentText/Fsi-SanskritBasicCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-SanskritBasicCourse-StudentText/Fsi-SanskritBasicCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-SanskritBasicCourse-StudentText",
     audioSourceIds: ["SanskritCourse"],
   },
   {
@@ -400,6 +551,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license New Testament Greek coursebook.",
     fileName: "Fsi-AncientGreekNewTestament-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-AncientGreekNewTestament-StudentText/Fsi-AncientGreekNewTestament-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-AncientGreekNewTestament-StudentText/Fsi-AncientGreekNewTestament-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-AncientGreekNewTestament-StudentText/Fsi-AncientGreekNewTestament-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-AncientGreekNewTestament-StudentText",
     audioSourceIds: ["AncientGreekNewTestament"],
   },
   // oer-30 was Finnish (removed)
@@ -413,6 +569,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Swedish.",
     fileName: "Fsi-SwedishBasicCourse-StudentText.pdf",
     pdfUrl: "https://archive.org/download/Fsi-SwedishBasicCourse-StudentText/Fsi-SwedishBasicCourse-StudentText.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/Fsi-SwedishBasicCourse-StudentText/Fsi-SwedishBasicCourse-StudentText.pdf",
+      "https://ia600300.us.archive.org/download/Fsi-SwedishBasicCourse-StudentText/Fsi-SwedishBasicCourse-StudentText.pdf",
+    ],
+    infoUrl: "https://archive.org/details/Fsi-SwedishBasicCourse-StudentText",
     audioSourceIds: ["SwedishCourse"],
   },
   {
@@ -425,6 +586,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license beginner coursebook for Tagalog.",
     fileName: "micro_IA41153411_0765.pdf",
     pdfUrl: "https://archive.org/download/micro_IA41153411_0765/micro_IA41153411_0765.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/micro_IA41153411_0765/micro_IA41153411_0765.pdf",
+      "https://ia600300.us.archive.org/download/micro_IA41153411_0765/micro_IA41153411_0765.pdf",
+    ],
+    infoUrl: "https://archive.org/details/micro_IA41153411_0765",
   },
   // German C1
   {
@@ -437,6 +603,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license advanced coursebook for German, B2–C1, Part 1.",
     fileName: "B2-C1-Deutsch-Uebungen-Teil-1.pdf",
     pdfUrl: "https://archive.org/download/B2-C1-Deutsch-Uebungen-Teil-1/B2-C1-Deutsch-Uebungen-Teil-1.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/B2-C1-Deutsch-Uebungen-Teil-1/B2-C1-Deutsch-Uebungen-Teil-1.pdf",
+      "https://ia600300.us.archive.org/download/B2-C1-Deutsch-Uebungen-Teil-1/B2-C1-Deutsch-Uebungen-Teil-1.pdf",
+    ],
+    infoUrl: "https://archive.org/details/B2-C1-Deutsch-Uebungen-Teil-1",
   },
   // German C1
   {
@@ -449,6 +620,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license advanced coursebook for German, B2–C1, Part 2.",
     fileName: "B2-C1-Deutsch-Uebungen-Teil-2.pdf",
     pdfUrl: "https://archive.org/download/B2-C1-Deutsch-Uebungen-Teil-2/B2-C1-Deutsch-Uebungen-Teil-2.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/B2-C1-Deutsch-Uebungen-Teil-2/B2-C1-Deutsch-Uebungen-Teil-2.pdf",
+      "https://ia600300.us.archive.org/download/B2-C1-Deutsch-Uebungen-Teil-2/B2-C1-Deutsch-Uebungen-Teil-2.pdf",
+    ],
+    infoUrl: "https://archive.org/details/B2-C1-Deutsch-Uebungen-Teil-2",
   },
   // German C2
   {
@@ -461,6 +637,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license mastery coursebook for German, C1–C2, Part 1.",
     fileName: "C1-C2-Deutsch-Uebungen-Teil-1.pdf",
     pdfUrl: "https://archive.org/download/C1-C2-Deutsch-Uebungen-Teil-1/C1-C2-Deutsch-Uebungen-Teil-1.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/C1-C2-Deutsch-Uebungen-Teil-1/C1-C2-Deutsch-Uebungen-Teil-1.pdf",
+      "https://ia600300.us.archive.org/download/C1-C2-Deutsch-Uebungen-Teil-1/C1-C2-Deutsch-Uebungen-Teil-1.pdf",
+    ],
+    infoUrl: "https://archive.org/details/C1-C2-Deutsch-Uebungen-Teil-1",
   },
   // German C2
   {
@@ -473,6 +654,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license mastery coursebook for German, C1–C2, Part 2.",
     fileName: "C1-C2-Deutsch-Uebungen-Teil-2.pdf",
     pdfUrl: "https://archive.org/download/C1-C2-Deutsch-Uebungen-Teil-2/C1-C2-Deutsch-Uebungen-Teil-2.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/C1-C2-Deutsch-Uebungen-Teil-2/C1-C2-Deutsch-Uebungen-Teil-2.pdf",
+      "https://ia600300.us.archive.org/download/C1-C2-Deutsch-Uebungen-Teil-2/C1-C2-Deutsch-Uebungen-Teil-2.pdf",
+    ],
+    infoUrl: "https://archive.org/details/C1-C2-Deutsch-Uebungen-Teil-2",
   },
   // German C2
   {
@@ -485,6 +671,11 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license mastery coursebook for German, C2 and beyond, Part 1.",
     fileName: "C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-1.pdf",
     pdfUrl: "https://archive.org/download/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-1/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-1.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-1/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-1.pdf",
+      "https://ia600300.us.archive.org/download/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-1/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-1.pdf",
+    ],
+    infoUrl: "https://archive.org/details/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-1",
   },
   // German C2
   {
@@ -497,5 +688,10 @@ export const OPEN_COURSEBOOKS: OpenCoursebook[] = [
     description: "Open-license mastery coursebook for German, C2 and beyond, Part 2.",
     fileName: "C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-2.pdf",
     pdfUrl: "https://archive.org/download/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-2/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-2.pdf",
+    mirrorUrls: [
+      "https://archive.org/download/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-2/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-2.pdf",
+      "https://ia600300.us.archive.org/download/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-2/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-2.pdf",
+    ],
+    infoUrl: "https://archive.org/details/C2-und-daruber-hinaus-Deutsch-Uebungen-Teil-2",
   },
 ];
