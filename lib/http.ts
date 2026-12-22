@@ -21,7 +21,19 @@ export function originAllowed(request: Request): boolean {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
-  return allowed.includes(origin);
+  if (allowed.includes(origin)) return true;
+  // Allow same-origin requests so the app works on any deployment
+  // (e.g. Vercel preview/production) without needing to add every
+  // deployment URL to ALLOWED_ORIGIN.
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (host) {
+    try {
+      if (new URL(origin).hostname === host) return true;
+    } catch {
+      // ignore malformed origin
+    }
+  }
+  return false;
 }
 
 export async function readJson(request: Request): Promise<{ ok: true; data: unknown } | { ok: false }> {
