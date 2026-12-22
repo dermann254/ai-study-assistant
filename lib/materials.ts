@@ -146,7 +146,7 @@ async function loadParser(source: LibrarySource): Promise<CachedParser> {
     ensureWorker();
     const filePath = resolveMaterialPath(source);
     if (!filePath) throw new Error("The PDF file for this book was not found.");
-    const data = await fsp.readFile(filePath);
+    const data = await fsp.readFile(/*turbopackIgnore: true*/ filePath);
     const parser = new PDFParse({ data });
     let totalPages = source.pageCount || 0;
     if (!totalPages) {
@@ -368,7 +368,7 @@ export function getPdfFileInfo(sourceId: string): PdfFileInfo | null {
   const filePath = resolveMaterialPath(source);
   if (!filePath) return null;
   try {
-    const stat = fs.statSync(filePath);
+    const stat = fs.statSync(/*turbopackIgnore: true*/ filePath);
     if (!stat.isFile()) return null;
     return { source, filePath, fileName: path.basename(filePath), size: stat.size };
   } catch {
@@ -448,32 +448,10 @@ function collectAudioFiles(dir: string, base = dir): string[] {
 }
 
 function resolveAudioFolder(source: LibrarySource): string | null {
-  if (source.audioFolderPath) {
-    try {
-      if (fs.existsSync(source.audioFolderPath) && fs.statSync(source.audioFolderPath).isDirectory()) return source.audioFolderPath;
-    } catch {
-      // ignore
-    }
-  }
+  if (source.audioFolderPath) return source.audioFolderPath;
   const folderName = source.audio?.folder;
   if (!folderName || folderName.includes("/") || folderName.includes("\\")) return null;
-  const roots = [MATERIALS_DIR];
-  if (source.audioFolderPath) roots.unshift(path.dirname(source.audioFolderPath));
-  for (const root of roots) {
-    const folderPath = path.join(root, folderName);
-    try {
-      if (fs.existsSync(folderPath) && fs.statSync(folderPath).isDirectory()) return folderPath;
-    } catch {
-      // ignore
-    }
-  }
-  const folderPath = path.join(MATERIALS_DIR, folderName);
-  try {
-    if (fs.existsSync(folderPath) && fs.statSync(folderPath).isDirectory()) return folderPath;
-  } catch {
-    // ignore
-  }
-  return null;
+  return path.join(MATERIALS_DIR, folderName);
 }
 
 import audioManifest from "@/lib/audio-manifest";
