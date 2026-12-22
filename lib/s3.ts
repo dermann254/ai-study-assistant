@@ -2,10 +2,11 @@ import {
   S3Client,
   PutObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
-const BUCKET = process.env.R2_BUCKET ?? "uploads";
+export const BUCKET = process.env.R2_BUCKET ?? "uploads";
 
 export const s3 = new S3Client({
   endpoint: process.env.AWS_ENDPOINT_URL_S3,
