@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Globe, House, LoaderCircle, Menu, User, Users, Volume2, X } from "lucide-react";
 import { useLanguageContext } from "@/lib/language-context";
+import { JaVoiceStyleToggle } from "@/components/JaVoiceStyleToggle";
 import { useAuth } from "@/components/AuthProvider";
 import { AuthModal } from "@/components/AuthModal";
 import { getLanguageFlag, getPreviewSentence, LANGUAGES, PRIMARY_LANGUAGES } from "@/lib/languages";
@@ -27,7 +28,7 @@ const SUPPORTED_LANGUAGES = PRIMARY_LANGUAGES
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const { languageCode, setLanguageCode, targetConfig, voiceGender, setVoiceGender, resolveLanguage } = useLanguageContext();
+  const { languageCode, setLanguageCode, targetConfig, voiceGender, setVoiceGender, jaVoiceStyle, resolveLanguage } = useLanguageContext();
   const auth = useAuth();
   const [open, setOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -71,6 +72,7 @@ export function SiteHeader() {
         text: getPreviewSentence(language.code),
         language,
         gender: voiceGender,
+        jaVoiceStyle,
         onEnd: () => setPreviewState("idle"),
       });
       if (used === "none") setPreviewState("idle");
@@ -165,6 +167,7 @@ export function SiteHeader() {
       >
         Male
       </button>
+      <JaVoiceStyleToggle />
       <button
         type="button"
         aria-label="Test voice"

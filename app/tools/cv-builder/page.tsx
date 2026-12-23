@@ -154,7 +154,7 @@ export default function CvBuilderPage() {
     setExperienceEntries((prev) => prev.filter((e) => e.id !== id));
   }
 
-  function updateExperience(id: string, field: keyof ExperienceEntry, value: string) {
+  function updateExperience(id: string, field: keyof ExperienceEntry, value: string | boolean) {
     setExperienceEntries((prev) =>
       prev.map((e) => (e.id === id ? { ...e, [field]: value } : e)),
     );

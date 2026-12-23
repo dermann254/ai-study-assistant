@@ -428,7 +428,7 @@ export function CommunityClient() {
       const replyRes = await fetch("/api/community/reply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: messageText, targetLanguage: ref.code, cefrLevel: language.level, guestName, room }),
+        body: JSON.stringify({ message: messageText, targetLanguage: ref.code, cefrLevel: language.level, jaVoiceStyle: language.jaVoiceStyle, guestName, room }),
       });
 
       if (replyRes.ok) {

@@ -58,7 +58,7 @@ function mapNvidiaStatus(status: number): string {
 export async function chatCompletion(
   messages: Array<{ role: string; content: unknown }>,
   maxTokens = 900,
-  options: { model?: string; timeoutMs?: number } = {},
+  options: { model?: string; timeoutMs?: number; temperature?: number } = {},
 ): Promise<string> {
   const cfg = config();
   if (!cfg.apiKey) {
@@ -76,7 +76,7 @@ export async function chatCompletion(
       body: JSON.stringify({
         model: options.model || cfg.model,
         messages,
-        temperature: 0.7,
+        temperature: options.temperature ?? 0.7,
         top_p: 0.95,
         max_tokens: maxTokens,
         stream: false,

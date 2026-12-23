@@ -16,6 +16,10 @@ export const s3 = new S3Client({
     secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY ?? "",
   },
   forcePathStyle: true,
+  // R2 does not support the default flexible checksums on presigned or
+  // streaming requests, so only send them when an operation requires them.
+  requestChecksumCalculation: "WHEN_REQUIRED",
+  responseChecksumValidation: "WHEN_REQUIRED",
 });
 
 /** Upload a buffer to the R2 bucket. Returns the object key. */

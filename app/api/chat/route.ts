@@ -68,6 +68,7 @@ export async function POST(request: Request) {
   if (typeof data.profile?.cefr_level === "string") profile.cefr_level = data.profile.cefr_level;
   if (typeof data.profile?.humor_level === "string") profile.humor_level = data.profile.humor_level;
   if (typeof data.profile?.exam_mode === "boolean") profile.exam_mode = data.profile.exam_mode;
+  if (typeof data.profile?.jaVoiceStyle === "string") profile.jaVoiceStyle = data.profile.jaVoiceStyle;
 
   const systemPrompt = buildChatSystemPrompt(profile);
 

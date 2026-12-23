@@ -6,6 +6,7 @@ import { HearItButton } from "@/components/HearItButton";
 import { SkillLinks } from "@/components/SkillLinks";
 import { CefrReadinessCard } from "@/components/CefrReadinessCard";
 import { useLanguageContext } from "@/lib/language-context";
+import { JaVoiceStyleToggle } from "@/components/JaVoiceStyleToggle";
 import { getLanguage } from "@/lib/languages";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ function getHeroSample(languageCode: string): { wrongPhrase: string; correctPhra
 }
 
 export default function HomePage() {
-  const { languageCode, resolveLanguage, voiceGender, setVoiceGender } = useLanguageContext();
+  const { languageCode, resolveLanguage, voiceGender, setVoiceGender, jaVoiceStyle, setJaVoiceStyle } = useLanguageContext();
   const language = { voiceGender, setVoiceGender };
   const resolved = resolveLanguage();
   const sample = getHeroSample(resolved.code === "other" ? languageCode : resolved.code);
@@ -108,6 +109,7 @@ export default function HomePage() {
                   >
                     ♂ Male
                   </button>
+                  <JaVoiceStyleToggle />
                 </div>
               </figure>
             </aside>

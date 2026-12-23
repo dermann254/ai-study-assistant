@@ -69,8 +69,8 @@ let redisClient: any = null;
 let upstashRedis: any = null;
 let upstashRatelimit: any = null;
 try {
-  upstashRedis = require("@upstash/redis");
-  upstashRatelimit = require("@upstash/ratelimit");
+  upstashRedis = require(/*turbopackIgnore: true*/ "@upstash/redis");
+  upstashRatelimit = require(/*turbopackIgnore: true*/ "@upstash/ratelimit");
   upstashAvailable = true;
 } catch {
   // Packages not installed or not configured; in-memory will be used

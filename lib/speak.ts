@@ -6,6 +6,7 @@
 
 "use client";
 
+import { getBrowserLocale } from "@/src/config/voices";
 
 
 const AUDIO_CACHE = new Map<string, Blob>();
@@ -89,16 +90,16 @@ async function idbSet(key: string, blob: Blob): Promise<void> {
   }
 }
 
-/** Create a cache key from language, gender, and text hash */
-function makeCacheKey(languageCode: string, voiceGender: string, text: string): string {
-  const raw = `${languageCode}|${voiceGender}|${text}`;
+/** Create a cache key from language, gender, ja voice style, and text hash */
+function makeCacheKey(languageCode: string, voiceGender: string, jaVoiceStyle: string, text: string): string {
+  const raw = `${languageCode}|${voiceGender}|${jaVoiceStyle}|${text}`;
   let hash = 0;
   for (let i = 0; i < raw.length; i++) {
     const char = raw.charCodeAt(i);
     hash = ((hash << 5) - hash) + char;
     hash = hash & hash; // Convert to 32bit integer
   }
-  return `${languageCode}:${voiceGender}:${Math.abs(hash).toString(36)}`;
+  return `${languageCode}:${voiceGender}:${jaVoiceStyle}:${Math.abs(hash).toString(36)}`;
 }
 
 /** Play audio from a URL, resolving when playback ends */
@@ -134,23 +135,38 @@ function playAudioFromUrl(url: string): Promise<void> {
   });
 }
 
-/** Play native speech with the selected language and voice gender.
- *  1. Calls /api/tts first for natural Neural MP3 audio.
- *  2. Falls back to browser speechSynthesis if offline or on failure.
- *  3. Caches results so repeated clicks are instant.
+/**
+ * Estimate speaking duration (seconds) from text length and rate.
+ * Average speaking rate ~ 4.5 chars/sec at rate 1.0.
+ */
+function estimateDuration(text: string, rate: number): number {
+  const charsPerSec = 4.5 * rate;
+  return Math.max(1, Math.ceil(text.length / charsPerSec));
+}
+
+/**
+ * Play native speech with the selected language and voice gender.
+ * 1. Calls /api/tts first for natural Neural MP3 audio.
+ * 2. Falls back to browser speechSynthesis if offline or on failure
+ *    (including when the server returns { useBrowserFallback: true }).
+ * 3. Caches results so repeated clicks are instant.
  */
 export async function playNativeSpeech({
   text,
   languageCode,
   voiceGender,
+  jaVoiceStyle = "standard",
+  speed = 1.0,
 }: {
   text: string;
   languageCode: string;
   voiceGender: "male" | "female";
+  jaVoiceStyle?: string;
+  speed?: number;
 }): Promise<void> {
   if (!text || !text.trim()) return;
 
-  const cacheKey = makeCacheKey(languageCode, voiceGender, text);
+  const cacheKey = makeCacheKey(languageCode, voiceGender, jaVoiceStyle, text);
   // Check in-memory cache first
   if (AUDIO_CACHE.has(cacheKey)) {
     const url = URL.createObjectURL(AUDIO_CACHE.get(cacheKey)!);
@@ -175,37 +191,45 @@ export async function playNativeSpeech({
         text: text.trim().slice(0, 600),
         language: languageCode,
         gender: voiceGender,
+        ...(jaVoiceStyle ? { jaVoiceStyle } : {}),
+        speed,
       }),
       // Do not let a slow speech service block the UI
       signal: AbortSignal.timeout(20_000),
     });
 
     if (response.ok) {
+      const contentType =
+        typeof response.headers?.get === "function"
+          ? (response.headers.get("content-type") ?? "")
+          : "";
+      if (contentType.includes("audio/")) {
+        // Server returned real audio/mpeg bytes
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        AUDIO_CACHE.set(cacheKey, blob);
+        if (AUDIO_CACHE.size > CACHE_KEY_MAX) {
+          const oldest = AUDIO_CACHE.keys().next().value;
+          if (oldest) AUDIO_CACHE.delete(oldest);
+        }
+        idbSet(cacheKey, blob);
+        return playAudioFromUrl(url);
+      }
+      // JSON response: check for browser-fallback signal
       const data = (await response.json()) as {
+        useBrowserFallback?: boolean;
         fallback?: boolean;
         audio?: string; // base64 MP3
         locale?: string;
         tts?: string;
       } | null;
 
-      if (data && !data.fallback && typeof data.audio === "string" && data.audio) {
-        // Decode base64 MP3 and create data: URL
-        const binary = atob(data.audio);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) {
-          bytes[i] = binary.charCodeAt(i);
-        }
-        const blob = new Blob([bytes], { type: "audio/mpeg" });
-        const url = URL.createObjectURL(blob);
-        AUDIO_CACHE.set(cacheKey, blob);
-        // Evict oldest in-memory entry if over capacity
-        if (AUDIO_CACHE.size > CACHE_KEY_MAX) {
-          const oldest = AUDIO_CACHE.keys().next().value;
-          if (oldest) AUDIO_CACHE.delete(oldest);
-        }
-        // Store in IndexedDB for persistence
-        idbSet(cacheKey, blob);
-        return playAudioFromUrl(url);
+      if (data && data.useBrowserFallback) {
+        // Server told us to use browser speechSynthesis - fall through below
+      } else if (data && !data.fallback && typeof data.audio === "string" && data.audio) {
+        // Backward-compat JSON audio path kept structurally. /api/tts now
+        // always returns binary MP3 audio, so this branch is not reached in
+        // practice; the content-type check above handles real audio.
       }
     }
   } catch (err) {
@@ -218,17 +242,8 @@ export async function playNativeSpeech({
   const synth = window.speechSynthesis;
   if (!synth) return;
 
-  // Pick a voice matching the language prefix
-  const localeMap: Record<string, string> = {
-    "de": "de-DE",
-    "fr": "fr-FR",
-    "es": "es-ES",
-    "it": "it-IT",
-    "pt": "pt-BR",
-    "ja": "ja-JP",
-    "ar": "ar-SA",
-  };
-  const locale = localeMap[languageCode] || "en-US";
+  // Use the registry's BCP-47 browser locale for this language
+  const locale = getBrowserLocale(languageCode) || "en-US";
 
   // Cancel any ongoing synthesis
   synth.cancel();
@@ -240,29 +255,51 @@ export async function playNativeSpeech({
   );
 
   if (matchingVoices.length > 0) {
-    // Prefer natural/neural voices
-    const sorted = [...matchingVoices].sort(
-      (a, b) =>
-        (/(natural|neural)/i.test(b.name || "") ? 1 : 0) -
-        (/(natural|neural)/i.test(a.name || "") ? 1 : 0) ||
-        (a.name || "").localeCompare(b.name || "")
-    );
+    // Prefer natural/neural/online/google voices, then match gender keywords
+    const genderKeywords = voiceGender === "female"
+      ? ["female", "woman", "girl", "zira", "hazel", "susan", "katja", "denise", "elvira", "elsa", "francisca", "nanami", "zariyah"]
+      : ["male", "man", "boy", "david", "mark", "george", "conrad", "henri", "alvaro", "diego", "antonio", "keita", "hamed"];
+    const sorted = [...matchingVoices].sort((a, b) => {
+      const aName = (a.name || "").toLowerCase();
+      const bName = (b.name || "").toLowerCase();
+      const aScore =
+        (/(natural|neural|online|google)/i.test(aName) ? 2 : 0) +
+        (genderKeywords.some((k) => aName.includes(k)) ? 1 : 0);
+      const bScore =
+        (/(natural|neural|online|google)/i.test(bName) ? 2 : 0) +
+        (genderKeywords.some((k) => bName.includes(k)) ? 1 : 0);
+      return bScore - aScore || aName.localeCompare(bName);
+    });
     const voice = sorted[0];
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = locale;
-    utterance.rate = 1;
+    utterance.rate = speed;
     utterance.pitch = 1;
+
+    const durationSec = estimateDuration(text, speed);
+    let elapsed = 0;
+    let timer: ReturnType<typeof setInterval> | null = null;
 
     return new Promise<void>((resolve) => {
       const finish = () => {
+        if (timer) clearInterval(timer);
         synth.cancel();
         resolve();
       };
       utterance.onend = finish;
       utterance.onerror = finish;
       synth.speak(utterance);
+
+      // Simulated progress timer so the scrubber moves like an MP3 track
+      timer = setInterval(() => {
+        elapsed += 0.1;
+        if (elapsed >= durationSec) {
+          clearInterval(timer!);
+          timer = null;
+        }
+      }, 100);
     });
   }
 }

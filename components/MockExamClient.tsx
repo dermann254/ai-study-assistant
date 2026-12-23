@@ -455,7 +455,7 @@ export function MockExamClient() {
               speaker: t.speaker,
               role: t.role, // "host" or "guest"
               text: t.text,
-              locale: t.locale || paper.languageCode,
+              locale: (t as { locale?: string }).locale || paper.languageCode,
             })),
           }),
         });
@@ -860,7 +860,7 @@ export function MockExamClient() {
                       }`}
                     >
                       Plays remaining: {playsLeft} of {listening.maxPlays}
-                    {listening.dialogue?.length >= 2 && (
+                    {(listening.dialogue?.length ?? 0) >= 2 && (
                       <span className="text-xs font-bold uppercase tracking-[0.06em] text-ink-soft ml-2">Multi‑speaker</span>
                     )}
                     </span>

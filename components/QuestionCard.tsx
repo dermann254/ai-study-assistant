@@ -13,7 +13,7 @@ interface QuestionCardProps {
   userAns: string;
   checked: boolean[];
   answers: Record<number, string>;
-  setAnswers: (prev: Record<number, string>) => void;
+  setAnswers: React.Dispatch<React.SetStateAction<Record<number, string>>>;
   checkAnswer: (i: number) => void;
   isCorrect: (i: number) => boolean;
   showQuestionTranslations: boolean;
@@ -51,7 +51,7 @@ export function QuestionCard({
               type="button"
               onClick={() => {
                 if (!checked[index]) {
-                  setAnswers((prev) => ({ ...prev, [index]: opt.label }));
+                  setAnswers((prev: Record<number, string>) => ({ ...prev, [index]: opt.label }));
                 }
               }}
               className={`w-full rounded-lg border-[1.5px] border-ink px-3 py-2 text-left text-sm min-h-[44px] transition-colors ${
@@ -85,7 +85,7 @@ export function QuestionCard({
                 type="button"
                 onClick={() => {
                   if (!checked[index]) {
-                    setAnswers((prev) => ({ ...prev, [index]: val }));
+                    setAnswers((prev: Record<number, string>) => ({ ...prev, [index]: val }));
                   }
                 }}
                 className={`flex-1 rounded-lg border-[1.5px] border-ink px-3 py-2 text-sm font-semibold min-h-[44px] transition-colors ${

@@ -8,7 +8,7 @@ import { playNativeSpeech } from "@/lib/speak";
 
 /** "Hear it aloud" button for the hero sample correction. Uses the selected assistant voice gender. */
 export function HearItButton() {
-  const { languageCode, voiceGender, resolveLanguage } = useLanguageContext();
+  const { languageCode, voiceGender, jaVoiceStyle, resolveLanguage } = useLanguageContext();
   const [busy, setBusy] = useState(false);
 
   const resolved = resolveLanguage();
@@ -25,6 +25,7 @@ export function HearItButton() {
         text,
         languageCode: langRef.code,
         voiceGender,
+        jaVoiceStyle,
       });
     } finally {
       setBusy(false);

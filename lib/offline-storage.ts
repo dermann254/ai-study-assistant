@@ -3,9 +3,10 @@
 import { openDB, type IDBPDatabase } from "idb";
 
 const DB_NAME = "say-it-again-offline";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const BOOKS_STORE = "books";
 const AUDIO_STORE = "audio_tracks";
+const ASSETS_STORE = "assets";
 
 export interface OfflineBookRecord {
   id: string;
@@ -41,6 +42,9 @@ function getDb(): Promise<IDBPDatabase> {
         }
         if (!db.objectStoreNames.contains(AUDIO_STORE)) {
           db.createObjectStore(AUDIO_STORE, { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains(ASSETS_STORE)) {
+          db.createObjectStore(ASSETS_STORE);
         }
       },
     });
@@ -82,7 +86,7 @@ export async function saveBookOffline(
         }
       }
     }
-    blob = new Blob(chunks, { type: "application/pdf" });
+    blob = new Blob(chunks as BlobPart[], { type: "application/pdf" });
     if (onProgress) onProgress(100);
   } else {
     blob = pdfUrlOrBlob;
@@ -204,4 +208,20 @@ export async function updateBookGuide(
 export async function saveAudioTrack(track: OfflineAudioTrack): Promise<void> {
   const db = await getDb();
   await db.put(AUDIO_STORE, track);
+}
+
+/** Store a small text asset (for example the PDF.js worker source) on this device. */
+export async function saveAsset(key: string, value: string): Promise<void> {
+  const db = await getDb();
+  await db.put(ASSETS_STORE, value, key);
+}
+
+export async function getAsset(key: string): Promise<string | null> {
+  try {
+    const db = await getDb();
+    const value = await db.get(ASSETS_STORE, key);
+    return typeof value === "string" ? value : null;
+  } catch {
+    return null;
+  }
 }

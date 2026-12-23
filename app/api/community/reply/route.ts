@@ -3,6 +3,7 @@ import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb, dbInsert } from "@/lib/db";
 import { nvidiaJsonCompletion } from "@/lib/nvidia";
+import { getJaPersona } from "@/lib/native-personas";
 
 export const runtime = "nodejs";
 
@@ -34,6 +35,7 @@ interface ReplyBody {
   message: string;
   targetLanguage: string;
   cefrLevel: string;
+  jaVoiceStyle?: string;
   guestName?: string;
   room?: string;
 }
@@ -51,6 +53,7 @@ export async function POST(request: Request) {
   const message = typeof data.message === "string" ? data.message : "";
   const targetLanguage = typeof data.targetLanguage === "string" ? data.targetLanguage : "de";
   const cefrLevel = typeof data.cefrLevel === "string" ? data.cefrLevel : "B1";
+  const jaVoiceStyle = typeof data.jaVoiceStyle === "string" ? data.jaVoiceStyle : undefined;
   const guestName = typeof data.guestName === "string" ? data.guestName : undefined;
   const room = typeof data.room === "string" ? data.room.slice(0, 64) : "general";
 
@@ -59,14 +62,11 @@ export async function POST(request: Request) {
   }
 
   // Build system prompt for the Nemotron tutor in the active target language
-  const profile: { target_language: string; native_language: string; cefr_level: string; humor_level: string } = {
-    target_language: targetLanguage,
-    native_language: data.guestName ? "English" : "German", // simplified: use user's native from profile if available
-    cefr_level: cefrLevel,
-    humor_level: "playful",
-  };
+  const isJapanese = targetLanguage.toLowerCase() === "ja" || targetLanguage.toLowerCase() === "japanese";
+  const jaAnime = isJapanese && jaVoiceStyle === "anime" ? getJaPersona("anime") : "";
+  const jaBlock = jaAnime ? `\r\n## ANIME / EXPRESSIVE STYLE\r\n${jaAnime}\r\n\r\n` : ``;
 
-  const systemPrompt = `You are a friendly language study partner for ${targetLanguage} level ${cefrLevel}. Reply naturally to the user's message about their day or learning. Keep it short (1-2 sentences). Respond in ${targetLanguage}. Be encouraging.`;
+  const systemPrompt = `You are a friendly language study partner for ${targetLanguage} level ${cefrLevel}. Reply naturally to the user's message about their day or learning. Keep it short (1-2 sentences). Respond in ${targetLanguage}. Be encouraging.${jaBlock}`;
 
   try {
     const raw = await nvidiaJsonCompletion(

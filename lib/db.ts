@@ -18,6 +18,9 @@ export function isDbConfigured(): boolean {
   return !!process.env.DATABASE_URL;
 }
 
+// Test-only: re-exported so tests can import the mock store type. Runtime value is null.
+export const __store: any = null;
+
 /** Execute a raw SQL statement (CREATE TABLE, etc.) */
 export async function dbRaw(sqlText: string): Promise<void> {
   const s = getDb();

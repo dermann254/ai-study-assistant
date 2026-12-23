@@ -31,7 +31,7 @@ describe("calculateFrance", () => {
     expect(result.monthlyNet).toBeGreaterThan(0);
     expect(result.monthlyNet).toBeLessThan(result.monthlyGross);
     expect(result.effectiveRate).toBeGreaterThan(30);
-    expect(result.extra?.parts).toBe(2);
+    expect((result.extra as any)?.parts).toBe(2);
   });
 
   it("cadre flag changes deductions", () => {
@@ -63,7 +63,7 @@ describe("calculateSpain", () => {
     const result = calculateSpain(150000, 14);
     expect(result.monthlyNet).toBeGreaterThan(0);
     expect(result.monthlyNet).toBeLessThan(result.monthlyGross);
-    expect(result.extra?.pagas).toBe("14 pagas");
+    expect((result.extra as any)?.pagas).toBe("14 pagas");
   });
 });
 
@@ -167,22 +167,22 @@ describe("calculateUAE", () => {
 
   it("calculates gratuity for <= 5 years", () => {
     const result = calculateUAE(60000, 3);
-    expect(result.extra?.gratuity).toBeGreaterThan(0);
-    expect(result.extra?.yearsOfService).toBe(3);
+    expect((result.extra as any)?.gratuity).toBeGreaterThan(0);
+    expect((result.extra as any)?.yearsOfService).toBe(3);
   });
 
   it("calculates gratuity for > 5 years", () => {
     const result = calculateUAE(60000, 8);
-    expect(result.extra?.gratuity).toBeGreaterThan(0);
+    expect((result.extra as any)?.gratuity).toBeGreaterThan(0);
     // 5 years at 21 days + 3 years at 30 days
     const dailyWage = 5000 / 30;
     const expected = Math.min(dailyWage * 21 * 5 + dailyWage * 30 * 3, 5000 * 24);
-    expect(result.extra?.gratuity).toBe(Math.round(expected));
+    expect((result.extra as any)?.gratuity).toBe(Math.round(expected));
   });
 
   it("caps gratuity at 2 years salary", () => {
     const result = calculateUAE(60000, 50);
     const cap = 5000 * 24;
-    expect(result.extra?.gratuity).toBe(cap);
+    expect((result.extra as any)?.gratuity).toBe(cap);
   });
 });

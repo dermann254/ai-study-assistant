@@ -14,7 +14,7 @@ import { POST as ttsPost } from "@/app/api/tts/route";
 import { POST as speakPost } from "@/app/api/speak/route";
 import { POST as liveDatesPost } from "@/app/api/exams/live-dates/route";
 
-function makeRequest(url: string, body: any = {}) {
+function makeRequest(url: string, body: any = {}): any {
   return new Request(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

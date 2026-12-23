@@ -1,11 +1,7 @@
 "use client";
 
 import * as pdfjsLib from "pdfjs-dist";
-
-// Set worker source for client-side PDF processing
-if (typeof window !== "undefined") {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdfjs.worker.mjs";
-}
+import { ensurePdfWorker } from "@/lib/pdf-worker-client";
 
 // Helper: detect if text looks like a chapter/unit heading
 function isHeading(text: string): boolean {
@@ -23,6 +19,7 @@ export async function extractPdfTextClientSide(
   extractedPages: Record<number, string>;
   chapters: { pageNum: number; title: string }[];
 }> {
+  await ensurePdfWorker();
   const loadingTask = pdfjsLib.getDocument({ data: await file.arrayBuffer() });
   const pdf = await loadingTask.promise;
 

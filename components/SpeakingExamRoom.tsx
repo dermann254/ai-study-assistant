@@ -19,7 +19,7 @@ interface SpeakingExamRoomProps {
   languageName: string;
   level: string;
   transcript: string;
-  onTranscriptChange: (text: string) => void;
+  onTranscriptChange: (value: string | ((prev: string) => string)) => void;
 }
 
 interface ExaminerTurn {
@@ -234,6 +234,7 @@ export function SpeakingExamRoom({
       text: modelAnswer,
       language: language.resolveLanguage(),
       gender: language.voiceGender,
+      jaVoiceStyle: language.jaVoiceStyle,
       onEnd: () => {
         if (!unmountedRef.current && playTokenRef.current === token) setPlayingModel(false);
       },
@@ -347,7 +348,7 @@ export function SpeakingExamRoom({
       const reply = typeof json.reply === "string" ? json.reply : "";
       if (!reply) throw new Error("The AI examiner did not reply.");
       setExaminerHistory((prev) => [...nextHistory, { role: "assistant", text: reply, english: json.replyEnglish || undefined }]);
-      void speakText({ text: reply, language: language.resolveLanguage(), gender: language.voiceGender });
+      void speakText({ text: reply, language: language.resolveLanguage(), gender: language.voiceGender, jaVoiceStyle: language.jaVoiceStyle });
     } catch (error) {
       setExaminerNotice(error instanceof Error ? error.message : "The AI examiner could not reply.");
     } finally {

@@ -84,7 +84,7 @@ export async function verifyNeonAuthToken(token: string): Promise<NeonAuthClaims
       valid = crypto.verify("RSA-SHA256", signingInput, publicKey, signature);
     } else if (header.alg === "ES256") {
       valid = crypto.verify(
-        { hash: "sha256", dsaEncoding: "ieee-p1362" },
+        "sha256",
         signingInput,
         publicKey,
         signature,
@@ -92,8 +92,8 @@ export async function verifyNeonAuthToken(token: string): Promise<NeonAuthClaims
     } else {
       return null;
     }
-  } catch {
-    return false as boolean;
+      } catch {
+    return null;
   }
   if (!valid) return null;
 

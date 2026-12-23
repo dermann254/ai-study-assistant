@@ -2,9 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as pdfjsLib from "pdfjs-dist";
-
-// Configure worker URL for Next.js
-pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+import { ensurePdfWorker } from "@/lib/pdf-worker-client";
 
 const PDF_ASSET_OPTIONS = {
   wasmUrl: "/pdf-wasm/",
@@ -161,6 +159,10 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
       try {
         setError(null);
         setDocReady(false);
+
+        // Use the worker saved on this device so saved books open offline.
+        await ensurePdfWorker();
+        if (cancelled) return;
 
         let sourceOptions: Parameters<typeof pdfjsLib.getDocument>[0] = { url, ...PDF_ASSET_OPTIONS };
 

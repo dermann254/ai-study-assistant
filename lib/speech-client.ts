@@ -388,6 +388,7 @@ export interface SpeakTextInput {
   text: string;
   language: LanguageRef | string;
   gender?: VoiceGender | null;
+  jaVoiceStyle?: string;
   rate?: number;
   onEnd?: () => void;
 }
@@ -407,6 +408,7 @@ export async function speakText({
   text,
   language,
   gender,
+  jaVoiceStyle,
   rate = 1,
   onEnd,
 }: SpeakTextInput): Promise<SpokenWith> {
@@ -432,6 +434,7 @@ export async function speakText({
         text: trimmed.slice(0, 600),
         language: langRef,
         ...(gender ? { gender } : {}),
+        ...(jaVoiceStyle ? { jaVoiceStyle } : {}),
         speed: rate,
       }),
       // Do not let a slow speech service block the device voice.

@@ -9,6 +9,29 @@ import { loadStoredVoiceGender, saveStoredVoiceGender, type VoiceGender } from "
 
 export const LANGUAGE_CONTEXT_KEY = "sayitagain:language-context:v1";
 export const TARGET_LANG_COOKIE = "active_target_lang";
+export const JA_VOICE_STYLE_KEY = "ja_voice_style";
+
+export type JaVoiceStyle = "standard" | "anime";
+
+function loadStoredJaVoiceStyle(): JaVoiceStyle {
+  if (typeof window === "undefined") return "anime";
+  try {
+    const stored = localStorage.getItem(JA_VOICE_STYLE_KEY);
+    if (stored === "standard" || stored === "anime") return stored;
+  } catch {
+    // ignore
+  }
+  return "anime";
+}
+
+function saveStoredJaVoiceStyle(style: JaVoiceStyle): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(JA_VOICE_STYLE_KEY, style);
+  } catch {
+    // ignore
+  }
+}
 
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
@@ -37,6 +60,8 @@ export interface LanguageContextValue {
   tease: Tease;
   voiceGender: VoiceGender;
   setVoiceGender: (gender: VoiceGender) => void;
+  jaVoiceStyle: JaVoiceStyle;
+  setJaVoiceStyle: (style: JaVoiceStyle) => void;
   setLanguageCode: (code: string) => void;
   setCustomLanguage: (name: string) => void;
   setCustomLocale: (locale: string) => void;
@@ -57,11 +82,14 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [level, setLevelState] = useState<Level>("A2");
   const [tease, setTeaseState] = useState<Tease>("playful");
   const [voiceGender, setVoiceGenderState] = useState<VoiceGender>("female");
+  const [jaVoiceStyle, setJaVoiceStyleState] = useState<JaVoiceStyle>("anime");
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setVoiceGenderState(loadStoredVoiceGender());
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setJaVoiceStyleState(loadStoredJaVoiceStyle());
   }, []);
 
   // Restore the saved selection from localStorage first. Only fall back to the
@@ -126,6 +154,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     saveStoredVoiceGender(gender);
   }, []);
 
+  const setJaVoiceStyle = useCallback((style: JaVoiceStyle) => {
+    setJaVoiceStyleState(style);
+    saveStoredJaVoiceStyle(style);
+  }, []);
+
   const setLanguageCode = useCallback((code: string) => {
     setLanguageCodeState(code);
     writeCookie(TARGET_LANG_COOKIE, code);
@@ -143,12 +176,14 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       customLocale: string;
       level: Level;
       tease: Tease;
+      jaVoiceStyle: JaVoiceStyle;
     } = {
       languageCode,
       customLanguage,
       customLocale,
       level,
       tease,
+      jaVoiceStyle,
     };
     saveSettings({ ...settings, level: settings.level as Level, tease: settings.tease as Tease });
     try {
@@ -157,7 +192,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
     writeCookie(TARGET_LANG_COOKIE, languageCode);
-  }, [hydrated, languageCode, customLanguage, customLocale, level, tease]);
+  }, [hydrated, languageCode, customLanguage, customLocale, level, tease, jaVoiceStyle]);
 
   const languageRef = useMemo(
     () => resolveLanguage({ languageCode, customLanguage, customLocale }),
@@ -188,6 +223,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       tease,
       voiceGender,
       setVoiceGender,
+      jaVoiceStyle,
+      setJaVoiceStyle,
       setLanguageCode,
       setCustomLanguage,
       setCustomLocale,
@@ -206,6 +243,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       tease,
       voiceGender,
       setVoiceGender,
+      jaVoiceStyle,
+      setJaVoiceStyle,
       setLanguageCode,
       setCustomLanguage,
       setCustomLocale,

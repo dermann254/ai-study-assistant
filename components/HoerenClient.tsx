@@ -5,8 +5,10 @@ import Link from "next/link";
 import { ArrowRight, LoaderCircle, Play, Pause } from "lucide-react";
 import { useLanguageContext } from "@/lib/language-context";
 import { VoiceToggle } from "@/components/VoiceToggle";
+import { JaVoiceStyleToggle } from "@/components/JaVoiceStyleToggle";
 import { AudioPlayer } from "@/components/AudioPlayer";
 import { QuestionCard } from "@/components/QuestionCard";
+import { getBrowserLocale } from "@/src/config/voices";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 
@@ -63,7 +65,7 @@ export function HoerenClient() {
   const [playCount, setPlayCount] = useState(0);
   const [savedWords, setSavedWords] = useState<Set<number>>(new Set());
 
-  const { resolveLanguage, voiceGender, skillLabels } = useLanguageContext();
+  const { resolveLanguage, voiceGender, jaVoiceStyle, skillLabels } = useLanguageContext();
   const [languageRef, setLanguageRef] = useState(() => resolveLanguage());
 
   useEffect(() => {
@@ -103,6 +105,102 @@ export function HoerenClient() {
     }
   }, [speed]);
 
+  const synthProgressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const synthUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const synthStartTime = useRef<number>(0);
+  const synthDuration = useRef<number>(0);
+
+  function stopSynthProgress() {
+    if (synthProgressTimer.current) {
+      clearInterval(synthProgressTimer.current);
+      synthProgressTimer.current = null;
+    }
+  }
+
+  function estimateDurationSec(text: string, rate: number): number {
+    const charsPerSec = 4.5 * rate;
+    return Math.max(1, Math.ceil(text.length / charsPerSec));
+  }
+
+  function speakWithBrowserSynthesis(txt: string, rate: number): void {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    synth.cancel();
+    stopSynthProgress();
+
+    // Use the registry's BCP-47 browser locale for this language
+    const locale = getBrowserLocale(languageRef.code) || "en-US";
+
+    const availableVoices = synth.getVoices();
+    const matchingVoices = availableVoices.filter(
+      (voice) => voice.lang && voice.lang.startsWith(languageRef.code)
+    );
+
+    if (matchingVoices.length === 0) {
+      setNotice("No voice available for this language.");
+      setAudioLoading(false);
+      setPlaying(false);
+      return;
+    }
+
+    const genderKeywords = voiceGender === "female"
+      ? ["female", "woman", "girl", "zira", "hazel", "susan", "katja", "denise", "elvira", "elsa", "francisca", "nanami", "zariyah"]
+      : ["male", "man", "boy", "david", "mark", "george", "conrad", "henri", "alvaro", "diego", "antonio", "keita", "hamed"];
+    const sorted = [...matchingVoices].sort((a, b) => {
+      const aName = (a.name || "").toLowerCase();
+      const bName = (b.name || "").toLowerCase();
+      const aScore =
+        (/(natural|neural|online|google)/i.test(aName) ? 2 : 0) +
+        (genderKeywords.some((k) => aName.includes(k)) ? 1 : 0);
+      const bScore =
+        (/(natural|neural|online|google)/i.test(bName) ? 2 : 0) +
+        (genderKeywords.some((k) => bName.includes(k)) ? 1 : 0);
+      return bScore - aScore || aName.localeCompare(bName);
+    });
+    const voice = sorted[0];
+
+    const utterance = new SpeechSynthesisUtterance(txt);
+    utterance.voice = voice;
+    utterance.lang = locale;
+    utterance.rate = rate;
+    utterance.pitch = 1;
+
+    synthDuration.current = estimateDurationSec(txt, rate);
+    setDuration(synthDuration.current);
+    synthStartTime.current = Date.now();
+    let elapsed = 0;
+
+    synthUtteranceRef.current = utterance;
+
+    utterance.onend = () => {
+      stopSynthProgress();
+      setPlaying(false);
+      setCurrentTime(0);
+      synthUtteranceRef.current = null;
+    };
+    utterance.onerror = () => {
+      stopSynthProgress();
+      setPlaying(false);
+      setCurrentTime(0);
+      synthUtteranceRef.current = null;
+    };
+
+    synth.speak(utterance);
+    setPlaying(true);
+
+    synthProgressTimer.current = setInterval(() => {
+      elapsed = (Date.now() - synthStartTime.current) / 1000;
+      if (elapsed >= synthDuration.current) {
+        stopSynthProgress();
+        setPlaying(false);
+        setCurrentTime(synthDuration.current);
+      } else {
+        setCurrentTime(elapsed);
+      }
+    }, 100);
+  }
+
   async function loadAudio() {
     if (!data?.text) return;
     if (examMode && playCount >= 2) return;
@@ -112,6 +210,7 @@ export function HoerenClient() {
       const body: Record<string, unknown> = {
         language: languageRef,
         gender: voiceGender,
+        ...(jaVoiceStyle ? { jaVoiceStyle } : {}),
         speed,
       };
       if (data.dialogue && data.dialogue.length > 0) {
@@ -124,12 +223,11 @@ export function HoerenClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) {
-        const json = await res.json().catch(() => null);
-        throw new Error(json?.error?.message ?? "TTS failed");
-      }
+
       const contentType = res.headers.get("content-type") ?? "";
+
       if (contentType.includes("audio/")) {
+        // Server returned real audio/mpeg bytes
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
         setAudioUrl(url);
@@ -140,10 +238,15 @@ export function HoerenClient() {
           setPlayCount((c) => c + 1);
         }
       } else {
-        // Fallback: try JSON format
-        const json = await res.json();
-        if (json.fallback) throw new Error("Server requested fallback");
-        if (json.audio) {
+        // JSON response: check for browser-fallback signal
+        const json = await res.json().catch(() => null);
+        if (json?.useBrowserFallback || json?.fallback) {
+          // Server asked for browser fallback — speak natively, no error shown
+          speakWithBrowserSynthesis(data.text, speed);
+          setPlayCount((c) => c + 1);
+          return;
+        }
+        if (json?.audio) {
           const url = `data:audio/mp3;base64,${json.audio}`;
           setAudioUrl(url);
           if (audioRef.current) {
@@ -152,41 +255,17 @@ export function HoerenClient() {
             await audioRef.current.play();
             setPlayCount((c) => c + 1);
           }
+          return;
         }
+        // Unknown JSON: fall through to browser synthesis
+        speakWithBrowserSynthesis(data.text, speed);
+        setPlayCount((c) => c + 1);
+        return;
       }
     } catch (e) {
-      // Offline fallback: use speechSynthesis
-      if (!navigator.onLine) {
-        try {
-          window.speechSynthesis.cancel();
-          await new Promise<void>((resolve) => {
-            let done = false;
-            const finish = () => {
-              if (done) return;
-              done = true;
-              resolve();
-            };
-            const voices = window.speechSynthesis.getVoices();
-            if (voices.length > 0) {
-              finish();
-              return;
-            }
-            window.speechSynthesis.addEventListener("voiceschanged", finish, { once: true });
-            setTimeout(finish, 1000);
-          });
-          const utterance = new SpeechSynthesisUtterance(data?.text ?? "");
-          utterance.lang = languageRef.locale ?? languageRef.code;
-          utterance.rate = speed;
-          utterance.onend = () => setPlaying(false);
-          window.speechSynthesis.speak(utterance);
-          setPlaying(true);
-          setPlayCount((c) => c + 1);
-        } catch {
-          setNotice("Could not play audio offline.");
-        }
-      } else {
-        setNotice(e instanceof Error ? e.message : "Could not load audio");
-      }
+      // /api/tts threw or network failed — use browser speechSynthesis, no error shown
+      speakWithBrowserSynthesis(data.text, speed);
+      setPlayCount((c) => c + 1);
     } finally {
       setAudioLoading(false);
     }
@@ -366,6 +445,7 @@ export function HoerenClient() {
         </div>
         <div className="flex items-center gap-2">
           <VoiceToggle />
+          <JaVoiceStyleToggle />
           <label className="text-xs font-semibold text-ink-soft">Level</label>
           <select value={level} onChange={(e) => setLevel(e.target.value)} className="rounded-full border-[1.5px] border-ink bg-surface px-3 py-1.5 text-sm min-h-[44px]">
             {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}

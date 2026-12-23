@@ -27,12 +27,13 @@ vi.mock("@/lib/db", () => {
         result = result.filter((r) => r[f.col] === f.val);
       }
       if (orderBy) {
+        const ob = orderBy;
         result = [...result].sort((a, b) => {
-          const av = a[orderBy.col];
-          const bv = b[orderBy.col];
+          const av = a[ob.col];
+          const bv = b[ob.col];
           if (av === null || av === undefined) return 1;
           if (bv === null || bv === undefined) return -1;
-          return orderBy.ascending
+          return ob.ascending
             ? String(av).localeCompare(String(bv))
             : String(bv).localeCompare(String(av));
         });
@@ -201,6 +202,7 @@ function mockUser(overrides: Partial<any> = {}) {
     email: "alice@example.com",
     displayName: "Alice",
     targetLanguage: "de",
+    nativeLanguage: "en",
     cefrLevel: "A1",
     bio: "Learning German",
     isPublicProfile: true,

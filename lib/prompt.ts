@@ -1,4 +1,5 @@
 import type { TurnContext } from "@/lib/types";
+import { getJaPersona, type JaPersona } from "@/lib/native-personas";
 
 export type HumorLevel = "polite" | "playful" | "savage_friend";
 
@@ -8,6 +9,8 @@ export interface TutorProfile {
   cefr_level: string;
   humor_level: HumorLevel;
   exam_mode: boolean;
+  /** Anime / Expressive voice style for Japanese chat. */
+  jaVoiceStyle?: JaPersona;
 }
 
 /* ========================================================================= */
@@ -115,9 +118,21 @@ export function buildTutorJsonSchema(review: boolean): any {
 /* New chat API prompt builder (blueprint: playful banter + exam rubric)      */
 /* ========================================================================= */
 
+function isJapaneseLanguage(target_language: string): boolean {
+  const t = (target_language || "").toLowerCase();
+  return t === "japanese" || t === "ja" || t.startsWith("ja");
+}
+
 export function buildChatSystemPrompt(profile: TutorProfile): string {
+  const isJa = isJapaneseLanguage(profile.target_language);
+  const jaPersona = isJa && profile.jaVoiceStyle === "anime" ? getJaPersona("anime") : "";
+  const personaBlock = jaPersona ? `
+## ANIME / EXPRESSIVE STYLE (Japanese)
+${jaPersona}
+
+` : "";
   return `
-You are an expert, witty ${profile.target_language} tutor helping a ${profile.cefr_level} learner (native language: ${profile.native_language}).
+You are an expert, witty ${profile.target_language} tutor helping a ${profile.cefr_level} learner (native language: ${profile.native_language}).${personaBlock}
 
 ## CONVERSATION & PLAYFUL BANTER (${profile.humor_level} mode)
 - Speak primarily in ${profile.target_language}, but seamlessly understand if the user code-switches with ${profile.native_language}.

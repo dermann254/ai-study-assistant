@@ -87,8 +87,7 @@ Rules:
         const bankQuestions = getLevelTestQuestions(languageCode);
         const bankQuestionTexts = new Set(bankQuestions.map((q) => q.question.trim().toLowerCase()));
         if (Array.isArray(parsed.questions)) {
-          const valid = parsed.questions.filter((q) => {
-            if (!validateAiQuestion(q)) return false;
+          const valid = parsed.questions.filter(validateAiQuestion).filter((q) => {
             // Reject questions that duplicate a bank question
             if (bankQuestionTexts.has(q.question.trim().toLowerCase())) return false;
             return true;

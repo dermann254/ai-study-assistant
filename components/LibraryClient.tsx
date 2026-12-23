@@ -17,6 +17,7 @@ import { BookCover } from "@/components/BookCover";
 import { CourseReader } from "@/components/CourseReader";
 import { useLanguageContext } from "@/lib/language-context";
 import { getDeviceStorageUsage, listOfflineBooks, saveBookOffline, deleteOfflineBook, getBookSourceUrl, updateBookExtractedPages, updateBookGuide } from "@/lib/offline-storage";
+import { cachePdfWorker } from "@/lib/pdf-worker-client";
 import { extractPdfTextClientSide } from "@/lib/client-pdf-extractor";
 import { LANGUAGES } from "@/lib/languages";
 import { OPEN_COURSEBOOKS } from "@/src/config/openCoursebooks";
@@ -194,6 +195,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
   const [offlineBooks, setOfflineBooks] = useState<any[]>([]);
   const [storageUsage, setStorageUsage] = useState<{ usedMB: number; quotaMB: number } | null>(null);
   const [offlineDownloadProgress, setOfflineDownloadProgress] = useState<Record<string, number>>({});
+  const [offlineDownloadErrors, setOfflineDownloadErrors] = useState<Record<string, string>>({});
   const [offlinePdfUrl, setOfflinePdfUrl] = useState<string | null>(null);
 
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -362,11 +364,50 @@ export function LibraryClient({ configured }: { configured: boolean }) {
     setUploadSuccess(null);
     setUploadCompression(null);
     try {
-      const form = new FormData();
-      form.append("file", uploadFile);
-      form.append("language", uploadLanguage);
-      form.append("level", uploadLevel);
-      const res = await fetch("/api/books/upload", { method: "POST", body: form });
+      const file = uploadFile;
+      // Vercel limits each request body to 4.5 MB, so send the PDF in 4 MiB
+      // chunks and let the server assemble them in R2.
+      const initRes = await fetch("/api/books/upload/init", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileName: file.name, size: file.size }),
+      });
+      const initJson = await initRes.json().catch(() => ({}));
+      if (!initRes.ok) {
+        throw new Error(initJson?.error?.message ?? "Upload failed.");
+      }
+      const { uploadId, chunkSize, totalChunks } = initJson as {
+        uploadId: string;
+        chunkSize: number;
+        totalChunks: number;
+      };
+      for (let index = 0; index < totalChunks; index += 1) {
+        const start = index * chunkSize;
+        const chunk = file.slice(start, Math.min(file.size, start + chunkSize));
+        const chunkRes = await fetch(
+          `/api/books/upload/chunk?uploadId=${encodeURIComponent(uploadId)}&index=${index}`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: chunk,
+          },
+        );
+        if (!chunkRes.ok) {
+          const errJson = await chunkRes.json().catch(() => ({}));
+          throw new Error(errJson?.error?.message ?? "Upload failed.");
+        }
+      }
+      const res = await fetch("/api/books/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uploadId,
+          fileName: file.name,
+          size: file.size,
+          language: uploadLanguage,
+          level: uploadLevel,
+        }),
+      });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
         throw new Error(json?.error?.message ?? "Upload failed.");
@@ -444,6 +485,12 @@ export function LibraryClient({ configured }: { configured: boolean }) {
   async function downloadForOffline(source: SourceSummary): Promise<void> {
     const bookId = source.id;
     setOfflineDownloadProgress((prev) => ({ ...prev, [bookId]: 0 }));
+    setOfflineDownloadErrors((prev) => {
+      if (!(bookId in prev)) return prev;
+      const next = { ...prev };
+      delete next[bookId];
+      return next;
+    });
     try {
       let sourceUrl: string;
       if (isUserUpload(source)) {
@@ -456,6 +503,8 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       } else {
         sourceUrl = `/api/materials/file?id=${encodeURIComponent(source.file ?? source.id)}&download=1`;
       }
+      // Keep a copy of the PDF.js worker so this book opens with the network off.
+      await cachePdfWorker();
       const record = await saveBookOffline(
         {
           id: bookId,
@@ -474,6 +523,11 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       setStorageUsage(await getDeviceStorageUsage());
     } catch (error) {
       console.error("Offline download failed:", error);
+      const detail = error instanceof Error && error.message ? error.message : "try again.";
+      setOfflineDownloadErrors((prev) => ({
+        ...prev,
+        [bookId]: `Could not save this book for offline reading (${detail})`,
+      }));
     } finally {
       setOfflineDownloadProgress((prev) => {
         const next = { ...prev };
@@ -484,6 +538,9 @@ export function LibraryClient({ configured }: { configured: boolean }) {
   }
 
   useEffect(() => {
+    // Save the PDF.js worker on this device so books downloaded earlier also
+    // open while offline. Does nothing when already saved or when offline.
+    void cachePdfWorker();
     return () => {
       stopPolling();
     };
@@ -1036,6 +1093,11 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                         <div className="flex items-center justify-between gap-2 border-t border-ink/15 px-4 py-2">
                           <span className="text-xs text-ink-soft">PDF coursebook</span>
                           <div className="flex items-center gap-3">
+                            {offlineDownloadErrors[source.id] ? (
+                              <span className="text-xs font-medium text-coral-deep" role="alert">
+                                {offlineDownloadErrors[source.id]}
+                              </span>
+                            ) : null}
                             {offlineBooks.some((b) => b.id === source.id) ? (
                               <span className="text-xs font-bold text-mint-deep">✓ Offline</span>
                             ) : offlineDownloadProgress[source.id] !== undefined ? (
@@ -1214,6 +1276,11 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                     <div className="flex items-center justify-between gap-2 border-t border-ink/15 px-4 py-2">
                       <span className="text-xs text-ink-soft">PDF coursebook</span>
                       <div className="flex items-center gap-3">
+                        {offlineDownloadErrors[source.id] ? (
+                          <span className="text-xs font-medium text-coral-deep" role="alert">
+                            {offlineDownloadErrors[source.id]}
+                          </span>
+                        ) : null}
                         {offlineBooks.some((b) => b.id === source.id) ? (
                           <span className="text-xs font-bold text-mint-deep">✓ Offline</span>
                         ) : offlineDownloadProgress[source.id] !== undefined ? (

@@ -32,9 +32,9 @@ export interface VoiceLanguageEntry {
   /** Native-sounding Male Magpie voice ID, or null when unsupported. */
   maleVoiceId: string | null;
   /** Female Microsoft Edge Neural voice ID (interviewer/host). */
-  edgeFemaleVoiceId: string | null;
+  edgeFemaleVoiceId?: string | null;
   /** Male Microsoft Edge Neural voice ID (interviewee/guest). */
-  edgeMaleVoiceId: string | null;
+  edgeMaleVoiceId?: string | null;
 }
 
 export const MAGPIE_SUPPORTED_LOCALES = [

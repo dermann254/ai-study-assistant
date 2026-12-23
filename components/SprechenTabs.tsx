@@ -5,6 +5,7 @@ import { Mic, MessagesSquare } from "lucide-react";
 import { SprechenClient } from "@/components/SprechenClient";
 import { SpeakingExamRoom } from "@/components/SpeakingExamRoom";
 import { VoiceToggle } from "@/components/VoiceToggle";
+import { JaVoiceStyleToggle } from "@/components/JaVoiceStyleToggle";
 import { useLanguageContext } from "@/lib/language-context";
 import { getFallbackSpeaking, normalizeMockLevel } from "@/lib/mock-exam-fallback";
 
@@ -32,6 +33,7 @@ export function SprechenTabs() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <VoiceToggle />
+          <JaVoiceStyleToggle />
           <div className="inline-flex rounded-[0.25rem] border-2 border-ink bg-surface p-1" role="tablist" aria-label="Speaking mode">
             <button
               type="button"

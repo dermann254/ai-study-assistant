@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getVoiceEntryOrOther, supportsEdgeTTS } from "@/src/config/voices";
+import { getJaVoicePreset } from "@/lib/tts-voices";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -44,13 +45,61 @@ function getRate(speed: number): string {
   return speed <= 0.8 ? "-22%" : "-4%";
 }
 
+/** Strip markdown, emojis, control characters and normalize whitespace. */
+function sanitizeText(text: string): string {
+  let t = text
+    // Remove markdown emphasis and headings
+    .replace(/[*_`#~>\-]+/g, " ")
+    // Remove emojis / symbols (non-BMP and pictographs)
+    .replace(
+      /[\u{1F300}-\u{1F9FF}\u{2600}-\u{27BF}\u{FE0F}]/gu,
+      " "
+    )
+    // Remove control characters
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
+    // Collapse whitespace
+    .replace(/\s+/g, " ")
+    .trim();
+  return t;
+}
+
 /** Synthesize a single text chunk with Edge TTS and return Buffer. */
 async function synthesizeEdgeMp3(
   text: string,
   locale: string,
   voiceGender: "male" | "female",
   rate: string,
+  pitch?: string,
+  jaVoiceStyle?: string,
 ): Promise<Buffer | null> {
+  // Japanese anime style uses expressive NATIVE_VOICES prosody + voices.
+  // If the anime voice is unavailable, retry with the preset fallback voice.
+  if (locale === "ja-JP" && jaVoiceStyle === "anime") {
+    const preset = getJaVoicePreset("anime", voiceGender);
+    const attempts = [
+      { voice: preset.voice, rate: preset.rate, pitch: preset.pitch },
+      { voice: preset.fallbackVoice, rate: preset.fallbackRate, pitch: preset.fallbackPitch },
+    ];
+    for (const attempt of attempts) {
+      if (!attempt.voice) continue;
+      try {
+        const { MsEdgeTTS, OUTPUT_FORMAT } = await import("msedge-tts");
+        const tts = new MsEdgeTTS();
+        await tts.setMetadata(attempt.voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+        const { audioStream } = tts.toStream(text, { rate: attempt.rate, pitch: attempt.pitch });
+        const chunks: Buffer[] = [];
+        for await (const chunk of audioStream) {
+          chunks.push(Buffer.from(chunk));
+        }
+        const buf = Buffer.concat(chunks);
+        if (buf.length > 0) return buf;
+      } catch (err) {
+        console.error(`[TTS Error]: Edge TTS (anime ja, ${attempt.voice}) failed:`, err);
+      }
+    }
+    return null;
+  }
+
   const voiceInfo = EDGE_VOICE_MAP[locale];
   if (!voiceInfo) return null;
 
@@ -60,7 +109,7 @@ async function synthesizeEdgeMp3(
     const { MsEdgeTTS, OUTPUT_FORMAT } = await import("msedge-tts");
     const tts = new MsEdgeTTS();
     await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(text, { rate });
+    const { audioStream } = tts.toStream(text, { rate, pitch });
 
     const chunks: Buffer[] = [];
     for await (const chunk of audioStream) {
@@ -70,44 +119,34 @@ async function synthesizeEdgeMp3(
     if (buf.length === 0) return null;
     return buf;
   } catch (err) {
-    console.error("[tts] Edge TTS failed:", err);
+    console.error("[TTS Error]: Edge TTS failed:", err);
     return null;
   }
 }
 
-/** Tier 2: Fetch MP3 from Google Translate TTS. */
-async function fetchGoogleTts(text: string, langCode: string): Promise<Buffer | null> {
-  // Split text into chunks <= 180 chars on sentence boundaries
+/** Split text into sentence chunks <= maxChars for safe URL encoding. */
+function chunkText(text: string, maxChars: number): string[] {
+  const sentences = text.split(/(?<=[。！？.!?،،؟])\s+/);
   const chunks: string[] = [];
   let current = "";
-  const sentences = text.split(/(?<=[.!?。！？])\s+/);
   for (const sentence of sentences) {
-    if (current.length + sentence.length > 180 && current.length > 0) {
-      chunks.push(current.trim());
-      current = sentence;
+    const s = sentence.trim();
+    if (!s) continue;
+    if (current.length + s.length > maxChars && current.length > 0) {
+      chunks.push(current);
+      current = s;
     } else {
-      current = current ? current + " " + sentence : sentence;
+      current = current ? current + " " + s : s;
     }
   }
   if (current.trim()) chunks.push(current.trim());
+  if (chunks.length === 0) chunks.push(text.slice(0, maxChars));
+  return chunks;
+}
 
-  // If no sentence boundaries, split by words
-  if (chunks.length === 0) {
-    const words = text.split(/\s+/);
-    let buf = "";
-    for (const w of words) {
-      if (buf.length + w.length > 180 && buf.length > 0) {
-        chunks.push(buf.trim());
-        buf = w;
-      } else {
-        buf = buf ? buf + " " + w : w;
-      }
-    }
-    if (buf.trim()) chunks.push(buf.trim());
-  }
-
-  if (chunks.length === 0) chunks.push(text.slice(0, 180));
-
+/** Tier 2: Fetch MP3 from Google Translate TTS (client=tw-ob). */
+async function fetchGoogleTts(text: string, langCode: string): Promise<Buffer | null> {
+  const chunks = chunkText(text, 120);
   const buffers: Buffer[] = [];
   for (const chunk of chunks) {
     try {
@@ -118,27 +157,31 @@ async function fetchGoogleTts(text: string, langCode: string): Promise<Buffer | 
         },
         signal: AbortSignal.timeout(10_000),
       });
-      if (res.ok) {
+      if (res.ok && res.headers.get("content-type")?.includes("audio")) {
         const ab = await res.arrayBuffer();
-        buffers.push(Buffer.from(ab));
+        const buf = Buffer.from(ab);
+        if (buf.length > 500) buffers.push(buf);
       }
     } catch (err) {
-      console.error("[tts] Google TTS chunk failed:", err);
+      console.error("[TTS Error]: Google TTS chunk failed:", err);
     }
   }
-
   if (buffers.length === 0) return null;
   return Buffer.concat(buffers);
 }
 
 function audioResponse(buf: Buffer): Response {
-  return new Response(buf, {
+  return new Response(new Uint8Array(buf), {
     status: 200,
     headers: {
       "Content-Type": "audio/mpeg",
       "Cache-Control": "public, max-age=86400",
     },
   });
+}
+
+function browserFallbackResponse(): NextResponse {
+  return NextResponse.json({ useBrowserFallback: true }, { status: 200 });
 }
 
 export async function POST(request: Request) {
@@ -162,6 +205,8 @@ export async function POST(request: Request) {
     language: z.union([z.string().trim().min(1).max(20), z.object({ code: z.string().trim().min(1).max(20), name: z.string().optional(), locale: z.string().optional() })]),
     gender: z.enum(["male", "female"]).optional(),
     speed: z.number().optional(),
+    pitch: z.string().optional(),
+    jaVoiceStyle: z.enum(["standard", "anime"]).optional(),
     dialogue: z.array(z.object({
       speaker: z.string(),
       role: z.enum(["host", "guest"]),
@@ -175,10 +220,15 @@ export async function POST(request: Request) {
     return apiError(400, "invalid_request", parsed.error.issues[0]?.message ?? "Invalid request");
   }
 
-  const text = parsed.data.text?.trim() || "";
+  const text = sanitizeText(parsed.data.text?.trim() || "");
+  if (!text) {
+    return browserFallbackResponse();
+  }
   const gender: "male" | "female" = parsed.data.gender ?? "female";
   const speed = parsed.data.speed ?? 1.0;
   const rate = getRate(speed);
+  const pitch = parsed.data.pitch ?? "+0Hz";
+  const jaVoiceStyle = parsed.data.jaVoiceStyle;
   const language = parsed.data.language;
   const langRef = typeof language === "string"
     ? { code: language.toLowerCase(), name: getVoiceEntryOrOther(language).name, locale: getVoiceEntryOrOther(language).locale || null }
@@ -194,6 +244,25 @@ export async function POST(request: Request) {
     : langRef.code;
 
   const googleLang = getGoogleLang(locale);
+
+  // Helper: try Edge TTS then Google TTS for a single text chunk
+  async function synthSingle(txt: string, loc: string, gen: "male" | "female"): Promise<Buffer | null> {
+    if (supportsEdgeTTS(loc)) {
+      let buf: Buffer | null = null;
+      try {
+        buf = await Promise.race([
+          synthesizeEdgeMp3(txt, loc, gen, rate, pitch, jaVoiceStyle),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 12000)),
+        ]);
+      } catch (err) {
+        console.error("[TTS Error]: Edge TTS race failed:", err);
+        buf = null;
+      }
+      if (buf) return buf;
+      return fetchGoogleTts(txt, getGoogleLang(loc));
+    }
+    return fetchGoogleTts(txt, googleLang);
+  }
 
   // Handle dialogue (multi-speaker)
   if (Array.isArray(parsed.data.dialogue) && parsed.data.dialogue.length > 0) {
@@ -216,64 +285,28 @@ export async function POST(request: Request) {
       if (!first) chunks.push(silenceGap);
       first = false;
 
-      // Tier 1: Edge TTS with 6s timeout
-      let buf: Buffer | null = null;
-      try {
-        buf = await Promise.race([
-          synthesizeEdgeMp3(turn.text, turnLocale, turnGender, rate),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000)),
-        ]);
-      } catch {
-        buf = null;
-      }
-
-      // Tier 2: Google TTS fallback
-      if (!buf) {
-        buf = await fetchGoogleTts(turn.text, getGoogleLang(turnLocale));
-      }
-
+      const buf = await synthSingle(turn.text, turnLocale, turnGender);
       if (buf) chunks.push(buf);
     }
 
     if (chunks.length > 0) {
       return audioResponse(Buffer.concat(chunks));
     }
+    return browserFallbackResponse();
   }
 
   // Single text
-  if (supportsEdgeTTS(locale)) {
-    // Tier 1: Edge TTS with 6s timeout
-    let buf: Buffer | null = null;
-    try {
-      buf = await Promise.race([
-        synthesizeEdgeMp3(text, locale, gender, rate),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000)),
-      ]);
-    } catch {
-      buf = null;
-    }
-
-    // Tier 2: Google TTS fallback
-    if (!buf) {
-      buf = await fetchGoogleTts(text, googleLang);
-    }
-
-    if (buf) {
-      return audioResponse(buf);
-    }
-  } else {
-    // Non-Edge-TTS languages: use Google TTS directly
-    const buf = await fetchGoogleTts(text, googleLang);
-    if (buf) {
-      return audioResponse(buf);
-    }
-  }
-
-  // Last resort: try Google TTS for any language
-  const buf = await fetchGoogleTts(text, googleLang);
+  const buf = await synthSingle(text, locale, gender);
   if (buf) {
     return audioResponse(buf);
   }
 
-  return apiError(502, "tts_failed", "Could not generate audio.");
+  // Last resort: try Google TTS for any language
+  const fallbackBuf = await fetchGoogleTts(text, googleLang);
+  if (fallbackBuf) {
+    return audioResponse(fallbackBuf);
+  }
+
+  // Tier 3: Graceful JSON fallback signal (never break the client)
+  return browserFallbackResponse();
 }

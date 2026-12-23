@@ -175,10 +175,10 @@ Keep it challenging and level-appropriate.`;
     const lastBrace = content.lastIndexOf("}");
     const parsed = JSON.parse(content.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
     const exercisesRaw = Array.isArray(parsed.exercises) ? parsed.exercises : [];
-    const exercises: ResearchExercise[] = exercisesRaw.map((e) => {
+    const exercises: ResearchExercise[] = exercisesRaw.map((e): ResearchExercise => {
       if (typeof e === "string") return { question: e, questionEn: "", answer: "", type: "mcq" };
       const o = e as Record<string, unknown>;
-      const type = o.type === "tf" ? "tf" : "mcq";
+      const type: "mcq" | "tf" = o.type === "tf" ? "tf" : "mcq";
       const options = Array.isArray(o.options)
         ? o.options.map((opt: unknown) => {
             const oo = opt as Record<string, unknown>;

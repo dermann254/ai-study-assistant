@@ -63,7 +63,7 @@ export async function POST(request: Request) {
 
   // Check if message with this ID already exists — prevents duplicates on remount
   const sql = getDb();
-  const existing = await sql`SELECT id FROM community_posts WHERE id = ${id} LIMIT 1`;
+  const existing = (await sql`SELECT id FROM community_posts WHERE id = ${id} LIMIT 1`) as any[];
   if (existing.length > 0) {
     return NextResponse.json({ ok: true, id, duplicate: true });
   }

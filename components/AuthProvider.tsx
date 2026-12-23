@@ -34,10 +34,10 @@ interface AuthContextValue {
   closeAuth: () => void;
   refreshUser: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
-  signup: (email: string, password: string, displayName?: string, nativeLanguage?: string) => Promise<void>;
-  continueAsGuest: () => Promise<void>;
+  signup: (email: string, password: string, displayName?: string, nativeLanguage?: string, targetLanguage?: string, cefrLevel?: string) => Promise<void>;
+  continueAsGuest: (targetLanguage?: string, cefrLevel?: string) => Promise<void>;
   logout: () => Promise<void>;
-  updateProfile: (patch: Partial<{ displayName: string; targetLanguage: string; cefrLevel: string; bio: string; isPublicProfile: boolean }>) => Promise<void>;
+  updateProfile: (patch: Partial<{ displayName: string; targetLanguage: string; cefrLevel: string; bio: string; isPublicProfile: boolean; nativeLanguage: string }>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
