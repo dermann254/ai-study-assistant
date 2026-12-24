@@ -1093,26 +1093,28 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                         <div className="flex items-center justify-between gap-2 border-t border-ink/15 px-4 py-2">
                           <span className="text-xs text-ink-soft">PDF coursebook</span>
                           <div className="flex items-center gap-3">
-                            {offlineDownloadErrors[source.id] ? (
-                              <span className="text-xs font-medium text-coral-deep" role="alert">
-                                {offlineDownloadErrors[source.id]}
-                              </span>
-                            ) : null}
-                            {offlineBooks.some((b) => b.id === source.id) ? (
-                              <span className="text-xs font-bold text-mint-deep">✓ Offline</span>
-                            ) : offlineDownloadProgress[source.id] !== undefined ? (
-                              <span className="text-xs text-ink-soft">{offlineDownloadProgress[source.id]}%</span>
-                            ) : (
-                              <button
-                                type="button"
-                                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
-                                onClick={() => void downloadForOffline(source)}
-                                aria-label={`Download ${source.title} for offline`}
-                              >
-                                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                                Download for Offline
-                              </button>
-                            )}
+                            <div className="flex flex-col items-end gap-1">
+                              {offlineBooks.some((b) => b.id === source.id) ? (
+                                <span className="text-xs font-bold text-mint-deep">✓ Offline</span>
+                              ) : offlineDownloadProgress[source.id] !== undefined ? (
+                                <span className="text-xs text-ink-soft">{offlineDownloadProgress[source.id]}%</span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                                  onClick={() => void downloadForOffline(source)}
+                                  aria-label={`Download ${source.title} for offline`}
+                                >
+                                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Download for Offline
+                                </button>
+                              )}
+                              {offlineDownloadErrors[source.id] ? (
+                                <span className="max-w-[14rem] text-left text-xs font-medium text-coral-deep" role="alert">
+                                  {offlineDownloadErrors[source.id]}
+                                </span>
+                              ) : null}
+                            </div>
                             {isUserUpload(source) ? (
                               <button
                                 type="button"
@@ -1276,26 +1278,28 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                     <div className="flex items-center justify-between gap-2 border-t border-ink/15 px-4 py-2">
                       <span className="text-xs text-ink-soft">PDF coursebook</span>
                       <div className="flex items-center gap-3">
-                        {offlineDownloadErrors[source.id] ? (
-                          <span className="text-xs font-medium text-coral-deep" role="alert">
-                            {offlineDownloadErrors[source.id]}
-                          </span>
-                        ) : null}
-                        {offlineBooks.some((b) => b.id === source.id) ? (
-                          <span className="text-xs font-bold text-mint-deep">✓ Offline</span>
-                        ) : offlineDownloadProgress[source.id] !== undefined ? (
-                          <span className="text-xs text-ink-soft">{offlineDownloadProgress[source.id]}%</span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
-                            onClick={() => void downloadForOffline(source)}
-                            aria-label={`Download ${source.title} for offline`}
-                          >
-                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                            Download for Offline
-                          </button>
-                        )}
+                        <div className="flex flex-col items-end gap-1">
+                          {offlineBooks.some((b) => b.id === source.id) ? (
+                            <span className="text-xs font-bold text-mint-deep">✓ Offline</span>
+                          ) : offlineDownloadProgress[source.id] !== undefined ? (
+                            <span className="text-xs text-ink-soft">{offlineDownloadProgress[source.id]}%</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                              onClick={() => void downloadForOffline(source)}
+                              aria-label={`Download ${source.title} for offline`}
+                            >
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                              Download for Offline
+                            </button>
+                          )}
+                          {offlineDownloadErrors[source.id] ? (
+                            <span className="max-w-[14rem] text-left text-xs font-medium text-coral-deep" role="alert">
+                              {offlineDownloadErrors[source.id]}
+                            </span>
+                          ) : null}
+                        </div>
                         {isUserUpload(source) ? (
                           <button
                             type="button"
