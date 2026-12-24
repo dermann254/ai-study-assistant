@@ -121,6 +121,38 @@ function languageCodeForSource(source: SourceSummary, fallbackCode: string): str
   return fallbackCode;
 }
 
+/**
+ * PUT a file straight to its presigned R2 URL, reporting upload progress.
+ * fetch() cannot report upload progress, so this uses XMLHttpRequest.
+ * Resolves true when R2 accepted the upload, false when it failed (for
+ * example when bucket CORS blocks the cross-origin PUT).
+ */
+function putFileToPresignedUrl(
+  url: string,
+  file: File,
+  onProgress: (percent: number) => void,
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    try {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", url, true);
+      xhr.setRequestHeader("Content-Type", "application/pdf");
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+        }
+      };
+      xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300);
+      xhr.onerror = () => resolve(false);
+      xhr.onabort = () => resolve(false);
+      xhr.ontimeout = () => resolve(false);
+      xhr.send(file);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
 async function downloadUserFile(key: string): Promise<void> {
   const res = await fetch(`/api/download?key=${encodeURIComponent(key)}`);
   if (!res.ok) return;
@@ -387,19 +419,12 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       };
       let uploadedDirectly = false;
       if (presignedPutUrl) {
-        try {
-          const putRes = await fetch(presignedPutUrl, {
-            method: "PUT",
-            headers: { "Content-Type": "application/pdf" },
-            body: file,
-          });
-          uploadedDirectly = putRes.ok;
-        } catch {
-          // Cross-origin upload blocked (CORS): use the chunked fallback.
-          uploadedDirectly = false;
-        }
+        setUploadProgress(0);
+        uploadedDirectly = await putFileToPresignedUrl(presignedPutUrl, file, setUploadProgress);
       }
       if (!uploadedDirectly) {
+        // Direct upload failed (for example bucket CORS blocked it): send the
+        // PDF through the chunked fallback instead.
         setUploadProgress(0);
         for (let index = 0; index < totalChunks; index += 1) {
           const start = index * chunkSize;
