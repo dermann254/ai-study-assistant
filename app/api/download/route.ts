@@ -3,6 +3,7 @@ import { apiError } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
 import { dbSelectOne } from "@/lib/db";
 import { s3PresignedUrl } from "@/lib/s3";
+import { uploadDisplayName } from "@/lib/upload-chunks";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -24,7 +25,10 @@ export async function GET(request: Request) {
     return apiError(404, "pdf_not_found", "PDF file not found.");
   }
 
-  const fileName = key.split("/").pop() ?? key;
-  const url = await s3PresignedUrl(key, 3600, `attachment; filename="${fileName}"`);
+  // Use the saved original file name; the storage key keeps its unique prefix.
+  const fileName = uploadDisplayName(material.file_name, key);
+  const asciiName = fileName.replace(/[\r\n"]/g, "_").replace(/[^\x20-\x7E]/g, "_");
+  const disposition = `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+  const url = await s3PresignedUrl(key, 3600, disposition);
   return NextResponse.json({ url });
 }

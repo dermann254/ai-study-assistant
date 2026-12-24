@@ -16,6 +16,7 @@ import { upsertMaterial } from "@/lib/materials-store";
 import {
   MAX_UPLOAD_BYTES,
   UPLOAD_CHUNK_BYTES,
+  UPLOAD_CONTENT_TYPE,
   UPLOAD_PART_BYTES,
   expectedChunkSize,
   isUploadId,
@@ -69,6 +70,12 @@ async function readChunk(key: string): Promise<Buffer> {
   return Buffer.from(bytes);
 }
 
+async function readPdfMagic(key: string): Promise<string> {
+  const res = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key, Range: "bytes=0-4" }));
+  if (!res.Body) throw new Error("The uploaded file has no content.");
+  return Buffer.from(await res.Body.transformToByteArray()).toString("latin1");
+}
+
 async function deleteKeys(keys: string[]): Promise<void> {
   if (keys.length === 0) return;
   try {
@@ -84,12 +91,15 @@ async function deleteKeys(keys: string[]): Promise<void> {
 }
 
 /**
- * Finish a chunked book upload.
+ * Finish a book upload.
  *
- * The browser has already sent the PDF in 4 MiB chunks (see
- * /api/books/upload/init and /api/books/upload/chunk). This route checks the
- * chunks, streams them into the final R2 object (single PUT up to 8 MiB,
- * multipart above that), deletes the temporary chunks, and registers the book.
+ * Two upload paths are accepted, both started by POST /api/books/upload/init:
+ * 1. Direct-to-R2: the browser PUT the PDF to the presigned URL. The server
+ *    checks the object (size, content type, PDF signature) and registers it.
+ * 2. Chunked fallback (used when bucket CORS blocks the direct PUT): the
+ *    browser sent 4 MiB chunks to /api/books/upload/chunk. The server checks
+ *    the temporary chunks and streams them into the final R2 object (single
+ *    PUT up to 8 MiB, multipart above that), then deletes the chunks.
  */
 export async function POST(request: Request) {
   if (!originAllowed(request)) return apiError(403, "bad_origin", "This app does not accept requests from that page.");
@@ -120,88 +130,110 @@ export async function POST(request: Request) {
   const totalChunks = Math.ceil(size / UPLOAD_CHUNK_BYTES);
   const chunkKeys = Array.from({ length: totalChunks }, (_, index) => uploadChunkKey(user.id, uploadId, index));
   const finalKey = uploadFinalKey(user.id, uploadId, fileName);
-  const contentType = "application/pdf";
+  const contentType = UPLOAD_CONTENT_TYPE;
 
   let multipartUploadId: string | undefined;
-  let uploaded = false;
   try {
-    // Every chunk must be present with the expected size.
+    // Direct-to-R2 path: the final object already exists from the presigned PUT.
+    let directUpload = false;
     try {
-      await Promise.all(
-        chunkKeys.map(async (key, index) => {
-          const head = await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: key }));
-          if (head.ContentLength !== expectedChunkSize(index, size)) {
-            throw new UploadInputError("upload_incomplete", "Some parts of the upload are missing. Try the upload again.");
-          }
-        }),
-      );
+      const finalHead = await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: finalKey }));
+      directUpload = true;
+      if (finalHead.ContentLength !== size) {
+        await deleteKeys([finalKey]);
+        throw new UploadInputError("upload_incomplete", "The uploaded PDF is incomplete. Try the upload again.");
+      }
+      const storedType = (finalHead.ContentType ?? "").toLowerCase();
+      if (!storedType.startsWith("application/pdf")) {
+        await deleteKeys([finalKey]);
+        throw new UploadInputError("invalid_pdf", "Only PDF files are supported.");
+      }
     } catch (error) {
       if (error instanceof UploadInputError) throw error;
-      if (isNotFound(error)) {
-        throw new UploadInputError("upload_incomplete", "Some parts of the upload are missing. Try the upload again.");
-      }
-      throw error;
+      if (!isNotFound(error)) throw error;
     }
 
-    // Only PDF files are accepted: check the file signature on the first bytes.
-    const headRes = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: chunkKeys[0], Range: "bytes=0-4" }));
-    if (!headRes.Body) throw new Error("The upload chunk has no content.");
-    const magic = Buffer.from(await headRes.Body.transformToByteArray()).toString("latin1");
-    if (magic !== PDF_MAGIC) throw new UploadInputError("invalid_pdf", "Only PDF files are supported.");
-
-    if (size <= UPLOAD_PART_BYTES) {
-      // Small PDF (up to 8 MiB): one PUT is cheaper than a multipart upload.
-      const buffers = await Promise.all(chunkKeys.map(readChunk));
-      const bytes = Buffer.concat(buffers);
-      if (bytes.length !== size) {
-        throw new UploadInputError("upload_incomplete", "Some parts of the upload are missing. Try the upload again.");
+    if (directUpload) {
+      if ((await readPdfMagic(finalKey)) !== PDF_MAGIC) {
+        await deleteKeys([finalKey]);
+        throw new UploadInputError("invalid_pdf", "Only PDF files are supported.");
       }
-      await s3Upload(finalKey, bytes, contentType, CACHE_CONTROL);
-      uploaded = true;
     } else {
-      // Large PDF: assemble 8 MiB parts from the temporary chunks, then upload
-      // them with an R2 multipart upload. Only one part is held in memory.
-      const created = await s3.send(
-        new CreateMultipartUploadCommand({
-          Bucket: BUCKET,
-          Key: finalKey,
-          ContentType: contentType,
-          CacheControl: CACHE_CONTROL,
-        }),
-      );
-      multipartUploadId = created.UploadId;
-      if (!multipartUploadId) throw new Error("Storage did not return a multipart upload id.");
+      // Chunked fallback: every chunk must be present with the expected size.
+      try {
+        await Promise.all(
+          chunkKeys.map(async (key, index) => {
+            const head = await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: key }));
+            if (head.ContentLength !== expectedChunkSize(index, size)) {
+              throw new UploadInputError("upload_incomplete", "Some parts of the upload are missing. Try the upload again.");
+            }
+          }),
+        );
+      } catch (error) {
+        if (error instanceof UploadInputError) throw error;
+        if (isNotFound(error)) {
+          throw new UploadInputError("upload_incomplete", "Some parts of the upload are missing. Try the upload again.");
+        }
+        throw error;
+      }
 
-      const parts: { PartNumber: number; ETag: string }[] = [];
-      let partNumber = 1;
-      for (let start = 0; start < totalChunks; start += CHUNKS_PER_PART) {
-        const groupKeys = chunkKeys.slice(start, start + CHUNKS_PER_PART);
-        const buffers = await Promise.all(groupKeys.map(readChunk));
-        const partBody = Buffer.concat(buffers);
-        const result = await s3.send(
-          new UploadPartCommand({
+      // Only PDF files are accepted: check the file signature on the first bytes.
+      if ((await readPdfMagic(chunkKeys[0])) !== PDF_MAGIC) {
+        throw new UploadInputError("invalid_pdf", "Only PDF files are supported.");
+      }
+
+      if (size <= UPLOAD_PART_BYTES) {
+        // Small PDF (up to 8 MiB): one PUT is cheaper than a multipart upload.
+        const buffers = await Promise.all(chunkKeys.map(readChunk));
+        const bytes = Buffer.concat(buffers);
+        if (bytes.length !== size) {
+          throw new UploadInputError("upload_incomplete", "Some parts of the upload are missing. Try the upload again.");
+        }
+        await s3Upload(finalKey, bytes, contentType, CACHE_CONTROL);
+      } else {
+        // Large PDF: assemble 8 MiB parts from the temporary chunks, then upload
+        // them with an R2 multipart upload. Only one part is held in memory.
+        const created = await s3.send(
+          new CreateMultipartUploadCommand({
+            Bucket: BUCKET,
+            Key: finalKey,
+            ContentType: contentType,
+            CacheControl: CACHE_CONTROL,
+          }),
+        );
+        multipartUploadId = created.UploadId;
+        if (!multipartUploadId) throw new Error("Storage did not return a multipart upload id.");
+
+        const parts: { PartNumber: number; ETag: string }[] = [];
+        let partNumber = 1;
+        for (let start = 0; start < totalChunks; start += CHUNKS_PER_PART) {
+          const groupKeys = chunkKeys.slice(start, start + CHUNKS_PER_PART);
+          const buffers = await Promise.all(groupKeys.map(readChunk));
+          const partBody = Buffer.concat(buffers);
+          const result = await s3.send(
+            new UploadPartCommand({
+              Bucket: BUCKET,
+              Key: finalKey,
+              UploadId: multipartUploadId,
+              PartNumber: partNumber,
+              Body: partBody,
+            }),
+          );
+          if (!result.ETag) throw new Error("Storage did not return a part ETag.");
+          parts.push({ PartNumber: partNumber, ETag: result.ETag });
+          partNumber += 1;
+        }
+
+        await s3.send(
+          new CompleteMultipartUploadCommand({
             Bucket: BUCKET,
             Key: finalKey,
             UploadId: multipartUploadId,
-            PartNumber: partNumber,
-            Body: partBody,
+            MultipartUpload: { Parts: parts },
           }),
         );
-        if (!result.ETag) throw new Error("Storage did not return a part ETag.");
-        parts.push({ PartNumber: partNumber, ETag: result.ETag });
-        partNumber += 1;
+        multipartUploadId = undefined;
       }
-
-      await s3.send(
-        new CompleteMultipartUploadCommand({
-          Bucket: BUCKET,
-          Key: finalKey,
-          UploadId: multipartUploadId,
-          MultipartUpload: { Parts: parts },
-        }),
-      );
-      multipartUploadId = undefined;
-      uploaded = true;
     }
   } catch (error) {
     if (multipartUploadId) {
@@ -213,18 +245,17 @@ export async function POST(request: Request) {
         // The incomplete multipart upload will expire on its own.
       }
     }
+    await deleteKeys(chunkKeys);
     if (error instanceof UploadInputError) {
-      await deleteKeys(chunkKeys);
       return apiError(400, error.code, error.message);
     }
-    await deleteKeys(uploaded ? [] : [...chunkKeys]);
     return apiError(500, "upload_failed", error instanceof Error ? error.message : "Could not upload the file to storage.");
   }
 
   await deleteKeys(chunkKeys);
 
   try {
-    await upsertMaterial(finalKey, "user", user.id, language, contentType, level);
+    await upsertMaterial(finalKey, "user", user.id, language, contentType, level, fileName);
   } catch (error) {
     return apiError(500, "classify_failed", error instanceof Error ? error.message : "Could not classify the uploaded book.");
   }

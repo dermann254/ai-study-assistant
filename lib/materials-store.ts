@@ -5,6 +5,7 @@ import { dbInsert, dbSelect, isDbConfigured } from "@/lib/db";
 import rawLibrary from "@/data/library.json";
 import { getLanguage, LANGUAGES, languageRefFromCode } from "@/lib/languages";
 import type { LibrarySource, TopicSummary } from "@/lib/types";
+import { uploadDisplayName } from "@/lib/upload-chunks";
 
 const BUILTIN_ROOT = path.join(process.cwd(), "study materials");
 const AUDIO_EXTENSIONS = new Set([".mp3", ".wma", ".m4a", ".ogg", ".wav", ".aac", ".flac"]);
@@ -137,7 +138,7 @@ export async function materialTopics(sourceId: string): Promise<TopicSummary[]> 
 function userSourceFromRow(row: any): LibrarySource {
   return {
     id: `user_${String(row.id)}`,
-    title: String(row.file_name ?? row.key),
+    title: uploadDisplayName(row.file_name, row.key),
     level: row.cefr_level ? String(row.cefr_level) : null,
     kind: "coursebook",
     status: "ready",
@@ -291,6 +292,7 @@ export async function upsertMaterial(
   languageHint?: string,
   contentType?: string,
   cefrLevel?: string,
+  displayName?: string,
 ): Promise<void> {
   if (scope !== "user" || !userId) return;
   const tag = resolveLanguageTag(languageHint);
@@ -300,7 +302,7 @@ export async function upsertMaterial(
     user_id: userId,
     key: filePath,
     bucket: process.env.R2_BUCKET ?? "uploads",
-    file_name: filePath.split("/").pop() ?? filePath,
+    file_name: displayName?.trim() || filePath.split("/").pop() || filePath,
     content_type: contentType ?? "application/octet-stream",
     size_bytes: 0,
     target_language: tag.name,

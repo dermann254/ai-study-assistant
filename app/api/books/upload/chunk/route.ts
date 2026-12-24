@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { apiError, originAllowed } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth";
 import { s3Upload } from "@/lib/s3";
+import { cleanupStaleUploadChunks } from "@/lib/upload-cleanup";
 import {
   MAX_UPLOAD_CHUNKS,
   UPLOAD_CHUNK_BYTES,
@@ -38,6 +39,12 @@ export async function PUT(request: Request) {
   if (body.length === 0) return apiError(400, "invalid_chunk", "The chunk is empty.");
   if (body.length > UPLOAD_CHUNK_BYTES) {
     return apiError(413, "chunk_too_large", "The chunk is too large.");
+  }
+
+  // When a chunked upload starts, remove chunks of abandoned uploads so the
+  // _tmp/ folder does not grow forever.
+  if (index === 0) {
+    await cleanupStaleUploadChunks(user.id);
   }
 
   try {

@@ -42,6 +42,23 @@ export async function s3Upload(
   return key;
 }
 
+/** Create a presigned PUT URL so a browser can upload an object directly to R2. */
+export async function s3PresignedPutUrl(
+  key: string,
+  contentType: string,
+  expiresInSeconds = 900,
+): Promise<string> {
+  return getSignedUrl(
+    s3,
+    new PutObjectCommand({
+      Bucket: BUCKET,
+      Key: key,
+      ContentType: contentType,
+    }),
+    { expiresIn: expiresInSeconds }
+  );
+}
+
 /** Create a presigned GET URL for an object. Valid for 1 hour by default. */
 export async function s3PresignedUrl(
   key: string,

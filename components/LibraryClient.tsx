@@ -202,6 +202,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
   const [uploadLanguage, setUploadLanguage] = useState<string>(language.resolveLanguage().code);
   const [uploadLevel, setUploadLevel] = useState<string>("B1");
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
   const [uploadCompression, setUploadCompression] = useState<{ originalSize: number; compressedSize: number; compressed: boolean; ratio: number } | null>(null);
@@ -363,10 +364,12 @@ export function LibraryClient({ configured }: { configured: boolean }) {
     setUploadError(null);
     setUploadSuccess(null);
     setUploadCompression(null);
+    setUploadProgress(null);
     try {
       const file = uploadFile;
-      // Vercel limits each request body to 4.5 MB, so send the PDF in 4 MiB
-      // chunks and let the server assemble them in R2.
+      // Ask the server for a presigned R2 PUT URL and upload the PDF straight
+      // to R2. If the browser blocks the cross-origin PUT (bucket CORS does
+      // not allow it), fall back to sending the PDF in 4 MiB chunks.
       const initRes = await fetch("/api/books/upload/init", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -376,25 +379,44 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       if (!initRes.ok) {
         throw new Error(initJson?.error?.message ?? "Upload failed.");
       }
-      const { uploadId, chunkSize, totalChunks } = initJson as {
+      const { uploadId, chunkSize, totalChunks, presignedPutUrl } = initJson as {
         uploadId: string;
         chunkSize: number;
         totalChunks: number;
+        presignedPutUrl?: string | null;
       };
-      for (let index = 0; index < totalChunks; index += 1) {
-        const start = index * chunkSize;
-        const chunk = file.slice(start, Math.min(file.size, start + chunkSize));
-        const chunkRes = await fetch(
-          `/api/books/upload/chunk?uploadId=${encodeURIComponent(uploadId)}&index=${index}`,
-          {
+      let uploadedDirectly = false;
+      if (presignedPutUrl) {
+        try {
+          const putRes = await fetch(presignedPutUrl, {
             method: "PUT",
-            headers: { "Content-Type": "application/octet-stream" },
-            body: chunk,
-          },
-        );
-        if (!chunkRes.ok) {
-          const errJson = await chunkRes.json().catch(() => ({}));
-          throw new Error(errJson?.error?.message ?? "Upload failed.");
+            headers: { "Content-Type": "application/pdf" },
+            body: file,
+          });
+          uploadedDirectly = putRes.ok;
+        } catch {
+          // Cross-origin upload blocked (CORS): use the chunked fallback.
+          uploadedDirectly = false;
+        }
+      }
+      if (!uploadedDirectly) {
+        setUploadProgress(0);
+        for (let index = 0; index < totalChunks; index += 1) {
+          const start = index * chunkSize;
+          const chunk = file.slice(start, Math.min(file.size, start + chunkSize));
+          const chunkRes = await fetch(
+            `/api/books/upload/chunk?uploadId=${encodeURIComponent(uploadId)}&index=${index}`,
+            {
+              method: "PUT",
+              headers: { "Content-Type": "application/octet-stream" },
+              body: chunk,
+            },
+          );
+          if (!chunkRes.ok) {
+            const errJson = await chunkRes.json().catch(() => ({}));
+            throw new Error(errJson?.error?.message ?? "Upload failed.");
+          }
+          setUploadProgress(Math.round(((index + 1) / totalChunks) * 100));
         }
       }
       const res = await fetch("/api/books/upload", {
@@ -422,6 +444,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       setUploadError(error instanceof Error ? error.message : "Upload failed.");
     } finally {
       setUploading(false);
+      setUploadProgress(null);
     }
   }
 
@@ -834,7 +857,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
             disabled={!uploadFile || uploading}
             className={`btn ${uploading || !uploadFile ? "btn-secondary" : "btn-primary"} btn-sm`}
           >
-            {uploading ? "Uploading…" : "Upload PDF"}
+            {uploading ? (uploadProgress !== null ? `Uploading… ${uploadProgress}%` : "Uploading…") : "Upload PDF"}
           </button>
           <button
             type="button"

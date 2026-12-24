@@ -19,6 +19,15 @@ export const UPLOAD_PART_BYTES = 2 * UPLOAD_CHUNK_BYTES;
 /** Maximum size of a user-uploaded PDF. */
 export const MAX_UPLOAD_BYTES = 300 * 1024 * 1024;
 
+/** Content type stored for uploaded PDFs. */
+export const UPLOAD_CONTENT_TYPE = "application/pdf";
+
+/** Lifetime of a presigned direct-to-R2 upload URL, in seconds. */
+export const UPLOAD_URL_TTL_SECONDS = 900;
+
+/** Temporary chunks of abandoned uploads older than this are deleted. */
+export const UPLOAD_TMP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 /** Maximum number of chunks a single upload can have. */
 export const MAX_UPLOAD_CHUNKS = Math.ceil(MAX_UPLOAD_BYTES / UPLOAD_CHUNK_BYTES);
 
@@ -35,14 +44,33 @@ export function sanitizeUploadFileName(name: string): string {
   return safe || "book.pdf";
 }
 
+const UPLOAD_ID_PREFIX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/i;
+
+/**
+ * Display name of an uploaded book. Prefers the saved original file name;
+ * older rows stored the key's file name, which starts with the upload id.
+ * The storage key itself keeps its unique prefix.
+ */
+export function uploadDisplayName(fileName: unknown, key?: unknown): string {
+  const keyBase = typeof key === "string" ? key.split("/").pop() ?? key : "";
+  const raw = typeof fileName === "string" && fileName.trim() ? fileName.trim() : keyBase;
+  const stripped = raw.replace(UPLOAD_ID_PREFIX, "").trim();
+  return stripped || raw || "book.pdf";
+}
+
 /** Final R2 key of an uploaded book. */
 export function uploadFinalKey(userId: string, uploadId: string, fileName: string): string {
   return `user-uploads/${userId}/${uploadId}-${sanitizeUploadFileName(fileName)}`;
 }
 
+/** Prefix of the temporary upload chunks of one user. */
+export function uploadTmpPrefix(userId: string): string {
+  return `user-uploads/${userId}/_tmp/`;
+}
+
 /** Temporary R2 key of one uploaded chunk. */
 export function uploadChunkKey(userId: string, uploadId: string, index: number): string {
-  return `user-uploads/${userId}/_tmp/${uploadId}/${index}`;
+  return `${uploadTmpPrefix(userId)}${uploadId}/${index}`;
 }
 
 /** Size expected for chunk `index` of an upload with `size` bytes. */
