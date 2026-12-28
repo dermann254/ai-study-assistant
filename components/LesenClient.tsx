@@ -60,13 +60,12 @@ export function LesenClient() {
     setShowTranslation(false);
     setAnswers([]);
     setChecked([]);
+    setData(null);
     try {
       let sourceText = "";
-      if (languageRef.code === "de") {
-        for (const s of library) {
-          const t = s.topics.find((x) => x.id === selectedTopic);
-          if (t) { sourceText = t.text ?? ""; break; }
-        }
+      for (const s of library) {
+        const t = s.topics.find((x) => x.id === selectedTopic);
+        if (t) { sourceText = t.text ?? ""; break; }
       }
       const res = await fetch("/api/research", {
         method: "POST",
@@ -107,7 +106,7 @@ export function LesenClient() {
       void load();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [languageRef.code, level]);
 
   async function gradeAll() {
     if (!data) return;
@@ -156,43 +155,41 @@ export function LesenClient() {
           <h1 className="font-display text-3xl uppercase leading-[0.95] tracking-tight sm:text-4xl">Read and understand</h1>
         </div>
         <div className="flex items-center gap-2">
-          <label className="text-xs font-semibold text-ink-soft">Level</label>
-          <select value={level} onChange={(e) => setLevel(e.target.value)} className="rounded-full border-[1.5px] border-ink bg-surface px-3 py-1.5 text-sm min-h-[44px]">
+          <label className="text-xs font-semibold text-white/60">Level</label>
+          <select value={level} onChange={(e) => setLevel(e.target.value)} className="rounded-full border-[1.5px] border-white/10 bg-white/5 px-3 py-1.5 text-sm min-h-[44px]">
             {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
           </select>
         </div>
       </div>
 
       <div className="card p-4 sm:p-5">
-        <label className="text-xs font-semibold text-ink-soft">Topic</label>
+        <label className="text-xs font-semibold text-white/60">Topic</label>
         <div className="mt-1 flex gap-2">
-          <input value={topic} onChange={(e) => setTopic(e.target.value)} className="flex-1 rounded-xl border-[1.5px] border-ink bg-surface px-3 py-2 min-h-[44px] text-sm" placeholder="everyday life" />
+          <input value={topic} onChange={(e) => setTopic(e.target.value)} className="flex-1 rounded-xl border-[1.5px] border-white/10 bg-white/5 px-3 py-2 min-h-[44px] text-sm" placeholder="everyday life" />
           <button type="button" className="btn min-h-[44px] btn-primary btn-sm" onClick={() => void load()} disabled={loading}>
             {loading ? "Loading…" : "New text"}
           </button>
         </div>
       </div>
 
-      {languageRef.code === "de" ? (
-        <div className="card mt-3 p-3">
-          <label className="text-xs font-semibold text-ink-soft">Book source (optional)</label>
-          <select value={selectedTopic} onChange={(e) => setSelectedTopic(e.target.value)} className="mt-1 w-full rounded-xl border-[1.5px] border-ink bg-surface px-3 py-2 min-h-[44px] text-sm">
-            <option value="">— none —</option>
-            {library.map((s) => (
-              <optgroup key={s.id} label={s.title}>
-                {s.topics.map((t) => (
-                  <option key={t.id} value={t.id}>{t.title}</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
-      ) : null}
+      <div className="card mt-3 p-3">
+        <label className="text-xs font-semibold text-white/60">Book source (optional)</label>
+        <select value={selectedTopic} onChange={(e) => setSelectedTopic(e.target.value)} className="mt-1 w-full rounded-xl border-[1.5px] border-white/10 bg-white/5 px-3 py-2 min-h-[44px] text-sm">
+          <option value="">— none —</option>
+          {library.map((s) => (
+            <optgroup key={s.id} label={s.title}>
+              {s.topics.map((t) => (
+                <option key={t.id} value={t.id}>{t.title}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </div>
 
-      {notice ? <p className="mt-3 text-sm text-coral-deep">{notice}</p> : null}
+      {notice ? <p className="mt-3 text-sm text-red-400">{notice}</p> : null}
 
       {loading && !data ? (
-        <p className="mt-6 flex items-center gap-2 text-sm text-ink-soft"><LoaderCircle className="h-4 w-4 animate-spin" /> Loading…</p>
+        <p className="mt-6 flex items-center gap-2 text-sm text-white/60"><LoaderCircle className="h-4 w-4 animate-spin" /> Loading…</p>
       ) : null}
 
       {data ? (
@@ -204,7 +201,7 @@ export function LesenClient() {
             <button type="button" className="btn min-h-[44px] btn-secondary btn-sm mt-3" onClick={() => setShowTranslation((v) => !v)}>
               {showTranslation ? "Hide translation" : "Show English translation"}
             </button>
-            {showTranslation ? <p className="mt-2 text-xs text-ink-soft">{data.translation}</p> : null}
+            {showTranslation ? <p className="mt-2 text-xs text-white/60">{data.translation}</p> : null}
           </div>
 
           {data.vocabulary.length > 0 ? (
@@ -230,7 +227,7 @@ export function LesenClient() {
                   <div key={i} className="space-y-1">
                     <p className="text-sm font-medium">{i + 1}. {ex.question}</p>
                     {showQuestionTranslations && ex.questionEn ? (
-                      <p className="text-xs text-ink-soft">{ex.questionEn}</p>
+                      <p className="text-xs text-white/60">{ex.questionEn}</p>
                     ) : null}
                     <div className="flex gap-2">
                       <input
@@ -240,7 +237,7 @@ export function LesenClient() {
                           next[i] = e.target.value;
                           setAnswers(next);
                         }}
-                        className="flex-1 rounded-xl border-[1.5px] border-ink bg-surface px-3 py-2 min-h-[44px] text-sm"
+                        className="flex-1 rounded-xl border-[1.5px] border-white/10 bg-white/5 px-3 py-2 min-h-[44px] text-sm"
                         placeholder="Your answer…"
                       />
                       <button type="button" className="btn min-h-[44px] btn-secondary btn-sm" onClick={() => checkAnswer(i)}>
@@ -248,7 +245,7 @@ export function LesenClient() {
                       </button>
                     </div>
                     {checked[i] ? (
-                      <p className={`text-xs ${isCorrect ? "text-mint-deep" : "text-coral-deep"}`}>
+                      <p className={`text-xs ${isCorrect ? "text-emerald-400" : "text-red-400"}`}>
                         {isCorrect ? "Correct!" : `Not quite. Answer: ${ex.answer}`}
                       </p>
                     ) : null}
@@ -265,7 +262,7 @@ export function LesenClient() {
               {grading ? "Grading…" : "Check Answers with AI"}
             </button>
             {gradeResult ? (
-              <div className="mt-3 rounded-xl border-[1.5px] border-ink bg-surface p-3 text-sm whitespace-pre-wrap">{gradeResult}</div>
+              <div className="mt-3 rounded-xl border-[1.5px] border-white/10 bg-white/5 backdrop-blur-lg p-3 text-sm whitespace-pre-wrap">{gradeResult}</div>
             ) : null}
           </div>
         </div>

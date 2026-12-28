@@ -24,7 +24,8 @@ export async function PUT(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const uploadId = searchParams.get("uploadId");
-  const index = Number(searchParams.get("index"));
+  const indexParam = searchParams.get("index");
+  const index = indexParam === null || !/^\d+$/.test(indexParam) ? NaN : Number(indexParam);
   if (!isUploadId(uploadId)) return apiError(400, "invalid_upload", "The upload session is not valid.");
   if (!Number.isInteger(index) || index < 0 || index >= MAX_UPLOAD_CHUNKS) {
     return apiError(400, "invalid_chunk", "The chunk index is not valid.");

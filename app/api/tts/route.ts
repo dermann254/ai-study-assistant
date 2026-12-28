@@ -21,15 +21,8 @@ function getClientIp(request: Request): string {
   return "unknown";
 }
 
-const EDGE_VOICE_MAP: Record<string, { female: string; male: string }> = {
-  "de-DE": { female: "de-DE-KatjaNeural", male: "de-DE-ConradNeural" },
-  "fr-FR": { female: "fr-FR-DeniseNeural", male: "fr-FR-HenriNeural" },
-  "es-ES": { female: "es-ES-ElviraNeural", male: "es-ES-AlvaroNeural" },
-  "it-IT": { female: "it-IT-ElsaNeural", male: "it-IT-DiegoNeural" },
-  "pt-BR": { female: "pt-BR-FranciscaNeural", male: "pt-BR-AntonioNeural" },
-  "ja-JP": { female: "ja-JP-NanamiNeural", male: "ja-JP-KeitaNeural" },
-  "ar-XA": { female: "ar-SA-ZariyahNeural", male: "ar-SA-HamedNeural" },
-};
+/** Edge TTS voice mapping: locale -> { female voice ID, male voice ID } */
+import { EDGE_VOICE_MAP } from "@/lib/tts-voices";
 
 // Google TTS language code mapping
 const GOOGLE_LANG_MAP: Record<string, string> = {
@@ -47,7 +40,7 @@ function getRate(speed: number): string {
 
 /** Strip markdown, emojis, control characters and normalize whitespace. */
 function sanitizeText(text: string): string {
-  let t = text
+  const t = text
     // Remove markdown emphasis and headings
     .replace(/[*_`#~>\-]+/g, " ")
     // Remove emojis / symbols (non-BMP and pictographs)
@@ -201,7 +194,7 @@ export async function POST(request: Request) {
   }
 
   const TtsSchema = z.object({
-    text: z.string().trim().min(1).max(2000).optional(),
+    text: z.string().trim().max(2000).optional(),
     language: z.union([z.string().trim().min(1).max(20), z.object({ code: z.string().trim().min(1).max(20), name: z.string().optional(), locale: z.string().optional() })]),
     gender: z.enum(["male", "female"]).optional(),
     speed: z.number().optional(),
@@ -209,7 +202,9 @@ export async function POST(request: Request) {
     jaVoiceStyle: z.enum(["standard", "anime"]).optional(),
     dialogue: z.array(z.object({
       speaker: z.string(),
-      role: z.enum(["host", "guest"]),
+      role: z.enum(["host", "guest"]).optional(),
+      gender: z.enum(["male", "female"]).optional(),
+      emotion: z.enum(["neutral", "happy", "urgent"]).optional(),
       text: z.string().trim().min(1),
       locale: z.string().optional(),
     })).optional(),
@@ -221,7 +216,7 @@ export async function POST(request: Request) {
   }
 
   const text = sanitizeText(parsed.data.text?.trim() || "");
-  if (!text) {
+  if (!text && !parsed.data.dialogue?.length) {
     return browserFallbackResponse();
   }
   const gender: "male" | "female" = parsed.data.gender ?? "female";
@@ -246,12 +241,12 @@ export async function POST(request: Request) {
   const googleLang = getGoogleLang(locale);
 
   // Helper: try Edge TTS then Google TTS for a single text chunk
-  async function synthSingle(txt: string, loc: string, gen: "male" | "female"): Promise<Buffer | null> {
+  async function synthSingle(txt: string, loc: string, gen: "male" | "female", turnRate?: string, turnPitch?: string, jaStyle?: string): Promise<Buffer | null> {
     if (supportsEdgeTTS(loc)) {
       let buf: Buffer | null = null;
       try {
         buf = await Promise.race([
-          synthesizeEdgeMp3(txt, loc, gen, rate, pitch, jaVoiceStyle),
+          synthesizeEdgeMp3(txt, loc, gen, turnRate ?? rate, turnPitch ?? pitch, jaStyle ?? jaVoiceStyle),
           new Promise<null>((resolve) => setTimeout(() => resolve(null), 12000)),
         ]);
       } catch (err) {
@@ -271,8 +266,10 @@ export async function POST(request: Request) {
     const silenceGap = Buffer.concat(Array(9).fill(silenceFrame));
 
     let first = true;
+    let synthesizedTurns = 0;
     for (const turn of parsed.data.dialogue) {
-      const turnGender = turn.role === "host" ? "female" : "male";
+      // Explicit gender wins; fall back to role-based inference.
+      const turnGender = turn.gender ?? (turn.role === "host" ? "female" : "male");
       const turnLocale = turn.locale === "de" ? "de-DE"
         : turn.locale === "fr" ? "fr-FR"
         : turn.locale === "es" ? "es-ES"
@@ -282,14 +279,30 @@ export async function POST(request: Request) {
         : turn.locale === "ar" ? "ar-XA"
         : (turn.locale || locale);
 
-      if (!first) chunks.push(silenceGap);
-      first = false;
+      // Emotion prosody per turn: happy/urgent/neutral.
+      let turnRate = rate;
+      let turnPitch = pitch;
+      if (turn.emotion === "happy") {
+        turnRate = "+6%";
+        turnPitch = "+6Hz";
+      } else if (turn.emotion === "urgent") {
+        turnRate = "+10%";
+        turnPitch = "+8Hz";
+      } else if (turn.emotion === "neutral") {
+        turnRate = rate;
+        turnPitch = pitch;
+      }
 
-      const buf = await synthSingle(turn.text, turnLocale, turnGender);
-      if (buf) chunks.push(buf);
+      const buf = await synthSingle(sanitizeText(turn.text), turnLocale, turnGender, turnRate, turnPitch, jaVoiceStyle);
+      if (buf) {
+        if (!first) chunks.push(silenceGap);
+        first = false;
+        synthesizedTurns += 1;
+        chunks.push(buf);
+      }
     }
 
-    if (chunks.length > 0) {
+    if (synthesizedTurns > 0) {
       return audioResponse(Buffer.concat(chunks));
     }
     return browserFallbackResponse();

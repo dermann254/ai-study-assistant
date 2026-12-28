@@ -12,6 +12,17 @@
  * to msedge-tts `toStream(text, { pitch, rate })`.
  */
 
+/** Edge TTS voice mapping: locale -> { female voice ID, male voice ID } */
+export const EDGE_VOICE_MAP: Record<string, { female: string; male: string }> = {
+  "de-DE": { female: "de-DE-KatjaNeural", male: "de-DE-ConradNeural" },
+  "fr-FR": { female: "fr-FR-DeniseNeural", male: "fr-FR-HenriNeural" },
+  "es-ES": { female: "es-ES-ElviraNeural", male: "es-ES-AlvaroNeural" },
+  "it-IT": { female: "it-IT-ElsaNeural", male: "it-IT-DiegoNeural" },
+  "pt-BR": { female: "pt-BR-FranciscaNeural", male: "pt-BR-AntonioNeural" },
+  "ja-JP": { female: "ja-JP-NanamiNeural", male: "ja-JP-KeitaNeural" },
+  "ar-XA": { female: "ar-SA-ZariyahNeural", male: "ar-SA-HamedNeural" },
+};
+
 export type JaVoiceStyle = "standard" | "anime";
 export type JaVoiceGender = "female" | "male";
 

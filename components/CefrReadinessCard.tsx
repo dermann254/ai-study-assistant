@@ -45,12 +45,12 @@ export function CefrReadinessCard() {
   if (readiness === null) return null;
 
   return (
-    <div className="mt-6 rounded-[0.35rem] border-2 border-ink bg-surface p-4 shadow-hard-sm">
+    <div className="mt-6 rounded-[0.35rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-4 shadow-hard-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="eyebrow">CEFR readiness · {language.resolveLanguage().name}</p>
           <h3 className="mt-1 font-display text-2xl uppercase">{language.level} Readiness: {readiness}%</h3>
-          <p className="mt-1 text-xs text-ink-soft">{completed} of {total} chapters complete · {streak}-day streak</p>
+          <p className="mt-1 text-xs text-white/60">{completed} of {total} chapters complete · {streak}-day streak</p>
         </div>
         <Link href="/learn" className="btn btn-primary btn-sm">Continue next lesson</Link>
       </div>

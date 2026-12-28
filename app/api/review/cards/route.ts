@@ -60,8 +60,23 @@ export async function POST(request: Request) {
   if (!user) return apiError(401, "not_authenticated", "Log in first.");
   const body = await readJson(request);
   if (!body.ok) return apiError(400, "invalid_json", "The request was not valid JSON.");
+  if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) return apiError(400, "invalid_request", "The request must be a JSON object.");
   const data = body.data as ReviewCardBody;
-  const cards = Array.isArray(data?.cards) ? data.cards : [];
+  if (!Array.isArray(data.cards) || data.cards.length > 5000) return apiError(400, "invalid_cards", "cards must be an array of at most 5000 valid review cards.");
+  const cards = data.cards;
+  const ids = new Set<string>();
+  for (const card of cards) {
+    if (!card || typeof card !== "object" || Array.isArray(card)) return apiError(400, "invalid_cards", "Each review card must be an object.");
+    const c = card as CardInput;
+    if (typeof c.id !== "string" || !c.id.trim() || ids.has(c.id) || typeof c.fix !== "string" || !c.fix.trim() || typeof c.languageName !== "string" || !c.languageName.trim()) return apiError(400, "invalid_cards", "Each review card needs a unique id, languageName and fix.");
+    ids.add(c.id);
+    for (const value of [c.createdAt, c.dueAt]) {
+      if (value != null && !Number.isFinite(new Date(value).getTime())) return apiError(400, "invalid_cards", "Review card dates must be valid timestamps.");
+    }
+    for (const value of [c.intervalDays, c.successes]) {
+      if (value != null && (typeof value !== "number" || !Number.isFinite(value) || value < 0)) return apiError(400, "invalid_cards", "Review scheduling values must be non-negative numbers.");
+    }
+  }
   const now = new Date().toISOString();
 
   // Delete existing cards for this user.
@@ -82,8 +97,12 @@ export async function POST(request: Request) {
       why: String(c.why ?? ""),
       source: c.source ?? null,
       material_title: c.materialTitle ?? null,
-      created_at: String(c.createdAt ?? now),
-      due_at: c.dueAt ?? null,
+      created_at: c.createdAt
+        ? (typeof c.createdAt === "number" ? new Date(c.createdAt).toISOString() : String(c.createdAt))
+        : now,
+      due_at: c.dueAt
+        ? (typeof c.dueAt === "number" ? new Date(c.dueAt).toISOString() : String(c.dueAt))
+        : null,
       interval_days: Number(c.intervalDays ?? 1),
       successes: Number(c.successes ?? 0),
     });

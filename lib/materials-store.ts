@@ -318,10 +318,11 @@ export async function upsertMaterial(
         return;
       } catch (retryError) {
         console.warn("[materials-store] upsertMaterial retry failed:", retryError instanceof Error ? retryError.message : retryError);
-        return;
+        throw retryError;
       }
     }
     console.warn("[materials-store] upsertMaterial failed:", message);
+    throw error;
   }
 }
 

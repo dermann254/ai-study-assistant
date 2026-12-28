@@ -3,12 +3,18 @@
 import type { LanguageRef, SpeakResponse } from "@/lib/types";
 import type { VoiceGender } from "@/lib/voices";
 import { getBrowserLocale, getVoiceEntryOrOther } from "@/src/config/voices";
+import { registerAudioOwner, stopOtherAudio } from "@/lib/audio-bus";
 
 /* ------------------------------------------------------------------ */
 /* Audio output                                                        */
 /* ------------------------------------------------------------------ */
 
 const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+
+function estimateDuration(text: string, rate: number): number {
+  const charsPerSec = 4.5 * rate;
+  return Math.max(1, Math.ceil(text.length / charsPerSec));
+}
 
 let audioEl: HTMLAudioElement | null = null;
 let activeFinish: (() => void) | null = null;
@@ -27,6 +33,13 @@ function finishActive(): void {
   const finish = activeFinish;
   activeFinish = null;
   if (finish) finish();
+}
+
+/** Register speech-client as an audio owner and stop other audio. */
+function initAudioOwner(): void {
+  registerAudioOwner("speech-client", () => {
+    stopPlayback();
+  });
 }
 
 /** Stop any WAV or device-voice playback and mark callbacks as finished. */
@@ -49,6 +62,11 @@ export function stopPlayback(): void {
     // ignore
   }
   finishActive();
+}
+
+// Initialize audio owner on first import
+if (typeof window !== "undefined") {
+  initAudioOwner();
 }
 
 /** Call from the first user gesture so later tutor audio can play. */
@@ -77,6 +95,7 @@ export function unlockAudio(): void {
  */
 export function playWav(dataUrl: string, options: { rate?: number; onEnd?: () => void } = {}): Promise<boolean> {
   if (typeof window === "undefined") return Promise.resolve(false);
+  stopOtherAudio("speech-client");
   stopPlayback();
   const audio = getAudio();
   if (!audio) {
@@ -281,6 +300,7 @@ export async function speakInBrowser(
     return "unavailable";
   }
 
+  stopOtherAudio("speech-client");
   stopPlayback();
   const seq = speechSeq;
   const voices = await loadDeviceVoices();
@@ -300,16 +320,34 @@ export async function speakInBrowser(
     return "unavailable";
   }
 
+  // Verify first chunk can be created as an utterance before returning started
+  let utteranceCreated = false;
+  try {
+    const testUtterance = new SpeechSynthesisUtterance(chunks[0]);
+    utteranceCreated = true;
+  } catch {
+    options.onEnd?.();
+    return "unavailable";
+  }
+
   const synth = window.speechSynthesis;
   let finished = false;
+  let speakFailed = false;
   let index = 0;
   const finish = () => {
     if (finished) return;
     finished = true;
+    clearTimeout(watchdog);
     if (activeFinish === finish) activeFinish = null;
     options.onEnd?.();
   };
   activeFinish = finish;
+
+  // Watchdog: if onend never fires, finish after estimated duration + 2s buffer
+  const durationSec = estimateDuration(trimmed, options.rate ?? 1);
+  const watchdog = setTimeout(() => {
+    if (!finished) finish();
+  }, (durationSec + 2) * 1000);
 
   const speakNext = () => {
     if (finished) return;
@@ -333,6 +371,8 @@ export async function speakInBrowser(
       utterance.onerror = finish;
       synth.speak(utterance);
     } catch {
+      // utterance creation or speak failed – stop and finish cleanly
+      speakFailed = true;
       finish();
     }
   };
@@ -340,6 +380,11 @@ export async function speakInBrowser(
   try {
     synth.cancel();
     speakNext();
+    // If utterance creation or speak failed, return unavailable
+    if (speakFailed || !utteranceCreated) {
+      finish();
+      return "unavailable";
+    }
     return "started";
   } catch {
     finish();
@@ -378,6 +423,7 @@ export type SpokenWith = "magpie" | "browser" | "none";
 
 interface TtsApiResponse {
   fallback?: boolean;
+  useBrowserFallback?: boolean;
   audio?: string | null;
   locale?: string;
   tts?: string;
@@ -413,18 +459,19 @@ export async function speakText({
   onEnd,
 }: SpeakTextInput): Promise<SpokenWith> {
   const trimmed = text?.trim();
+  stopOtherAudio("speech-client");
   stopPlayback();
   if (!trimmed) {
     onEnd?.();
     return "none";
   }
 
+  const requestSeq = speechSeq;
   const langRef = asLanguageRef(language);
   const entry = getVoiceEntryOrOther(langRef.code);
   let fallbackLocale =
     langRef.code === "other" && langRef.locale ? langRef.locale : entry.browserLocale || getBrowserLocale(langRef.code);
   let audioBlocked = false;
-  let serverRequestedFallback = false;
 
   try {
     const response = await fetch("/api/tts", {
@@ -441,6 +488,7 @@ export async function speakText({
       // Match server maxDuration (45s) with a small safety margin.
       signal: AbortSignal.timeout(40_000),
     });
+    if (requestSeq !== speechSeq) return "none";
     if (response.ok) {
       const contentType = typeof response.headers?.get === "function" ? (response.headers.get("content-type") ?? "") : "";
       if (contentType.includes("audio/")) {
@@ -452,17 +500,16 @@ export async function speakText({
           reader.onerror = reject;
           reader.readAsDataURL(blob);
         });
-        // Extract base64 part for playWav
-        const base64 = dataUrl.split(",")[1] ?? "";
-        const started = await playWav(base64, { rate, onEnd });
+        if (requestSeq !== speechSeq) return "none";
+        const started = await playWav(dataUrl, { rate, onEnd });
         if (started) return "magpie";
         audioBlocked = true;
         console.warn("[tts] Browser blocked audio playback; trying speechSynthesis fallback.");
       } else {
         // Fallback: try JSON format (backward compat)
         const data = (await response.json()) as TtsApiResponse | null;
+        if (requestSeq !== speechSeq) return "none";
         if (data?.locale) fallbackLocale = data.locale;
-        if (data?.fallback) serverRequestedFallback = true;
         if (!data?.fallback && typeof data?.audio === "string" && data.audio) {
           const started = await playWav(data.audio, { rate, onEnd });
           if (started) return "magpie";
@@ -482,20 +529,10 @@ export async function speakText({
     }
   }
 
-  // Fall back to browser speechSynthesis when offline, when browser blocked audio playback, or when server requested it
-  const shouldFallback = typeof navigator === "undefined" || !navigator.onLine || audioBlocked || serverRequestedFallback;
-  if (shouldFallback) {
-    const outcome = await speakInBrowser(trimmed, fallbackLocale, { rate, onEnd, gender: gender ?? null });
-    if (outcome !== "started") {
-      console.error(
-        `[tts] speechSynthesis could not speak ${fallbackLocale}. Check that a voice for this locale is installed.`,
-      );
-    }
-    return outcome === "started" ? "browser" : "none";
-  }
-  // Online: do not fall back to robotic browser voices
-  onEnd?.();
-  return "none";
+  // Fall back on service errors as well as explicit fallback responses.
+  if (requestSeq !== speechSeq && !audioBlocked) return "none";
+  const outcome = await speakInBrowser(trimmed, fallbackLocale, { rate, onEnd, gender: gender ?? null });
+  return outcome === "started" ? "browser" : "none";
 }
 
 /**
@@ -578,7 +615,7 @@ export function recognitionErrorMessage(error: string): string | null {
       const offline = typeof navigator !== "undefined" && navigator.onLine === false;
       return offline
         ? "Voice input needs an internet connection. Try again or type."
-        : "This browser's built-in voice input is unavailable here. Type instead.";
+        : "This browser's voice service is unreachable (it may be blocked by a firewall or VPN). Type instead, or try Edge or Safari.";
     }
     case "language-not-supported":
       return "Voice input for this language is not available in this browser. Type instead.";
@@ -851,4 +888,21 @@ export function createRecognizer(locale: string, handlers: RecognizerHandlers): 
   };
 
   return { start, stop, abort };
+}
+
+
+/** Read an audio response body as a data URL. Returns null when it has no usable audio. */
+
+export async function readAudioDataUrl(response: Response): Promise<string | null> {
+  if (!response.ok) return null;
+  const contentType = response.headers?.get("content-type") ?? "";
+  if (!contentType.includes("audio/")) return null;
+  const blob = await response.blob();
+  if (blob.size <= 500 || !blob.type.includes("audio")) return null;
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
 }

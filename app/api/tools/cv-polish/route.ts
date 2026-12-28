@@ -11,9 +11,12 @@ export async function POST(request: Request) {
     if (!originAllowed(request)) return apiError(403, "bad_origin", "This app does not accept requests from that page.");
     const body = await readJson(request);
     if (!body.ok) return apiError(400, "invalid_json", "The request was not valid JSON.");
+    if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) {
+      return apiError(400, "invalid_request", "Expected a JSON object.");
+    }
     const data = body.data as { achievements: string; jobTitle?: string; locale?: string };
-    const achievements = typeof data.achievements === "string" ? data.achievements.trim() : "";
-    const jobTitle = typeof data.jobTitle === "string" ? data.jobTitle.trim() : "";
+    const achievements = typeof data.achievements === "string" ? data.achievements.trim().slice(0, 6000) : "";
+    const jobTitle = typeof data.jobTitle === "string" ? data.jobTitle.trim().slice(0, 160) : "";
     const locale = typeof data.locale === "string" ? data.locale : "en";
 
     if (!achievements) return apiError(400, "empty_achievements", "No achievements text to polish.");

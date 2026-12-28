@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 import { pathToFileURL } from "node:url";
 import { Readable } from "node:stream";
 import { PDFParse } from "pdf-parse";
 import { getSource } from "@/lib/library";
+import { getMaterialSource } from "@/lib/materials-store";
 import { ocrPageImage } from "@/lib/ocr";
 import { findPdfFileInDir, normalizePdfName } from "@/lib/pdf-utils";
 import { OPEN_COURSEBOOKS } from "@/src/config/openCoursebooks";
@@ -145,9 +147,15 @@ async function loadParser(source: LibrarySource): Promise<CachedParser> {
   const promise = (async () => {
     ensureWorker();
     const filePath = resolveMaterialPath(source);
-    if (!filePath) throw new Error("The PDF file for this book was not found.");
-    const data = await fsp.readFile(/*turbopackIgnore: true*/ filePath);
-    const parser = new PDFParse({ data });
+    // Local PDFs are intentionally excluded from production deployments.
+    // Reuse the trusted catalog CDN URL so extraction/OCR works on Vercel too.
+    const remoteUrl = getMaterialSource(source.id)?.filePath;
+    if (!filePath && (!remoteUrl || !remoteUrl.startsWith("https://"))) {
+      throw new Error("The PDF file for this book was not found.");
+    }
+    const parser = filePath
+      ? new PDFParse({ data: await fsp.readFile(/*turbopackIgnore: true*/ filePath) })
+      : new PDFParse({ url: remoteUrl! });
     let totalPages = source.pageCount || 0;
     if (!totalPages) {
       try {
@@ -205,7 +213,7 @@ export async function renderMaterialPageImage(sourceId: string, page: number): P
   const cached = await loadParser(source);
   const safePage = clampPage(page, cached.totalPages);
   const safeId = String(sourceId).replace(/[^a-zA-Z0-9_-]/g, "_");
-  const cacheDir = path.join(process.cwd(), ".cache", "pdf-pages", safeId);
+  const cacheDir = path.join(os.tmpdir(), "say-it-again", "pdf-pages", safeId);
   const cacheFile = path.join(cacheDir, `page-${safePage}.png`);
   if (fs.existsSync(cacheFile)) {
     return { buffer: await fsp.readFile(cacheFile), contentType: "image/png" };
@@ -218,8 +226,11 @@ export async function renderMaterialPageImage(sourceId: string, page: number): P
   const pageImage = shot.pages?.[0];
   if (!pageImage?.data) return null;
   const buffer = Buffer.from(pageImage.data);
-  fs.mkdirSync(cacheDir, { recursive: true });
-  await fsp.writeFile(cacheFile, buffer);
+  // Cache writes are optional, including on read-only serverless filesystems.
+  try {
+    await fsp.mkdir(cacheDir, { recursive: true });
+    await fsp.writeFile(cacheFile, buffer);
+  } catch { /* best-effort cache */ }
   return { buffer, contentType: "image/png" };
 }
 
@@ -448,10 +459,11 @@ function collectAudioFiles(dir: string, base = dir): string[] {
 }
 
 function resolveAudioFolder(source: LibrarySource): string | null {
-  if (source.audioFolderPath) return source.audioFolderPath;
+  if (source.audioFolderPath && fs.existsSync(source.audioFolderPath)) return source.audioFolderPath;
   const folderName = source.audio?.folder;
   if (!folderName || folderName.includes("/") || folderName.includes("\\")) return null;
-  return path.join(MATERIALS_DIR, folderName);
+  const folderPath = path.join(MATERIALS_DIR, folderName);
+  return fs.existsSync(folderPath) && fs.statSync(folderPath).isDirectory() ? folderPath : null;
 }
 
 import audioManifest from "@/lib/audio-manifest";
@@ -538,7 +550,7 @@ export function getAudioTrackFile(
       filePath: finalFilePath,
       name: path.basename(filePath),
       contentType,
-      size: stat.size,
+      size: fs.statSync(finalFilePath).size,
     };
   } catch {
     return null;

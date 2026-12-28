@@ -34,7 +34,7 @@ export function AudioPlayer({
   formatTime,
 }: AudioPlayerProps) {
   return (
-    <div className="rounded-xl border-[1.5px] border-ink bg-surface p-3">
+    <div className="rounded-xl border-[1.5px] border-white/10 bg-white/5 backdrop-blur-lg p-3">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -57,7 +57,7 @@ export function AudioPlayer({
             onChange={onSeek}
             className="w-full"
           />
-          <div className="flex justify-between text-xs text-ink-soft">
+          <div className="flex justify-between text-xs text-white-soft">
             <span>{formatTime(currentTime)}</span>
             <span>{formatTime(duration)}</span>
           </div>
@@ -67,14 +67,14 @@ export function AudioPlayer({
         <div className="flex gap-1">
           <button
             type="button"
-            className={`rounded-full border-[1.5px] border-ink px-2 py-1 text-xs font-semibold min-h-[32px] ${speed === 0.8 ? "bg-ink text-surface" : "bg-surface"}`}
+            className={`rounded-full border-[1.5px] border-white/10 px-2 py-1 text-xs font-semibold min-h-[32px] ${speed === 0.8 ? "bg-white/5 backdrop-blur-lg text-white" : "bg-white/5"}`}
             onClick={() => onSpeedChange(0.8)}
           >
             0.8x
           </button>
           <button
             type="button"
-            className={`rounded-full border-[1.5px] border-ink px-2 py-1 text-xs font-semibold min-h-[32px] ${speed === 1.0 ? "bg-ink text-surface" : "bg-surface"}`}
+            className={`rounded-full border-[1.5px] border-white/10 px-2 py-1 text-xs font-semibold min-h-[32px] ${speed === 1.0 ? "bg-white/5 backdrop-blur-lg text-white" : "bg-white/5"}`}
             onClick={() => onSpeedChange(1.0)}
           >
             1.0x
@@ -86,21 +86,21 @@ export function AudioPlayer({
       <div className="mt-2 flex gap-2">
         <button
           type="button"
-          className={`rounded-full border-[1.5px] border-ink px-3 py-1 text-xs font-semibold min-h-[32px] ${examMode ? "bg-ink text-surface" : "bg-surface"}`}
+          className={`rounded-full border-[1.5px] border-white/10 px-3 py-1 text-xs font-semibold min-h-[32px] ${examMode ? "bg-white/5 backdrop-blur-lg text-white" : "bg-white/5"}`}
           onClick={() => onExamModeChange(true)}
         >
           Exam Mode (Max 2 Plays)
         </button>
         <button
           type="button"
-          className={`rounded-full border-[1.5px] border-ink px-3 py-1 text-xs font-semibold min-h-[32px] ${!examMode ? "bg-ink text-surface" : "bg-surface"}`}
+          className={`rounded-full border-[1.5px] border-white/10 px-3 py-1 text-xs font-semibold min-h-[32px] ${!examMode ? "bg-white/5 backdrop-blur-lg text-white" : "bg-white/5"}`}
           onClick={() => onExamModeChange(false)}
         >
           Practice Mode (Unlimited)
         </button>
       </div>
       {examMode ? (
-        <p className="mt-1 text-xs text-ink-soft">Plays used: {playCount}/2</p>
+        <p className="mt-1 text-xs text-white-soft">Plays used: {playCount}/2</p>
       ) : null}
     </div>
   );

@@ -28,3 +28,8 @@ public/pdf-cmaps/
 public/pdf-standard_fonts/
 public/pdf-icc/
 .neon
+
+# Isolated local production verification
+.next-verification/
+
+.next-*/

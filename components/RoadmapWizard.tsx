@@ -125,11 +125,11 @@ export default function RoadmapWizard() {
     return (
       <section className="mx-auto w-full max-w-[32rem] py-10 px-4 sm:px-6 lg:px-10">
         <div className="flex flex-col items-center gap-4 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-text)]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--brand-primary-text)]">
             <Check className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-surface">Roadmap saved</h2>
-          <p className="max-w-sm text-base leading-relaxed text-ink-soft">
+          <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-white">Roadmap saved</h2>
+          <p className="max-w-sm text-base leading-relaxed text-white/60">
             Your journey tracker is ready. Come back to update your progress at any time.
           </p>
           <button
@@ -145,23 +145,23 @@ export default function RoadmapWizard() {
 
   return (
     <section className="mx-auto w-full max-w-[34rem] px-4 py-10 sm:px-6 lg:px-10">
-      <div className="mb-6 flex items-center justify-between text-[0.68rem] font-bold uppercase tracking-[0.12em] text-surface">
+      <div className="mb-6 flex items-center justify-between text-[0.68rem] font-bold uppercase tracking-[0.12em] text-white">
         <span>Step {step + 1} of {STEPS.length}</span>
         <span>{progressPercent()}% complete</span>
       </div>
-      <div className="mb-10 h-1 w-full rounded-full border-2 border-surface/30 bg-ink/10">
-        <div className="h-full rounded-full border-2 border-[var(--brand-border)] bg-[var(--brand-primary)]" style={{ width: `${progressPercent()}%` }} />
+      <div className="mb-10 h-1 w-full rounded-full border-2 border-white/10/30 bg-white/5 backdrop-blur-lg/10">
+        <div className="h-full rounded-full border-2 border-[var(--accent)] bg-[var(--accent)]" style={{ width: `${progressPercent()}%` }} />
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6 card p-6 sm:p-8 rounded-[0.5rem]">
-        <div className="flex items-center gap-2 mb-4 text-sm font-bold uppercase tracking-[0.08em] text-surface">
-          <ArrowRight className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" aria-hidden="true" />
+        <div className="flex items-center gap-2 mb-4 text-sm font-bold uppercase tracking-[0.08em] text-white">
+          <ArrowRight className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
           <span>{STEPS[step].label}</span>
         </div>
 
         {STEPS[step].key === "goal" && (
           <>
-            <p className="text-base leading-relaxed text-ink-soft">What brings you to Germany?</p>
+            <p className="text-base leading-relaxed text-white/60">What brings you to Germany?</p>
             <div className="mt-4 grid gap-2 sm:grid-cols-3">
               {GOALS.map((item) => (
                 <button
@@ -169,7 +169,7 @@ export default function RoadmapWizard() {
                   type="button"
                   onClick={() => setGoal(item.value)}
                   className={`flex flex-col items-center gap-2 rounded-[0.25rem] border-2 px-4 py-3 text-left font-bold text-[0.75rem] transition-colors ${
-                    goal === item.value ? "border-[var(--brand-border)] bg-[var(--brand-primary)]/10 text-ink" : "border-surface/50 text-ink-soft hover:border-surface"
+                    goal === item.value ? "border-[var(--accent)] bg-[var(--accent)]/10 text-white" : "border-white/10/50 text-white/60 hover:border-white/10"
                   }`}
                 >
                   <Target className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -182,7 +182,7 @@ export default function RoadmapWizard() {
 
         {STEPS[step].key === "level" && (
           <>
-            <p className="text-base leading-relaxed text-ink-soft">What is your current German level?</p>
+            <p className="text-base leading-relaxed text-white/60">What is your current German level?</p>
             <div className="mt-4 grid gap-2 sm:grid-cols-4">
               {LEVELS.map((item) => (
                 <button
@@ -190,7 +190,7 @@ export default function RoadmapWizard() {
                   type="button"
                   onClick={() => setLevel(item)}
                   className={`rounded-[0.25rem] border-2 px-4 py-3 text-center font-bold text-[0.75rem] uppercase tracking-[0.06em] transition-colors ${
-                    level === item ? "border-[var(--brand-border)] bg-[var(--brand-primary)]/10 text-ink" : "border-surface/50 text-ink-soft hover:border-surface"
+                    level === item ? "border-[var(--accent)] bg-[var(--accent)]/10 text-white" : "border-white/10/50 text-white/60 hover:border-white/10"
                   }`}
                 >
                   {item}
@@ -202,11 +202,11 @@ export default function RoadmapWizard() {
 
         {STEPS[step].key === "exam" && (
           <>
-            <p className="text-base leading-relaxed text-ink-soft">Which exam do you want to take?</p>
+            <p className="text-base leading-relaxed text-white/60">Which exam do you want to take?</p>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {EXAMS.map((board) => (
                 <div key={board} className="grid gap-2">
-                  <p className="text-[0.68rem] font-bold uppercase tracking-[0.08em] text-ink-soft">{board}</p>
+                  <p className="text-[0.68rem] font-bold uppercase tracking-[0.08em] text-white/60">{board}</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {LEVELS.map((item) => (
                       <button
@@ -214,7 +214,7 @@ export default function RoadmapWizard() {
                         type="button"
                         onClick={() => { setExamBoard(board); setExamLevel(item); }}
                         className={`rounded-[0.25rem] border-2 px-3 py-2 text-center text-xs font-bold uppercase transition-colors ${
-                          examBoard === board && examLevel === item ? "border-[var(--brand-border)] bg-[var(--brand-primary)]/10 text-ink" : "border-surface/50 text-ink-soft hover:border-surface"
+                          examBoard === board && examLevel === item ? "border-[var(--accent)] bg-[var(--accent)]/10 text-white" : "border-white/10/50 text-white/60 hover:border-white/10"
                         }`}
                       >
                         {item}
@@ -229,14 +229,14 @@ export default function RoadmapWizard() {
 
         {STEPS[step].key === "date" && (
           <>
-            <p className="text-base leading-relaxed text-ink-soft">When do you want to take the exam?</p>
+            <p className="text-base leading-relaxed text-white/60">When do you want to take the exam?</p>
             <div className="mt-4">
-              <label className="block mb-2 text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Target date</label>
+              <label className="block mb-2 text-xs font-bold uppercase tracking-[0.08em] text-white/60">Target date</label>
               <input
                 type="date"
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
-                className="w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-4 py-3 text-sm font-bold text-ink placeholder-ink/40 focus:border-[var(--brand-border)] focus:outline-none"
+                className="w-full rounded-[0.25rem] border-2 border-white/10/50 bg-transparent px-4 py-3 text-sm font-bold text-white placeholder-ink/40 focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
           </>
@@ -244,7 +244,7 @@ export default function RoadmapWizard() {
 
         {STEPS[step].key === "time" && (
           <>
-            <p className="text-base leading-relaxed text-ink-soft">How much time can you study each day?</p>
+            <p className="text-base leading-relaxed text-white/60">How much time can you study each day?</p>
             <div className="mt-4 flex items-center gap-3">
               <input
                 type="number"
@@ -252,15 +252,15 @@ export default function RoadmapWizard() {
                 onChange={(event) => setMinutes(event.target.value)}
                 min="5"
                 step="5"
-                className="w-[4rem] rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-3 py-2 text-sm font-bold text-ink focus:border-[var(--brand-border)] focus:outline-none"
+                className="w-[4rem] rounded-[0.25rem] border-2 border-white/10/50 bg-transparent px-3 py-2 text-sm font-bold text-white focus:border-[var(--accent)] focus:outline-none"
               />
-              <span className="text-sm text-ink-soft">minutes per day</span>
+              <span className="text-sm text-white/60">minutes per day</span>
             </div>
           </>
         )}
 
         {error && (
-          <div className="rounded-[0.25rem] border-2 border-coral bg-coral/10 px-3 py-2 text-sm font-bold text-coral">
+          <div className="rounded-[0.25rem] border-2 border-[#DC2626] bg-[#DC2626]/10 px-3 py-2 text-sm font-bold text-white">
             {error}
           </div>
         )}
@@ -297,8 +297,8 @@ export default function RoadmapWizard() {
 
       {step === STEPS.length - 1 && (
         <section className="mt-10 card border-t-[10px] p-6 sm:p-8 rounded-[0.5rem]" aria-labelledby="journey-heading">
-          <div className="flex items-center gap-2 mb-6 text-sm font-bold uppercase tracking-[0.12em] text-surface">
-            <Globe className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" aria-hidden="true" />
+          <div className="flex items-center gap-2 mb-6 text-sm font-bold uppercase tracking-[0.12em] text-white">
+            <Globe className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
             <h2 id="journey-heading" className="font-bold">Your journey tracker</h2>
           </div>
           <div className="grid gap-4">
@@ -309,7 +309,7 @@ export default function RoadmapWizard() {
                 <div
                   key={item.key}
                   className={`flex items-center gap-3 rounded-[0.25rem] border-2 px-4 py-3 transition-colors ${
-                    isDone ? "border-green bg-green/10 text-green" : isCurrent ? "border-[var(--brand-border)] bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "border-surface/40 text-ink-soft"
+                    isDone ? "border-green bg-green/10 text-green" : isCurrent ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent-text)]" : "border-white/10/40 text-white/60"
                   }`}
                 >
                   <div className="shrink-0 flex items-center justify-center rounded-full border-2 p-0.5">
@@ -322,7 +322,7 @@ export default function RoadmapWizard() {
                     )}
                   </div>
                   <span className="font-semibold text-[0.75rem]">{item.label}</span>
-                  <span className="ml-auto text-[0.68rem] text-ink-soft">
+                  <span className="ml-auto text-[0.68rem] text-white/60">
                     {isDone ? "Done" : isCurrent ? "Now" : "Up next"}
                   </span>
                 </div>

@@ -181,13 +181,13 @@ function matchesLevel(source: SourceSummary, filter: string): boolean {
 
 function badgeClass(badge: string): string {
   const key = badge.toUpperCase();
-  if (key.includes("KURSBUCH")) return "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]";
-  if (key.includes("ARBEITSBUCH") || key.includes("ÜBUNGSBUCH")) return "bg-mint";
-  if (key.includes("ÜBUNGEN")) return "bg-coral text-surface";
-  if (key.includes("AUDIO")) return "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]";
-  if (key.includes("LEHRER")) return "bg-canvas";
-  if (key.includes("GRAMMATIK")) return "bg-ink text-[var(--brand-primary)]";
-  return "bg-surface";
+  if (key.includes("KURSBUCH")) return "bg-[var(--accent)] text-[var(--brand-primary-text)]";
+  if (key.includes("ARBEITSBUCH") || key.includes("ÜBUNGSBUCH")) return "bg-white/5";
+  if (key.includes("ÜBUNGEN")) return "bg-[var(--brand-secondary)] text-[var(--brand-secondary-text)]";
+  if (key.includes("AUDIO")) return "bg-[var(--accent)] text-[var(--brand-primary-text)]";
+  if (key.includes("LEHRER")) return "bg-black/50";
+  if (key.includes("GRAMMATIK")) return "bg-white/5 backdrop-blur-lg text-[var(--accent-text)]";
+  return "bg-white/5";
 }
 
 function foldSearch(value: string): string {
@@ -238,6 +238,9 @@ export function LibraryClient({ configured }: { configured: boolean }) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
   const [uploadCompression, setUploadCompression] = useState<{ originalSize: number; compressedSize: number; compressed: boolean; ratio: number } | null>(null);
+  const [isSyncingR2, setIsSyncingR2] = useState(false);
+  const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
+  const [syncStatusError, setSyncStatusError] = useState<string | null>(null);
 
   const [selected, setSelected] = useState<{
     sourceId: string;
@@ -530,6 +533,36 @@ export function LibraryClient({ configured }: { configured: boolean }) {
     }
   }
 
+  async function syncFromR2(): Promise<void> {
+    setIsSyncingR2(true);
+    setSyncStatusMessage(null);
+    setSyncStatusError(null);
+    try {
+      const res = await fetch("/api/books/sync-r2", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        throw new Error(json?.error || json?.message || "Sync failed.");
+      }
+      // API returns syncedPdfs (number) and syncedAudio (number)
+      if (json.syncedAudio > 0) {
+        setIncludeAudio(true);
+      }
+      // Reload library data since sync inserted new books into Supabase
+      setReloadKey((value) => value + 1);
+      const msg = `✓ Synced ${json.syncedPdfs} PDFs & ${json.syncedAudio} audio tracks from R2 (ai-assistant)`;
+      setSyncStatusMessage(msg);
+    } catch (error) {
+      console.error("Sync from R2 failed:", error);
+      const detail = error instanceof Error ? error.message : "Unknown error";
+      setSyncStatusError(`Sync failed: ${detail}`);
+    } finally {
+      setIsSyncingR2(false);
+    }
+  }
+
   async function downloadForOffline(source: SourceSummary): Promise<void> {
     const bookId = source.id;
     setOfflineDownloadProgress((prev) => ({ ...prev, [bookId]: 0 }));
@@ -765,23 +798,23 @@ export function LibraryClient({ configured }: { configured: boolean }) {
         <h1 className="mt-4 font-display text-4xl uppercase leading-[0.95] tracking-tight sm:text-6xl">
           Your course shelf, A1 to C2.
         </h1>
-        <p className="mt-4 text-base leading-relaxed text-ink-soft sm:text-lg">
+        <p className="mt-4 text-base leading-relaxed text-white/60 sm:text-lg">
           Open any coursebook in the split-screen reader. Read the real PDF, listen to companion audio, and let the AI
           Study Coach explain the active page.
         </p>
       </section>
 
       {!configured ? (
-        <div className="mt-6 rounded-2xl border-[1.5px] border-dashed border-ink bg-surface p-4 text-sm leading-relaxed text-ink-soft" role="note">
-          <span className="font-semibold text-ink">PDF reading and audio work without a key.</span> To use the AI Study
+        <div className="mt-6 rounded-2xl border-[1.5px] border-dashed border-white/10 bg-white/5 backdrop-blur-lg p-4 text-sm leading-relaxed text-white/60" role="note">
+          <span className="font-semibold text-white">PDF reading and audio work without a key.</span> To use the AI Study
           Coach, add{" "}
-          <code className="rounded bg-canvas px-1 py-0.5 font-mono text-[0.85em]">NVIDIA_API_KEY=nvapi-…</code> to{" "}
-          <code className="rounded bg-canvas px-1 py-0.5 font-mono text-[0.85em]">.env.local</code> and restart the app.
+          <code className="rounded bg-black/50 px-1 py-0.5 font-mono text-[0.85em]">NVIDIA_API_KEY=nvapi-…</code> to{" "}
+          <code className="rounded bg-black/50 px-1 py-0.5 font-mono text-[0.85em]">.env.local</code> and restart the app.
         </div>
       ) : null}
 
       {error ? (
-        <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-surface p-4" role="alert">
+        <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border-[1.5px] border-white/10 bg-white/5 backdrop-blur-lg p-4" role="alert">
           <p className="text-sm font-medium">{error}</p>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReloadKey((value) => value + 1)}>
             Try again
@@ -790,16 +823,16 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       ) : null}
 
       {storageUsage ? (
-        <div className="mt-4 rounded-2xl border-[1.5px] border-ink bg-surface p-4 text-sm">
+        <div className="mt-4 rounded-2xl border-[1.5px] border-white/10 bg-white/5 backdrop-blur-lg p-4 text-sm">
           <p className="font-semibold">Offline Library: {storageUsage.usedMB} MB used on device</p>
           {offlineBooks.filter((book) => book.languageCode === language.languageCode).length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-2">
               {offlineBooks.filter((book) => book.languageCode === language.languageCode).map((book) => (
-                <span key={book.id} className="text-xs bg-canvas px-2 py-1 rounded-lg border border-ink">
+                <span key={book.id} className="text-xs bg-black/50 px-2 py-1 rounded-lg border border-white/10">
                   {book.title} ({(book.sizeBytes / 1024 / 1024).toFixed(1)} MB)
                   <button
                     type="button"
-                    className="ml-1 text-coral-deep"
+                    className="ml-1 text-white"
                     onClick={async () => {
                       await deleteOfflineBook(book.id);
                       setOfflineBooks((prev) => prev.filter((b) => b.id !== book.id));
@@ -819,12 +852,32 @@ export function LibraryClient({ configured }: { configured: boolean }) {
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setDiscoverOpen(true)}>
           Discover Free Coursebooks
         </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          disabled={isSyncingR2}
+          onClick={() => void syncFromR2()}
+        >
+          {isSyncingR2 ? "↻ SYNCING FROM R2..." : "↻ Sync from R2 Bucket"}
+        </button>
       </div>
 
-      <div className="mt-6 rounded-xl border-[1.5px] border-dashed border-ink bg-surface p-4 sm:p-5">
+      {syncStatusMessage ? (
+        <div className="mt-4 rounded-xl border-[1.5px] border-green-500 bg-green-500/20 px-4 py-3 text-sm font-medium text-white" role="status">
+          {syncStatusMessage}
+        </div>
+      ) : null}
+
+      {syncStatusError ? (
+        <div className="mt-4 rounded-xl border-[1.5px] border-[#DC2626] bg-[#DC2626]/20 px-4 py-3 text-sm font-medium text-white" role="alert">
+          {syncStatusError}
+        </div>
+      ) : null}
+
+      <div className="mt-6 rounded-xl border-[1.5px] border-dashed border-white/10 bg-white/5 backdrop-blur-lg p-4 sm:p-5">
         <p className="eyebrow">Add your own PDF</p>
         <h3 className="mt-1 font-display text-xl uppercase leading-none tracking-tight">Upload a coursebook</h3>
-        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+        <p className="mt-2 text-sm leading-relaxed text-white/60">
           Choose a PDF and its language. It will appear in the library only when that target language is selected.
         </p>
         <form className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] items-end" onSubmit={(event) => {
@@ -837,7 +890,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
               id="upload-file"
               type="file"
               accept=".pdf"
-              className="block w-full text-sm text-ink file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-ink file:text-[var(--brand-primary)] hover:file:bg-ink/90"
+              className="block w-full text-sm text-white file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-white/5 backdrop-blur-lg file:text-[var(--accent-text)] hover:file:bg-white/5 backdrop-blur-lg/90"
               onChange={(event) => {
                 const file = event.target.files?.[0] ?? null;
                 setUploadFile(file);
@@ -871,7 +924,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                 <option key={lvl} value={lvl}>{lvl}</option>
               ))}
             </select>
-            <div className="mt-2 rounded-xl border bg-surface p-3 text-xs text-ink-soft">
+            <div className="mt-2 rounded-xl border bg-white/5 backdrop-blur-lg p-3 text-xs text-white/60">
               <p className="font-semibold">Device Only (No Cloud)</p>
               <p className="mt-1">Import PDF directly to browser storage. The file stays on your device—no upload to R2.
                 <br/>Use "Quiz Me" with AI Tutor on extracted text only.</p>
@@ -894,17 +947,17 @@ export function LibraryClient({ configured }: { configured: boolean }) {
           </button>
         </form>
         {uploadError ? (
-          <p className="mt-2 text-sm font-medium text-coral-deep" role="alert">
+          <p className="mt-2 text-sm font-medium text-white" role="alert">
             {uploadError}
           </p>
         ) : null}
         {uploadSuccess ? (
           <div className="mt-2 space-y-1" role="status">
-            <p className="text-sm font-medium text-mint-deep">
+            <p className="text-sm font-medium text-white">
               Uploaded as {uploadSuccess}. Refresh the library to see it.
             </p>
             {uploadCompression?.compressed ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-mint px-2 py-0.5 text-xs font-bold text-mint-deep">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-xs font-bold text-white">
                 Compressed {uploadCompression.ratio}% ({(uploadCompression.originalSize / 1024 / 1024).toFixed(1)} MB → {(uploadCompression.compressedSize / 1024 / 1024).toFixed(1)} MB)
               </span>
             ) : null}
@@ -917,7 +970,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
           Search your study material
         </label>
         <div className="relative max-w-2xl">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-soft" aria-hidden="true" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white/60" aria-hidden="true" />
           <input
             id="library-search"
             type="search"
@@ -930,7 +983,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
           {query ? (
             <button
               type="button"
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 hover:bg-ink/10"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 hover:bg-white/5 backdrop-blur-lg/10"
               onClick={() => setQuery("")}
               aria-label="Clear search"
             >
@@ -938,7 +991,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
             </button>
           ) : null}
         </div>
-        <p className="mt-2 text-xs text-ink-soft">
+        <p className="mt-2 text-xs text-white/60">
           Search understands umlauts: <span className="font-medium">Ubung</span> finds{" "}
           <span className="font-medium">Übung</span>.
         </p>
@@ -946,7 +999,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
 
       {discoverOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[80vh] w-full max-w-3xl overflow-auto rounded-2xl border-2 border-ink bg-surface p-5 shadow-hard">
+          <div className="max-h-[80vh] w-full max-w-3xl overflow-auto rounded-2xl border-2 border-white/10 bg-white/5 backdrop-blur-lg p-5 shadow-hard">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-xl uppercase">Discover Free Coursebooks</h2>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDiscoverOpen(false)}>Close</button>
@@ -966,16 +1019,16 @@ export function LibraryClient({ configured }: { configured: boolean }) {
               {OPEN_COURSEBOOKS.filter((book) => (discoverAll || book.language === language.resolveLanguage().name) && (!discoverQuery || book.title.toLowerCase().includes(discoverQuery.toLowerCase()) || book.language.toLowerCase().includes(discoverQuery.toLowerCase())))
                 .slice(0, 40)
                 .map((book) => (
-                  <li key={book.id} className="rounded-xl border-2 border-ink bg-canvas p-3">
+                  <li key={book.id} className="rounded-xl border-2 border-white/10 bg-black/50 p-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="font-bold">{book.title}</p>
-                        <p className="text-xs text-ink-soft">{book.language} · {book.cefrLevel} · {book.license}</p>
+                        <p className="text-xs text-white/60">{book.language} · {book.cefrLevel} · {book.license}</p>
                       </div>
                       <div className="flex flex-col items-end gap-2">
                         {downloadState.book?.id === book.id && downloadState.status === "blocked" ? (
                           <>
-                            <span className="text-xs font-medium text-coral-deep">External source blocked direct download</span>
+                            <span className="text-xs font-medium text-white">External source blocked direct download</span>
                             {book.language === "Japanese" && (
                               <span className="text-xs text-orange-600 mt-1">⚠ Japanese text may render as blank boxes (no CJK font embedded).</span>
                             )}
@@ -999,10 +1052,10 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                           </>
                         ) : downloadState.book?.id === book.id && downloadState.status === "generating" ? (
                           <>
-                            <span className="text-xs font-medium text-ink-soft">{downloadState.message}</span>
+                            <span className="text-xs font-medium text-white/60">{downloadState.message}</span>
                             {downloadState.error ? (
                               <>
-                                <span className="text-xs font-medium text-coral-deep">{downloadState.error}</span>
+                                <span className="text-xs font-medium text-white">{downloadState.error}</span>
                                 <button
                                   type="button"
                                   className="btn btn-outline btn-sm mt-2"
@@ -1015,7 +1068,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                           </>
                         ) : downloadState.book?.id === book.id && downloadState.status === "done" ? (
                           <>
-                            <span className="text-xs font-bold text-mint-deep">{downloadState.message}</span>
+                            <span className="text-xs font-bold text-white">{downloadState.message}</span>
                             <button
                               type="button"
                               className="btn btn-primary btn-sm"
@@ -1026,7 +1079,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                           </>
                         ) : downloadState.book?.id === book.id && downloadState.status === "error" ? (
                           <>
-                            <span className="text-xs font-medium text-coral-deep">{downloadState.error}</span>
+                            <span className="text-xs font-medium text-white">{downloadState.error}</span>
                             <button
                               type="button"
                               className="btn btn-secondary btn-sm"
@@ -1037,9 +1090,9 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                           </>
                         ) : downloadState.book?.id === book.id && downloadState.status === "downloading" ? (
                           <>
-                            <span className="text-xs font-medium text-ink-soft">{downloadState.message}</span>
-                            <div className="w-48 h-1.5 bg-surface rounded-full overflow-hidden mt-1">
-                              <div className="h-full bg-[var(--brand-primary)] transition-all duration-300" style={{ width: `${downloadState.progress}%` }} />
+                            <span className="text-xs font-medium text-white/60">{downloadState.message}</span>
+                            <div className="w-48 h-1.5 bg-white/5 rounded-full overflow-hidden mt-1">
+                              <div className="h-full bg-[var(--accent)] transition-all duration-300" style={{ width: `${downloadState.progress}%` }} />
                             </div>
                           </>
                         ) : (
@@ -1081,7 +1134,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
             <h2 id="search-heading" className="font-display text-2xl uppercase leading-none tracking-tight sm:text-3xl">
               Search results
             </h2>
-            <p className="text-sm text-ink-soft" aria-live="polite">
+            <p className="text-sm text-white/60" aria-live="polite">
               {loading
                 ? "Searching…"
                 : `${matchingBooks.length + matchingTopics.length} result${
@@ -1093,13 +1146,13 @@ export function LibraryClient({ configured }: { configured: boolean }) {
           {loading && matchingBooks.length === 0 && matchingTopics.length === 0 ? (
             <div className="mt-4 grid gap-4 md:grid-cols-2" aria-hidden="true">
               {[0, 1].map((item) => (
-                <div key={item} className="card h-36 animate-pulse bg-surface/70" />
+                <div key={item} className="card h-36 animate-pulse bg-white/5/70" />
               ))}
             </div>
           ) : matchingBooks.length === 0 && matchingTopics.length === 0 ? (
             <div className="card mt-4 p-5 sm:p-6">
               <p className="font-display text-xl font-semibold">No books or topics match “{trimmedQuery}”.</p>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
+              <p className="mt-1.5 text-sm leading-relaxed text-white/60">
                 Try a simpler word like Perfekt, Arzt or Wochenende. Search looks in book titles, topic titles and page
                 text.
               </p>
@@ -1125,7 +1178,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                           <BookCover source={source} className="h-32 w-24" compact />
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-center gap-1.5">
-                              <span className="tag bg-ink text-[var(--brand-primary)]">{source.sublevel || source.level || "Study"}</span>
+                              <span className="tag bg-white/5 backdrop-blur-lg text-[var(--accent-text)]">{source.sublevel || source.level || "Study"}</span>
                               {(source.badges ?? []).filter((badge) => badge !== "ALL LEVELS").map((badge) => (
                                 <span key={badge} className={`tag ${badgeClass(badge)}`}>
                                   {badge}
@@ -1133,23 +1186,23 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                               ))}
                             </span>
                             <span className="mt-2 block font-display text-base leading-snug">{source.title}</span>
-                            <span className="mt-2 flex items-center gap-1 text-xs font-semibold text-cobalt">
+                            <span className="mt-2 flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)]">
                               Open course reader <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                             </span>
                           </span>
                         </button>
-                        <div className="flex items-center justify-between gap-2 border-t border-ink/15 px-4 py-2">
-                          <span className="text-xs text-ink-soft">PDF coursebook</span>
+                        <div className="flex items-center justify-between gap-2 border-t border-white/10/15 px-4 py-2">
+                          <span className="text-xs text-white/60">PDF coursebook</span>
                           <div className="flex items-center gap-3">
                             <div className="flex flex-col items-end gap-1">
                               {offlineBooks.some((b) => b.id === source.id) ? (
-                                <span className="text-xs font-bold text-mint-deep">✓ Offline</span>
+                                <span className="text-xs font-bold text-white">✓ Offline</span>
                               ) : offlineDownloadProgress[source.id] !== undefined ? (
-                                <span className="text-xs text-ink-soft">{offlineDownloadProgress[source.id]}%</span>
+                                <span className="text-xs text-white/60">{offlineDownloadProgress[source.id]}%</span>
                               ) : (
                                 <button
                                   type="button"
-                                  className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                                  className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-text)] hover:underline"
                                   onClick={() => void downloadForOffline(source)}
                                   aria-label={`Download ${source.title} for offline`}
                                 >
@@ -1158,7 +1211,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                                 </button>
                               )}
                               {offlineDownloadErrors[source.id] ? (
-                                <span className="max-w-[14rem] text-left text-xs font-medium text-coral-deep" role="alert">
+                                <span className="max-w-[14rem] text-left text-xs font-medium text-white" role="alert">
                                   {offlineDownloadErrors[source.id]}
                                 </span>
                               ) : null}
@@ -1166,7 +1219,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                             {isUserUpload(source) ? (
                               <button
                                 type="button"
-                                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-text)] hover:underline"
                                 onClick={() => void downloadUserFile(source.file!)}
                                 aria-label={`Download ${source.title} PDF`}
                               >
@@ -1175,7 +1228,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                               </button>
                             ) : (
                               <a
-                                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-text)] hover:underline"
                                 href={fileHref(source, true)}
                                 download
                                 aria-label={`Download ${source.title} PDF`}
@@ -1218,7 +1271,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                           <div className="min-w-0 flex-1">
                             <p className="mini-label">{topic.sourceTitle}</p>
                             <h4 className="mt-1 font-display text-base font-semibold leading-snug">{topic.title}</h4>
-                            <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-soft">{topic.preview}</p>
+                            <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-white/60">{topic.preview}</p>
                             <button
                               type="button"
                               className="btn btn-secondary btn-sm mt-3"
@@ -1241,13 +1294,13 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       ) : loading && sources.length === 0 ? (
         <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
           {[0, 1, 2].map((item) => (
-            <div key={item} className="card h-40 animate-pulse bg-surface/70" />
+            <div key={item} className="card h-40 animate-pulse bg-white/5/70" />
           ))}
         </div>
       ) : groupedSections.length === 0 ? (
         <div className="card mt-9 p-5 sm:p-6">
           <p className="font-display text-xl font-semibold">No books in this level yet.</p>
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
+          <p className="mt-1.5 text-sm leading-relaxed text-white/60">
             Pick ALL to see every coursebook, or run the library builder to refresh the content.
           </p>
         </div>
@@ -1255,18 +1308,18 @@ export function LibraryClient({ configured }: { configured: boolean }) {
         <div className="mt-9 space-y-12">
           {groupedSections.map((section) => (
             <section key={section.id} id={`section-${section.code.toLowerCase()}`} aria-labelledby={`section-${section.id}`}>
-              <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b-2 border-ink pb-2">
+              <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b-2 border-white/10 pb-2">
                 <div>
                   <p className="mini-label">CEFR Level Section</p>
                   <h2 id={`section-${section.id}`} className="mt-1 flex items-center gap-2.5 font-display text-2xl uppercase leading-none tracking-tight sm:text-3xl">
-                    <span className="rounded-[0.2rem] border-2 border-ink bg-ink px-2 py-1 text-base text-[var(--brand-primary)]">
+                    <span className="rounded-[0.2rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg px-2 py-1 text-base text-[var(--accent-text)]">
                       {section.code}
                     </span>
                     {section.title}
                   </h2>
-                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">{section.blurb}</p>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/60">{section.blurb}</p>
                 </div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                <p className="text-xs font-semibold uppercase tracking-wider text-white/60">
                   {section.sources.length} book{section.sources.length === 1 ? "" : "s"} in study order
                 </p>
               </div>
@@ -1284,7 +1337,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                       <BookCover source={source} className="h-36 w-[6.5rem]" />
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <span className="tag bg-ink text-[var(--brand-primary)]">{source.sublevel || source.level || "Study"}</span>
+                          <span className="tag bg-white/5 backdrop-blur-lg text-[var(--accent-text)]">{source.sublevel || source.level || "Study"}</span>
                           {(source.badges ?? []).filter((badge) => badge !== "ALL LEVELS").map((badge) => (
                             <span key={badge} className={`tag ${badgeClass(badge)}`}>
                               {badge}
@@ -1292,13 +1345,13 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                           ))}
                         </span>
                         <span className="mt-2 block font-display text-base leading-snug">{source.title}</span>
-                        <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
+                        <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/60">
                           <span className="inline-flex items-center gap-1">
                             <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                             {source.pageCount} pages
                           </span>
                           {source.status === "needs_ocr" ? (
-                            <span className="inline-flex items-center gap-1 font-semibold text-coral-deep">
+                            <span className="inline-flex items-center gap-1 font-semibold text-white">
                               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                               Scanned · AI reads pages on demand
                             </span>
@@ -1309,7 +1362,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                             </span>
                           )}
                           {source.audio ? (
-                            <span className="inline-flex items-center gap-1 font-semibold text-mint-deep">
+                            <span className="inline-flex items-center gap-1 font-semibold text-white">
                               <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
                               {source.audio.playableCount > 0
                                 ? `${source.audio.playableCount} playable tracks`
@@ -1317,24 +1370,24 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                             </span>
                           ) : null}
                         </span>
-                        <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt">
+                        <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-text)]">
                           Open reader
                           <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" aria-hidden="true" />
                         </span>
                       </span>
                     </button>
-                    <div className="flex items-center justify-between gap-2 border-t border-ink/15 px-4 py-2">
-                      <span className="text-xs text-ink-soft">PDF coursebook</span>
+                    <div className="flex items-center justify-between gap-2 border-t border-white/10/15 px-4 py-2">
+                      <span className="text-xs text-white/60">PDF coursebook</span>
                       <div className="flex items-center gap-3">
                         <div className="flex flex-col items-end gap-1">
                           {offlineBooks.some((b) => b.id === source.id) ? (
-                            <span className="text-xs font-bold text-mint-deep">✓ Offline</span>
+                            <span className="text-xs font-bold text-white">✓ Offline</span>
                           ) : offlineDownloadProgress[source.id] !== undefined ? (
-                            <span className="text-xs text-ink-soft">{offlineDownloadProgress[source.id]}%</span>
+                            <span className="text-xs text-white/60">{offlineDownloadProgress[source.id]}%</span>
                           ) : (
                             <button
                               type="button"
-                              className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                              className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-text)] hover:underline"
                               onClick={() => void downloadForOffline(source)}
                               aria-label={`Download ${source.title} for offline`}
                             >
@@ -1343,7 +1396,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                             </button>
                           )}
                           {offlineDownloadErrors[source.id] ? (
-                            <span className="max-w-[14rem] text-left text-xs font-medium text-coral-deep" role="alert">
+                            <span className="max-w-[14rem] text-left text-xs font-medium text-white" role="alert">
                               {offlineDownloadErrors[source.id]}
                             </span>
                           ) : null}
@@ -1351,7 +1404,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                         {isUserUpload(source) ? (
                           <button
                             type="button"
-                            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-text)] hover:underline"
                             onClick={() => void downloadUserFile(source.file!)}
                             aria-label={`Download ${source.title} PDF`}
                           >
@@ -1360,7 +1413,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                           </button>
                         ) : (
                           <a
-                            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-cobalt hover:underline"
+                            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[var(--accent-text)] hover:underline"
                             href={fileHref(source, true)}
                             download
                             aria-label={`Download ${source.title} PDF`}
@@ -1381,7 +1434,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       )}
 
       {loading && sources.length > 0 ? (
-        <p className="mt-4 flex items-center gap-2 text-xs text-ink-soft" aria-live="polite">
+        <p className="mt-4 flex items-center gap-2 text-xs text-white/60" aria-live="polite">
           <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           Refreshing library…
         </p>

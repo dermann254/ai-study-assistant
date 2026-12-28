@@ -35,11 +35,11 @@ export function ExamClient() {
           <p className="eyebrow">Exam prep · {langName}</p>
           <h2 className="mt-3 font-display text-xl uppercase leading-none tracking-tight sm:text-2xl">Choose your exam</h2>
           <div className="mt-3">
-            <label className="text-xs font-semibold text-ink-soft">Level</label>
+            <label className="text-xs font-semibold text-[var(--text-secondary)]">Level</label>
             <select
               value={level}
               onChange={(e) => setLevel(e.target.value as Level)}
-              className="mt-1 w-full rounded-full border-[1.5px] border-ink bg-surface px-3 py-1.5 text-sm min-h-[44px]"
+              className="mt-1 w-full rounded-full border-[1.5px] border-white/10 bg-white/5 px-3 py-1.5 text-sm min-h-[44px]"
             >
               {LEVELS.map((l) => (
                 <option key={l} value={l}>{l}</option>
@@ -53,19 +53,19 @@ export function ExamClient() {
                 type="button"
                 onClick={() => setActive(body.name)}
                 aria-pressed={active === body.name}
-                className={`rounded-2xl border-[1.5px] border-ink p-3 text-left transition-colors ${
-                  active === body.name ? "bg-[var(--brand-primary)] text-[var(--brand-primary-text)] shadow-hard-sm" : "bg-surface hover:bg-canvas"
+                className={`rounded-2xl border-[1.5px] border-white/10 p-3 text-left transition-colors ${
+                  active === body.name ? "bg-[var(--accent)] text-[var(--brand-primary-text)] shadow-hard-sm" : "bg-white/5 hover:bg-black/50"
                 }`}
               >
                 <span className="block text-sm font-bold">{body.name}</span>
-                <span className="mt-0.5 block text-xs leading-snug text-ink-soft">{body.description}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-[var(--text-secondary)]">{body.description}</span>
               </button>
             ))}
             {examBodies.length === 0 ? (
-              <p className="text-xs text-ink-soft">No exam bodies listed for this language.</p>
+              <p className="text-xs text-[var(--text-secondary)]">No exam bodies listed for this language.</p>
             ) : null}
           </div>
-          <p className="mt-4 text-xs leading-relaxed text-ink-soft">
+          <p className="mt-4 text-xs leading-relaxed text-[var(--text-secondary)]">
             All exams follow CEFR levels A1 to C2. Pick the one your visa, job or school asks for.
           </p>
         </div>
@@ -78,15 +78,15 @@ export function ExamClient() {
           return (
             <div key={body.name} className="card border-t-[10px] p-5 sm:p-7">
               <h2 className="font-display text-2xl uppercase leading-[0.95] tracking-tight sm:text-3xl">{body.name}</h2>
-              <p className="mt-2 text-sm text-ink-soft">{body.description}</p>
+              <p className="mt-2 text-sm text-[var(--text-secondary)]">{body.description}</p>
               <dl className="mt-5 space-y-2.5 text-sm leading-relaxed">
                 <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
                   <dt className="mini-label w-32 shrink-0 pt-1">Levels</dt>
-                  <dd className="text-ink">A1, A2, B1, B2, C1, C2</dd>
+                  <dd className="text-[var(--text-primary)]">A1, A2, B1, B2, C1, C2</dd>
                 </div>
                 <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
                   <dt className="mini-label w-32 shrink-0 pt-1">Structure</dt>
-                  <dd className="text-ink">Reading, Listening, Writing, Speaking (CEFR-based)</dd>
+                  <dd className="text-[var(--text-primary)]">Reading, Listening, Writing, Speaking (CEFR-based)</dd>
                 </div>
               </dl>
               <div className="mt-5 flex flex-wrap gap-2">
@@ -114,7 +114,7 @@ export function ExamClient() {
         {active === null ? (
           <div className="card border-t-[10px] p-5 sm:p-7">
             <h2 className="font-display text-2xl uppercase leading-[0.95] tracking-tight sm:text-3xl">Select an exam</h2>
-            <p className="mt-2 text-sm text-ink-soft">
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">
               Pick an exam body from the list on the left to see details and start a mock exam.
             </p>
           </div>

@@ -78,6 +78,16 @@ export interface MockExamPaper {
 /* Zod schemas: reject empty fields, placeholder text and bad indices  */
 /* ------------------------------------------------------------------ */
 
+const CJK_PATTERN = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g;
+
+/** Count words for spaced languages and characters for CJK text such as Japanese. */
+export function countTextUnits(text: string): number {
+  const cjkCount = text.match(CJK_PATTERN)?.length ?? 0;
+  const rest = text.replace(CJK_PATTERN, " ").trim();
+  const wordCount = rest ? rest.split(/\s+/).filter(Boolean).length : 0;
+  return cjkCount + wordCount;
+}
+
 export const PLACEHOLDER_PATTERNS = [
   /^\s*(?:todo|tbd|n\/a|placeholder|lorem ipsum|type your .* answer|see key|see below|sample text)\s*[.!]?\s*$/i,
   /^\s*(?:\.{3,}|\[.*?\]|<.*?>|_{3,})\s*$/,
@@ -135,7 +145,7 @@ export const mockExamPaperSchema = z
       reading: z
         .object({
           passageTitle: nonEmptyText("Passage title"),
-          passageText: nonEmptyText("Passage text").refine((text) => text.trim().split(/\s+/).length >= 45, {
+          passageText: nonEmptyText("Passage text").refine((text) => countTextUnits(text) >= 45, {
             message: "Passage text is too short to be a real exam text",
           }),
           questions: z.array(mockExamQuestionSchema).min(3).max(6),
@@ -165,7 +175,7 @@ export const mockExamPaperSchema = z
       listening: z
         .object({
           audioTitle: nonEmptyText("Audio title"),
-          transcript: nonEmptyText("Listening transcript").refine((text) => text.trim().split(/\s+/).length >= 25, {
+          transcript: nonEmptyText("Listening transcript").refine((text) => countTextUnits(text) >= 25, {
             message: "Listening transcript is too short to be a real exam dialogue",
           }),
           maxPlays: z.number().int().min(1).max(4),
@@ -189,7 +199,7 @@ export const mockExamPaperSchema = z
           if (writing.maxWords <= writing.minWords) {
             ctx.addIssue({ code: "custom", path: ["maxWords"], message: "maxWords must be greater than minWords" });
           }
-          if (writing.sampleModelAnswer.trim().split(/\s+/).length < Math.floor(writing.minWords * 0.6)) {
+          if (countTextUnits(writing.sampleModelAnswer) < Math.floor(writing.minWords * 0.6)) {
             ctx.addIssue({ code: "custom", path: ["sampleModelAnswer"], message: "Sample answer is too short for the task" });
           }
         }),

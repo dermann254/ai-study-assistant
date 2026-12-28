@@ -44,7 +44,7 @@ export function CorrectionCard({ said, fix, why, language, onSayAgain, disabled,
         </div>
         <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
           <dt className="mini-label w-16 shrink-0 pt-1">Why</dt>
-          <dd className="text-sm leading-relaxed text-ink-soft">{why}</dd>
+          <dd className="text-sm leading-relaxed text-white/60">{why}</dd>
         </div>
       </dl>
 
@@ -76,7 +76,7 @@ export function CorrectionCard({ said, fix, why, language, onSayAgain, disabled,
           </button>
         ) : null}
         {saved ? (
-          <span className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-mint-deep">
+          <span className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-emerald-400">
             Saved
             <Check className="h-4 w-4" aria-hidden="true" />
           </span>
@@ -84,11 +84,11 @@ export function CorrectionCard({ said, fix, why, language, onSayAgain, disabled,
       </div>
 
       <div aria-live="polite">
-        {status === "loading" ? <p className="mt-2 text-xs font-medium text-ink-soft">Getting the voice…</p> : null}
-        {status === "magpie" ? <p className="mt-2 text-xs font-medium text-ink-soft">Playing with the NVIDIA voice.</p> : null}
-        {status === "browser" ? <p className="mt-2 text-xs font-medium text-ink-soft">Playing with your device voice.</p> : null}
+        {status === "loading" ? <p className="mt-2 text-xs font-medium text-white/60">Getting the voice…</p> : null}
+        {status === "magpie" ? <p className="mt-2 text-xs font-medium text-white/60">Playing with the NVIDIA voice.</p> : null}
+        {status === "browser" ? <p className="mt-2 text-xs font-medium text-white/60">Playing with your device voice.</p> : null}
         {status === "none" ? (
-          <p className="mt-2 text-xs font-medium text-coral-deep">
+          <p className="mt-2 text-xs font-medium text-red-400">
             No voice is available on this device for this language. The text is still here.
           </p>
         ) : null}

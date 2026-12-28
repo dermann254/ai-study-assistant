@@ -6,8 +6,8 @@ import type { LanguageRef, SpeakResponse } from "@/lib/types";
 export const DEFAULT_TTS_BASE_URL = "https://877104f7-e885-42b9-8de8-f6e4c6303969.invocation.api.nvcf.nvidia.com";
 export const TTS_TIMEOUT_MS = 5_000;
 export const VOICES_TTL_MS = 60 * 60 * 1000;
-/** After a network failure, skip Magpie for a while so pages fall back fast. */
-export const MAGPIE_RETRY_AFTER_MS = 3 * 60 * 1000;
+/** After a network failure, skip Magpie for 5 minutes so pages fall back fast. */
+export const MAGPIE_RETRY_AFTER_MS = 5 * 60 * 1000;
 export const MAX_CACHE_ENTRIES = 50;
 export const MAX_SPEECH_CHARS = 1900;
 const MAX_VOICE_TEXT_CHARS = 2000;
@@ -270,6 +270,20 @@ export async function synthesizeSpeech(options: {
  * A missing key returns the browser fallback here; routes check the key
  * separately and answer 503 when it is not configured.
  */
+/** Quick check whether the Magpie base URL is reachable (1s timeout). */
+async function isBaseUrlReachable(baseUrl: string): Promise<boolean> {
+  try {
+    const response = await fetch(baseUrl, {
+      method: "HEAD",
+      signal: AbortSignal.timeout(1000),
+      cache: "no-store",
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function makeSpeechResponse(text: string, language: LanguageRef, gender?: VoiceGender | null): Promise<SpeakResponse> {
   const magpieLocale = magpieLocaleFor(language);
   if (!magpieLocale) {
@@ -281,6 +295,12 @@ export async function makeSpeechResponse(text: string, language: LanguageRef, ge
   }
   if (Date.now() < magpieDownUntil) {
     // Magpie failed recently; answer immediately so the client uses the device voice.
+    return { audio: null, tts: "browser", ttsVoice: null, ttsFallback: "magpie_unavailable" };
+  }
+  // Quick reachability check: skip immediately if the base URL is unreachable.
+  const reachable = await isBaseUrlReachable(config.baseUrl);
+  if (!reachable) {
+    magpieDownUntil = Date.now() + MAGPIE_RETRY_AFTER_MS;
     return { audio: null, tts: "browser", ttsVoice: null, ttsFallback: "magpie_unavailable" };
   }
   const mappedVoice = gender ? getMagpieVoiceId(language.code, gender) : null;

@@ -29,7 +29,7 @@ interface RawPaper {
   usefulPhrases: string[];
 }
 
-const DURATION: Record<MockExamLevel, number> = { A1: 60, A2: 70, B1: 90, B2: 110 };
+export const DURATION: Record<MockExamLevel, number> = { A1: 60, A2: 70, B1: 90, B2: 110 };
 const SPEAK: Record<MockExamLevel, { prep1: number; speak1: number; prep2: number; speak2: number }> = {
   A1: { prep1: 45, speak1: 90, prep2: 45, speak2: 90 },
   A2: { prep1: 60, speak1: 120, prep2: 60, speak2: 120 },
@@ -580,9 +580,574 @@ const ES: Record<MockExamLevel, RawPaper> = {
   },
 };
 
-const BANK: Record<string, Record<MockExamLevel, RawPaper>> = { de: DE, fr: FR, es: ES };
+/* ------------------------------- ITALIAN A1 ------------------------------- */
+const IT_A1: RawPaper = {
+  passageTitle: "Una giornata a Roma",
+  passageText:
+    "Marco è uno studente a Roma. Ogni mattina esce di casa alle sette e trenta. Prende l'autobus numero 64 per andare all'università. A mezzogiorno pranza al bar con gli amici. Nel pomeriggio va in biblioteca a studiare. La sera cucina la pasta per la famiglia. Alla nove va a letto.",
+  readingQuestions: [
+    ["Dove studia Marco?", ["a Roma", "a Milano", "a Napoli", "a Firenze"], 0, "Il testo dice che Marco è studente a Roma."],
+    ["Che ore sono quando Marco esce di casa?", ["sette e trenta", "otto", "sei e trenta", "le otto"], 0, "Marco esce alle sette e trenta."],
+    ["Cosa fa Marco nel pomeriggio?", ["va in biblioteca a studiare", "va al cinema", "fa sport", "lavora"], 0, "Nel pomeriggio va in biblioteca a studiare."],
+    ["Cosa cucina Marco la sera?", ["la pasta", "il riso", "il pesce", "la carne"], 0, "La sera cucina la pasta per la famiglia."],
+  ],
+  gapTitle: "Una giornata tipo",
+  gapText:
+    "Marco [1] alle sette e trenta. Prende l'autobus [2] numero 64. A mezzogiorno pranza [3] bar. Nel pomeriggio va [4] biblioteca. La sera cucina [5] pasta.",
+  blanks: [
+[["sveglia", "esce", "dorme"], 0, "Marco si sveglia e inizia la giornata."],
+[["numero", "lettera", "nome"], 0, "Si usa il numero per l'autobus."],
+[["al", "ai", "alla"], 0, "Si usa 'al' con maschile."],
+[["al", "in", "a"], 0, "Si va in biblioteca."],
+[["la", "le", "li"], 0, "Si cucina la pasta."],
+  ],
+  audioTitle: "Orario scolastico",
+  transcript:
+    "Insegnante: Classe, oggi studiamo la storia. Studenti: Va bene professore. Insegnante: Apriamo i libri a pagina venti. Studenti: Trovato! Insegnante: Leggete il primo paragrafo. Studente: Professore, non capisco questa parola. Insegnante: Significa felice. Studenti: Grazie professore.",
+  listeningQuestions: [
+    ["A che ora inizia la lezione?", ["otto", "otto e trenta", "nove", "nove e trenta"], 1, "L'insegnante dice sono le otto e trenta."],
+    ["Che cosa fa lo studente?", ["studia", "mangia", "dorme", "gioca"], 0, "Lo studente studia."],
+    ["Dove si trova la classe?", ["in scuola", "in casa", "in parco", "in ufficio"], 0, "In scuola."],
+    ["Che ora è?", ["sono le otto", "sono le nove", "sono le sette", "sono le dieci"], 0, "Sono le otto."],
+  ],
+  writingTitle: "Email a un amico",
+  writingScenario: "Il tuo amico Marco vuole sapere come hai trascorso la giornata. Scrivi un'email (40-60 parole).",
+  bulletPoints: ["Saluta l'amico", "Descrivi la mattina", "Descrivi il pomeriggio", "Chiudi l'email"],
+  minWords: 40,
+  maxWords: 60,
+  sampleModelAnswer:
+    "Caro Marco, oggi sono stato all'università. La mattina ho studiato italiano. Il pomeriggio ho giocato a calcio. La sera ho guardato un film. Scrivimi presto! A presto, Luca",
+  part1Title: "Part 1: Pianificare insieme — Una passeggiata in città",
+  part1Scenario: "Tu e il tuo partner pianificate una passeggiata domenicale. Insieme organizzate il percorso.",
+  discussionPoints: ["Quando incontrarsi", "Dove andare", "Cosa vedere", "Prendere il tè"],
+  part2Title: "Part 2: Presentare un argomento — La mia città",
+  part2Topic: "La mia città",
+  slidesOrPrompts: ["Cosa ti piace della tua città?", "Quali sono i problemi?", "Cosa migliorerebbe?", "Qual è la tua opinione finale?"],
+  usefulPhrases: ["Secondo me", "Penso che", "Concordo", "Non sono d'accordo"],
+};
 
-export const MOCK_EXAM_LANGUAGES = ["de", "fr", "es"] as const;
+/* ------------------------------- ITALIAN A2 ------------------------------- */
+const IT_A2: RawPaper = {
+  passageTitle: "Un weekend a Firenze",
+  passageText:
+    "Sabato scorso Marco e Anna sono andati a Firenze in treno. Hanno visitato il Duomo e sono saliti sulla cupola. Domenica mattina hanno passeggiato nel centro storico e hanno visto il Ponte Vecchio. Nel pomeriggio hanno mangiato un gelato in piazza della Signoria. Sono tornati a casa la sera, stanchi ma felici.",
+  readingQuestions: [
+    ["Dove sono andati Marco e Anna domenica scorsa?", ["a Firenze", "a Venezia", "a Milano", "a Roma"], 0, "Il testo descrive un weekend a Firenze."],
+    ["Cosa hanno visitato al mattino?", ["il Duomo e la cupola", "i musei", "il Palazzo Vecchio", "le mura"], 0, "Hanno visitato il Duomo e sono saliti sulla cupola."],
+    ["Cosa hanno visto domenica mattina?", ["Ponte Vecchio", "il Duomo", "le mura", "i musei"], 1, "Hanno passeggiato nel centro storico e visto il Ponte Vecchio."],
+    ["Dove hanno mangiato il gelato?", ["piazza della Signoria", "il Duomo", "il Ponte Vecchio", "via dei Mercanti"], 0, "Nel pomeriggio hanno mangiato un gelato in piazza della Signoria."],
+  ],
+  gapTitle: "Un weekend a Firenze",
+  gapText:
+    "Sabato Marco e Anna [1] a Firenze in treno. Hanno visitato il Duomo e [2] salito sulla cupola. Domenica [3] hanno passeggiato nel centro storico [4] il Ponte Vecchio. Nel pomeriggio [5] un gelato in piazza della Signoria.",
+  blanks: [
+[["andati", "andava", "andrò"], 0, "Passato prossimo: Marco e Anna sono andati."],
+[["è", "è stato", "erano"], 0, "Si usa 'è stato' con il soggetto singolare."],
+[["che", "qui", "quando"], 0, "Si usa 'quando' per il tempo."],
+[["poi", "ma", "perché"], 0, "Si usa 'poi' per l'ordine degli eventi."],
+[["bevendo", "mangiando", "guardando"], 0, "Si usa il gerundio dopo 'mangiare'."],
+  ],
+  audioTitle: "Viaggio in treno",
+  transcript:
+    "Bigliettaio: Buongiorno, biglietto per favore. Viaggiatore: Ecco il mio biglietto. Bigliettaio: Grazie, buon viaggio. Viaggiatore: A che ora parte il treno? Bigliettaio: Alle sette e trenta. Viaggiatore: Perfetto, grazie mille. Bigliettaio: Prego, buon viaggio.",
+  listeningQuestions: [
+    ["Chi compra il biglietto?", ["il bigliettaio", "il viaggiatore", "il controllore", "il conducente"], 1, "Il viaggiatore compra il biglietto."],
+    ["Cosa dice il bigliettaio?", ["Biglietto per favore", "Dove vai?", "Quanto costa?", "Grazie"], 0, "Biglietto per favore."],
+    ["A che ora parte il treno?", ["le sette", "le otto", "le nove", "le dieci"], 0, "Il treno parte alle sette."],
+    ["Come si sente il viaggiatore?", ["stanchi", "felici", "tristi", "arrabbiati"], 1, "Il viaggiatore è felice."],
+  ],
+  writingTitle: "Email a un amico",
+  writingScenario: "Descrivi un weekend recente con il tuo amico (60-80 parole).",
+  bulletPoints: ["Quando e dove sei andato", "Cosa hai visitato", "Cosa hai mangiato", "Come ti sei sentito"],
+  minWords: 60,
+  maxWords: 80,
+  sampleModelAnswer:
+    "Caro amico, lo scorso weekend sono stato a Firenze con Anna. Abbiamo visitato il Duomo e siamo saliti sulla cupola. Domenica mattina abbiamo passeggiato nel centro storico e abbiamo visto il Ponte Vecchio. Nel pomeriggio abbiamo mangiato un gelato in piazza della Signoria. Siamo tornati a casa la sera, stanchi ma molto felici. Scrivimi presto!",
+  part1Title: "Part 1: Pianificare insieme — Una gita fuori porta",
+  part1Scenario: "Tu e il tuo partner organize una gita domenicale fuori città. Pianificate insieme il percorso.",
+  discussionPoints: ["Meta e trasporti", "Cibo e budget", "Orario e tempo", "Cosa portare"],
+  part2Title: "Part 2: Presentare un argomento — I viaggi",
+  part2Topic: "I viaggi",
+  slidesOrPrompts: ["Dove sei stato l'anno scorso?", "Preferisci mare o montagna?", "Qual è la tua meta ideale?", "Perché viaggi?"],
+  usefulPhrases: ["Mi piace", "Preferisco", "Penso che", "Sono d'accordo"],
+};
+
+/* ------------------------------- ITALIAN B2 ------------------------------- */
+const IT_B2: RawPaper = {
+  passageTitle: "La città sostenibile di domani",
+  passageText:
+    "Negli ultimi anni le città italiane hanno investito heavily in progetti di sostenibilità ambientale. Le nuove piste ciclabili sono state realizzate per ridurre l'inquinamento acustico e l'accesso delle auto è stato limitato nel centro storico. I edifici pubblici ora utilizzano energie rinnovabili e i cittadini sono incoraggiati a separare i rifiuti. Tuttavia, i commercianti preoccupano che la riduzione dell'accesso delle auto possa ridurre il fatturato. La città deve bilanciare l'interesse ambientale con le esigenze economiche per garantire un futuro sostenibile per tutti i residenti.",
+  readingQuestions: [
+    ["Cosa hanno fatto le città italiane negli ultimi anni?", ["investito in sostenibilità", "costruito autostrade", "aumentato le tasse", "rimosso i parchi"], 0, "Le città hanno investito in sostenibilità ambientale."],
+    ["A cosa servono le nuove piste ciclabili?", ["ridurre l'inquinamento", "aumentare il traffico", "parcheggiare le auto", "spostare i pedoni"], 0, "Per ridurre l'inquinamento acustico e l'accesso delle auto."],
+    ["Qual è la preoccupazione dei commercianti?", ["riduzione del fatturato", "aumento delle tasse", "chiusura dei negozi", "trasferimento"], 0, "I commercianti preoccupano per la riduzione del fatturato."],
+    ["Cosa devono bilanciare le città?", ["interesse ambientale ed economico", "traffico e pedoni", "tasse e servizi", "edifici e strade"], 0, "Bilanciare interesse ambientale con esigenze economiche."],
+  ],
+  gapTitle: "Completare il testo",
+  gapText:
+    "Le città italiane hanno investito [1] sostenibilità ambientale. Le nuove piste ciclabili sono [2] realizzate per ridurre l'inquinamento. I edifici pubblici ora utilizzano energie [3]. I cittadini sono incoraggiati a separare i [4]. I commercianti preoccupano che la riduzione dell'accesso delle auto possa ridurre il [5].",
+  blanks: [
+    [["in", "di", "per"], 0, "Si dice investire in sostenibilità."],
+    [["state", "stati", "essere"], 0, "Si usa il passato prossimo."],
+    [["rinnovabili", "fossili", "nucleari"], 0, "Energie rinnovabili."],
+    [["rifiuti", "carta", "plastica"], 0, "Separare i rifiuti."],
+    [["fatturato", "guadagno", "profitto"], 0, "Ridurre il fatturato."],
+  ],
+  audioTitle: "Intervista sul turismo sostenibile",
+  transcript:
+    "Giornalista: Buongiorno, dottor Rossi. In che modo la sua città sta affrontando il cambiamento climatico? Dottor Rossi: Stiamo investendo in piste ciclabili e trasporto pubblico elettrico. Abbiamo anche installato pannelli solari sugli edifici comunali. Giornalista: I cittadini sono soddisfatti? Dottor Rossi: Sì, ma i commercianti hanno preoccupazioni per l'accesso alle auto. Giornalista: Come bilanciate questi interessi? Dottor Rossi: Dialogando con tutte le parti coinvolte e cercando soluzioni innovative.",
+  listeningQuestions: [
+    ["Cosa sta facendo la città per il cambiamento climatico?", ["investendo in piste ciclabili e trasporto pubblico elettrico", "costruendo autostrade", "aumentando le tasse", "chiudendo i negozi"], 0, "Piste ciclabili e trasporto pubblico elettrico."],
+    ["Dove sono installati i pannelli solari?", ["sugli edifici comunali", "sulle case private", "sulle scuole", "sui negozi"], 0, "Sugli edifici comunali."],
+    ["Chi ha preoccupazioni?", ["i commercianti", "i cittadini", "gli studenti", "i turisti"], 0, "I commercianti."],
+    ["Come si bilanciano gli interessi?", ["dialogando con tutte le parti", "imponendo tasse", "chiudendo il centro", "trasferendo i negozi"], 0, "Dialogando con tutte le parti."],
+  ],
+  writingTitle: "Scrivere un articolo",
+  writingScenario: "Scrivi un articolo per il giornale della città sul progetto di sostenibilità ambientale. Descrivi cosa è stato fatto e le reazioni della comunità.",
+  bulletPoints: [
+    "Descrivi le iniziative di sostenibilità della città",
+    "Menziona le reazioni dei cittadini e dei commercianti",
+    "Proponi soluzioni per bilanciare gli interessi",
+  ],
+  minWords: 120,
+  maxWords: 180,
+  sampleModelAnswer: "La città ha investito in progetti di sostenibilità ambientale. Le nuove piste ciclabili riducono l'inquinamento acustico e atmosferico. I cittadini apprezzano le iniziative ecologiche. Tuttavia, i commercianti preoccupano per la riduzione dell'accesso delle auto e il possibile calo del fatturato. È importante bilanciare gli interessi ambientali con le esigenze economiche. Il dialogo tra amministrazione e comunità è fondamentale. In questo modo si può garantire un futuro sostenibile per tutti i residenti e visitatori della città.",
+  part1Title: "Parte 1: Domande personali",
+  part1Scenario: "Rispondi alle domande dell'esaminatore sulla tua città e l'ambiente.",
+  discussionPoints: ["Vivi in una città grande o piccola?", "Cosa pensi dell'inquinamento?", "Usi la bicicletta?"],
+  part2Title: "Parte 2: Presentazione",
+  part2Topic: "Descrivi un progetto ambientale nella tua città",
+  slidesOrPrompts: ["Progetto", "Vantaggi", "Sfide"],
+  usefulPhrases: ["Secondo me", "Inoltre", "Tuttavia", "In conclusione"],
+};
+
+/* ------------------------------- PORTUGUESE A1 ------------------------------- */
+const PT_A1: RawPaper = {
+  passageTitle: "Um dia em Lisboa",
+  passageText:
+    "Ana e estudante em Lisboa. Todas as manhas sai de casa as oito. Vai para a universidade de autocarro. Ao meio-dia almoca no cafe com os amigos. De tarde vai para a biblioteca estudar. A noite cozinha peixe para a familia. As nove vai para a cama.",
+  readingQuestions: [
+    ["Onde estuda Ana?", ["em Lisboa", "no Porto", "no Algarve", "em Coimbra"], 0, "O texto diz que Ana e estudante em Lisboa."],
+    ["A que horas sai de casa?", ["oito", "sete", "nove", "seis"], 0, "Ana sai as oito."],
+    ["O que faz Ana de tarde?", ["vai para a biblioteca estudar", "vai ao cinema", "faz desporto", "trabalha"], 0, "De tarde vai para a biblioteca estudar."],
+    ["O que cozinha Ana a noite?", ["peixe", "carne", "sopa", "massa"], 0, "A noite cozinha peixe para a familia."],
+  ],
+  gapTitle: "Um dia tipico",
+  gapText:
+    "Ana [1] as oito. Vai para a universidade [2] autocarro. Ao meio-dia almoca [3] cafe. De tarde vai para a [4] biblioteca. A noite cozinha [5] peixe.",
+  blanks: [
+    [["sai", "dorme", "acorda"], 0, "Ana sai de casa."],
+    [["de", "em", "por"], 0, "Vai de autocarro."],
+    [["no", "na", "ao"], 0, "Almoca no cafe."],
+    [["a", "o", "em"], 0, "Vai para a biblioteca."],
+    [["o", "a", "um"], 0, "Cozinha o peixe."],
+  ],
+  audioTitle: "Horario escolar",
+  transcript:
+    "Professor: Turma, hoje estudamos historia. Alunos: Tudo bem professor. Professor: Abrimos os livros na pagina vinte. Alunos: Encontrado! Professor: Leiam o primeiro paragrafo. Aluno: Professor, nao entendo esta palavra. Professor: Significa feliz. Alunos: Obrigado professor.",
+  listeningQuestions: [
+    ["A que horas comeca a aula?", ["oito", "oito e trinta", "nove", "nove e trinta"], 1, "O professor diz sao oito e trinta."],
+    ["O que faz o aluno?", ["estuda", "come", "dorme", "joga"], 0, "O aluno estuda."],
+    ["Onde se encontra a turma?", ["na escola", "em casa", "no parque", "no escritorio"], 0, "Na escola."],
+    ["Que horas sao?", ["sao oito", "sao nove", "sao sete", "sao dez"], 0, "Sao oito."],
+  ],
+  writingTitle: "Email a um amigo",
+  writingScenario: "O teu amigo Ana quer saber como passaste o dia. Escreve um email (40-60 palavras).",
+  bulletPoints: ["Cumprimenta o amigo", "Descreve a manha", "Descreve a tarde", "Encerra o email"],
+  minWords: 40,
+  maxWords: 60,
+  sampleModelAnswer:
+    "Querido Ana, hoje fui para a universidade. De manha estudei portugues. De tarde joguei futebol. A noite vi um filme. Escreve-me depressa! Ate breve, Joao",
+  part1Title: "Part 1: Planear em conjunto - Um passeio na cidade",
+  part1Scenario: "Tu e o teu parceiro planeiam um passeio dominical. Juntos organizam o percurso.",
+  discussionPoints: ["Quando se encontram", "Onde vao", "O que ver", "Tomar cafe"],
+  part2Title: "Part 2: Apresentar um tema - A minha cidade",
+  part2Topic: "A minha cidade",
+  slidesOrPrompts: ["O que gostas na tua cidade?", "Quais sao os problemas?", "O que melhorarias?", "Qual e a tua opiniao final?"],
+  usefulPhrases: ["Na minha opiniao", "Penso que", "Concordo", "Nao concordo"],
+};
+
+/* ------------------------------- PORTUGUESE A2 ------------------------------- */
+const PT_A2: RawPaper = {
+  passageTitle: "Um fim de semana no Porto",
+  passageText:
+    "No sabado passado Ana e Joao foram ao Porto de comboio. Visitaram a torre dos Clerigos e subiram ao topo. No domingo de manha passearam no centro historico e viram a ponte Luiz I. De tarde comeram um pastel de nata na ribeira. Voltaram a casa a noite, cansados mas felizes.",
+  readingQuestions: [
+    ["Onde foram Ana e Joao no sabado passado?", ["ao Porto", "a Lisboa", "ao Algarve", "a Coimbra"], 0, "O texto descreve um fim de semana no Porto."],
+    ["O que visitaram de manha?", ["a torre dos Clerigos e o topo", "os museus", "o Palacio da Bolsa", "as muralhas"], 0, "Visitaram a torre dos Clerigos e subiram ao topo."],
+    ["O que viram no domingo de manha?", ["ponte Luiz I", "a torre", "as muralhas", "os museus"], 1, "Passearam no centro historico e viram a ponte Luiz I."],
+    ["Onde comeram o pastel?", ["na ribeira", "na torre", "na ponte", "na estacao"], 0, "De tarde comeram um pastel de nata na ribeira."],
+  ],
+  gapTitle: "Um fim de semana no Porto",
+  gapText:
+    "No sabado Ana e Joao [1] ao Porto de comboio. Visitaram a torre dos Clerigos e [2] subiram ao topo. No domingo [3] passearam no centro historico [4] a ponte Luiz I. De tarde [5] um pastel de nata na ribeira.",
+  blanks: [
+    [["foram", "iam", "irao"], 0, "Pretérito perfeito: Ana e Joao foram."],
+    [["depois", "e", "mas"], 0, "Usa-se e para ligar as ações."],
+    [["de", "em", "a"], 0, "Usa-se de para o tempo."],
+    [["viram", "viram", "viram"], 0, "Viram e o pretérito perfeito de ver."],
+    [["comeram", "beberam", "viram"], 0, "Comeram e o pretérito perfeito de comer."],
+  ],
+  audioTitle: "Viagem de comboio",
+  transcript:
+    "Revisor: Bom dia, bilhete por favor. Passageiro: Aqui esta o meu bilhete. Revisor: Obrigado, boa viagem. Passageiro: A que horas parte o comboio? Revisor: As sete e meia. Passageiro: Perfeito, obrigado. Revisor: De nada, boa viagem.",
+  listeningQuestions: [
+    ["Quem compra o bilhete?", ["o revisor", "o passageiro", "o controlador", "o condutor"], 1, "O passageiro compra o bilhete."],
+    ["O que diz o revisor?", ["Bilhete por favor", "Onde vai?", "Quanto custa?", "Obrigado"], 0, "Bilhete por favor."],
+    ["A que horas parte o comboio?", ["sete", "oito", "nove", "dez"], 0, "O comboio parte as sete."],
+    ["Como se sente o passageiro?", ["cansados", "felizes", "tristes", "irritados"], 1, "O passageiro esta feliz."],
+  ],
+  writingTitle: "Email a um amigo",
+  writingScenario: "Descreve um fim de semana recente com o teu amigo (60-80 palavras).",
+  bulletPoints: ["Quando e onde foste", "O que visitaste", "O que comeste", "Como te sentiste"],
+  minWords: 60,
+  maxWords: 80,
+  sampleModelAnswer:
+    "Querido amigo, fim de semana passado fui ao Porto com a Ana. Visitei a torre dos Clerigos e a ribeira. Vi a ponte Luiz I. Comi uma francesinha deliciosa. No domingo passeamos pelo centro historico. Voltei para casa cansado mas muito feliz. Escreve-me em breve!",
+  part1Title: "Part 1: Planear em conjunto - Uma saida a cidade",
+  part1Scenario: "Tu e o teu parceiro planeiam uma saida dominical fora da cidade. Planeiam juntos o percurso.",
+  discussionPoints: ["Destino e transportes", "Comida e orcamento", "Horario e tempo", "O que levar"],
+  part2Title: "Part 2: Apresentar um tema - As viagens",
+  part2Topic: "As viagens",
+  slidesOrPrompts: ["Onde foste no ano passado?", "Preferes mar ou montanha?", "Qual e o teu destino ideal?", "Porque viajas?"],
+  usefulPhrases: ["Gosto de", "Prefiro", "Penso que", "Concordo"],
+};
+
+/* ------------------------------- PORTUGUESE B2 ------------------------------- */
+const PT_B2: RawPaper = {
+  passageTitle: "A cidade sustentavel de amanha",
+  passageText:
+    "Nos ultimos anos as cidades portuguesas investiram pesadamente em projetos de sustentabilidade ambiental. As novas ciclovias foram criadas para reduzir a poluicao acustica e o acesso de automoveis foi limitado no centro historico. Os edificios publicos agora utilizam energias renovaveis e os cidadaos sao encorajados a separar o lixo. No entanto, os comerciantes temem que a reducao do acesso de automoveis possa diminuir o volume de negocios. A cidade deve equilibrar o interesse ambiental com as necessidades economicas para garantir um futuro muito sustentavel para todos os residentes locais.",
+  readingQuestions: [
+    ["O que fizeram as cidades portuguesas nos ultimos anos?", ["investiram em sustentabilidade", "construiram autoestradas", "aumentaram impostos", "removeram parques"], 0, "As cidades investiram em sustentabilidade ambiental."],
+    ["Para que servem as novas ciclovias?", ["reduzir a poluicao", "aumentar o trafego", "estacionar carros", "mover pedestres"], 0, "Para reduzir a poluicao acustica e o acesso auto."],
+    ["Qual e a preocupacao dos comerciantes?", ["reducao de negocios", "aumento de custos", "falta de clientes", "mudanca de horarios"], 0, "Os comerciantes temem que a reducao do acesso auto possa diminuir o volume de negocios."],
+    ["O que deve equilibrar a cidade?", ["interesse ambiental com necessidades economicas", "crescimento com tradicao", "povo com instituicoes", "urbano com rural"], 0, "O ambiente com as necessidades economicas."],
+  ],
+  gapTitle: "Cidade do futuro",
+  gapText:
+    "As cidades modernas [1] a investir em projetos sustentaveis. As ciclovias [2] para reduzir a poluicao. Os edificios publicos [3] energias renovaveis. Os cidadaos [4] a separar o lixo. No entanto, os comerciantes [5] que as restricoes possam prejudicar o negocio.",
+  blanks: [
+    [["estao", "foram", "sao"], 0, "Verbo estar conjugado no presente."],
+    [["foram criadas", "sao", "foram criadas"], 0, "Voz passiva com ser no participio passado."],
+    [["utilizam", "usam", "utilizam"], 0, "Verbo na terceira pessoa do plural."],
+    [["encorajados", "pedem", "pagam"], 0, "Participio passado com auxiliar ser."],
+    [["temem", "esperam", "garantem"], 0, "Verbo no presente do indicativo."],
+  ],
+  audioTitle: "Discussao politica",
+  transcript:
+    "Moderador: O tema de hoje e a sustentabilidade urbana. Especialista: As cidades devem mudar o modelo de transporte. Moderador: Concorda com ele? Especialista: Certamente, e indispensavel para o futuro.",
+  listeningQuestions: [
+    ["Qual e o tema da discussao?", ["sustentabilidade urbana", "economia", "politica externa", "cultura"], 0, "O tema e a sustentabilidade urbana."],
+    ["O que deve fazer o especialista?", ["mudar modelo", "manter estado", "aumentar impostos", "remover leis"], 0, "As cidades devem mudar o modelo."],
+    ["Quem fala apos o especialista?", ["moderador", "publico", "politico", "estudante"], 0, "O moderador pede confirmacao."],
+    ["Que palavra-chave usa o especialista?", ["indispensavel", "opcional", "superfluo", "dificil"], 0, "O especialista usa a palavra indispensavel."],
+  ],
+  writingTitle: "Ensaio sobre sustentabilidade",
+  writingScenario: "Escreve um ensaio (120-150 palavras) sobre os prós e contras das cidades sustentaveis.",
+  bulletPoints: ["Vantagens ambientais", "Desvantagens economicas", "Solucoes possiveis", "Conclusao final"],
+  minWords: 120,
+  maxWords: 150,
+    sampleModelAnswer: "As cidades sustentaveis oferecem muitas vantagens para o ambiente e para os cidadaos. As pistas ciclabiles reduzem significativamente a poluicao acustica e atmosferica. No entanto, os comerciantes preocupam-se com a reducao do acesso de automoveis e o aumento dos custos para as empresas. E importante encontrar um equilibrio entre os interesses ambientais e economicos. O dialogo entre administracao e comunidade e fundamental para garantir um futuro sustentavel para todos os residentes hoje.",
+  part1Title: "Part 1: Planear em conjunto - Um projeto municipal",
+  part1Scenario: "Tu e o teu parceiro discutem um projeto de renovacao urbana. Acordam os pontos principais.",
+  discussionPoints: ["Objetivos do projeto", "Orcamento estimado", "Prazos", "Envolvimento da populacao"],
+  part2Title: "Part 2: Apresentar um tema - O futuro das cidades",
+  part2Topic: "O futuro das cidades",
+  slidesOrPrompts: ["Problemas atuais", "Solucoes tecnologicas", "Papel da populacao", "Previsoes a 10 anos"],
+  usefulPhrases: ["E fundamental", "Alem disso", "No entanto", "Em conclusao"],
+};
+
+/* ------------------------------- JAPANESE A1 ------------------------------- */
+const JA_A1: RawPaper = {
+  passageTitle: "一日(いちにち)のルーティン",
+  passageText:
+    "田中(たなか)は東京(とうきょう)に住(す)んでいます。毎朝(まいあさ)七時(しち)時に起(お)きます。電車(でんしゃ)で大学(だいがく)へ行(い)きます。昼休(ひるやす)みには本(ほん)を読(よ)みます。夜(よる)には料理(りょうり)を作(つ)くります。十時(とじ)には寝(ね)ます。",
+  readingQuestions: [
+    ["田中(たなか)はどこ(どこ)に住(す)んでいますか。", ["東京(とうきょう)", "大阪(おおさか)", "名古屋(なごや)", "福岡(ふくおか)"], 0, "Il testo dice che Tanaka vive a Tokyo."],
+    ["毎朝(まいあさ)何時(なんじ)に起(お)きますか。", ["七時(しち)時(じ)", "八時(はち)時(じ)", "六時(ろく)時(じ)", "九時(くじ)"], 0, "Tanaka si sveglia alle sette."],
+    ["大学(だいがく)へ何で行(い)きますか。", ["電車(でんしゃ)", "バス", "自転車(じてんしゃ)", "歩(ある)き"], 0, "Va in universita con il treno."],
+    ["夜(よる)に何(なに)を作(つ)くりますか。", ["料理(りょうり)", "掃除(そうじ)", "洗濯(せんたく)", "買い物(かいもの)"], 0, "La sera cucina."],
+  ],
+  gapTitle: "一日のルーティン",
+  gapText:
+    "田中(たなか)は毎朝(まいあさ)七時(しち)時に[1]起(お)きます。電車(でんしゃ)で大学(だいがく)へ[2]行(い)きます。昼休(ひるやす)みには本(ほん)を[3]読(よ)みます。夜(よる)には[4]料理(りょうり)を[5]作(つ)くります。",
+  blanks: [
+    [["で", "を", "に"], 0, "で segna il luogo dell'azione."],
+    [["へ", "に", "で"], 0, "へ indica la direzione."],
+    [["を", "が", "に"], 0, "を segna l'oggetto."],
+    [["に", "を", "へ"], 0, "ni indica il momento."],
+    [["作(つ)く", "読(よ)む", "起(お)き"], 0, "作(つ)く significa creare."],
+  ],
+  audioTitle: "学校の時間割",
+  transcript:
+    "先生(せんせい): クラス、今日は歴史を勉強します。学生(がくせい): わかりました。先生(せんせい): 教科書を二十ページ開いてください。学生(がくせい): 見つけました。先生(せんせい): 最初の段落を読みましょう。学生(がくせい): 先生、この言葉がわかりません。先生(せんせい): 幸せという意味です。学生(がくせい): ありがとうございます。",
+  listeningQuestions: [
+    ["何時(なんじ)から始(はじ)まりますか。", ["七時(しち)時(じ)", "八時(はち)時(じ)", "九時(くじ)", "十時(じじ)"], 0, "L'inizio e alle sette."],
+    ["学生(がくせい)は何を(なに)を勉強(べんきょう)しますか。", ["日本語(にほんご)", "英語(えいご)", "数字(すうじ)", "歴史(れきし)"], 0, "Giapponese."],
+    ["教室(きょうしつ)はどこ(どこ)にありますか。", ["二階(にかい)", "一階(いち階(いち)", "三階(さん階)", "地下(ちか)"], 1, "Al secondo piano."],
+    ["先生(せんせい)は何(なに)を言(い)いますか。", ["七時(しち)時(じ)です", "八時(はち)時(じ)です", "九時(くじ)です", "十時(じじ)です"], 0, "Sono le sette."],
+  ],
+  writingTitle: "メールへの招待",
+  writingScenario: "友達(ともだち)に週末(しゅうまつ)の計画(けいばく)を提案(ていあん)してください。メール(メール)を書(か)いてください。",
+  bulletPoints: ["友達(ともだち)に挨拶(あいさつ)", "週末(しゅうまつ)の予定(よてい)を提案(ていあん)", "曜日(よび)と時間(じかん)を提案(ていあん)", "返事(へんじ)を求(もと)める"],
+  minWords: 40,
+  maxWords: 60,
+  sampleModelAnswer:
+    "田中(たなか)さんへ、週末(しゅうまつ)は映画を見に行(い)かない?土曜(どよう)曜(よう)は十時(とじ)時に(映画館(えいがかん)で、日曜(にちよう)は家(いえ)でゆっくりしてください。よろしく(よろ)しくお願いします。",
+  part1Title: "Part 1: 一緒に計画(けいかく)する - 読書会",
+  part1Scenario: "あなたとパートナーは図書館(としょかんで読書会(どくしょかい)を開(ひら)きたいと思(おも)っています。一緒(いっしょ)に計画(けいかく)してください。",
+  discussionPoints: ["いつ、どこで開(ひら)くか", "どんな本(ほん)を読(よ)むか", "だれを招待(しょうたい)するか", "飲み物(のみもの)はどうするか"],
+  part2Title: "Part 2: テーマを発表(はっぴょう)する - 将来(しょうらい)の夢(ゆめ)",
+  part2Topic: "将来(しょうらい)の夢(ゆめ)",
+  slidesOrPrompts: ["将来(しょうらい)何(なに)になりたいか", "なぜその仕事(しごと)を選(えら)んだか", "頑張(がんば)ることは何か", "夢(ゆめ)を諦(あき)めるか"],
+  usefulPhrases: ["私の意見(けんでは)...", "どう思(おも)いますか", "一つ(ひとつ)の方法(ほうほう)は...", "賛成(さんせい)です", "まとめると..."],
+};
+
+/* ------------------------------- JAPANESE A2 ------------------------------- */
+const JA_A2: RawPaper = {
+  passageTitle: "週末(しゅうまつ)の旅行(りょこう)",
+  passageText:
+    "先週(せんしゅう)佐藤(さとう)さんと京都(きょうと)へ行(い)きました。電車(でんしゃ)で四時間(じかん)かかりました。ホテル(ほてる)にチェックインして、観光(かんこう)を始(はじ)めました。金曜日(金曜日(きんにち)に京都(きょうと)塔(とう)を見(み)ました。土曜日(どようび)に清水寺(きよみずでら)を訪(おとづ)れました。日曜日(にちようび)はホテルで休(やす)みました。帰(かえ)りは新幹線(しんかんせん)で東京(とうきょう)に戻(もど)りました。",
+  readingQuestions: [
+    ["先週(せんしゅう)誰(だれ)と京都(きょうと)へ行(い)きましたか。", ["佐藤(さとう)さん", "鈴木(すずき)さん", "田中(たなか)さん", "山本(やまもと)さん"], 0, "Il testo descrive un viaggio a Kyoto con Sato-san."],
+    ["何時間(なんじかん)かかりましたか。", ["二時間(にじかん)", "三時間(さんじかん)", "四時間(じかん)", "五時間(ごじかん)"], 0, "Quattro ore."],
+    ["金曜(金曜日(きんにち)に何(なに)を見(み)ましたか。", ["京都(きょうと)塔(とう)", "清水寺(きよみずでら)", "城(しろ)", "公園(こうえん)"], 0, "La torre di Kyoto."],
+    ["日曜(にちようび)は何を(なに)をしましたか。", ["ホテルで休(やす)みました", "買い物(かいもの)をしました", "観光(かんこう)をしました", "レストランで食事(しょくじ)をしました"], 0, "Riposo in hotel."],
+  ],
+  gapTitle: "週末(しゅうまつ)の旅行(りょこう)",
+  gapText:
+    "先週(せんしゅう)佐藤(さとう)さんと京都(きょうと)へ[1]行(い)きました。電車(でんしゃ)で[2]四時間(じかん)かかりました。ホテル(ほてる)に[3]チェックインして、観光(かんこう)を[4]始(はじ)めました。金曜日(金曜日(金曜日(きんにち))に京都(きょうと)塔(とう)を[5]見(み)ました。",
+  blanks: [
+    [["で", "を", "に"], 0, "de indica la direzione."],
+    [["へ", "に", "で"], 0, "he indica la direzione."],
+    [["で", "を", "が"], 0, "de segna l'oggetto."],
+    [["に", "を", "へ"], 0, "ni indica il momento."],
+    [["を見(み)た", "行(い)った", "買(か)った"], 0, "Vide e il passato di vedere."],
+  ],
+  audioTitle: "旅行(りょこう)の予定(よてい)",
+  transcript:
+    "スタッフ: チェックインありがとうございます。ゲスト: ありがとうございます。",
+  listeningQuestions: [
+    ["何(なに)時(じ)にチェックインしますか。", ["十三時(じゅうさんじ)", "十四時(じゅうよじ)", "十五時(じゅうごじ)", "十六時(じゅうろくじ)"], 0, "Alle tre del pomeriggio."],
+    ["部屋(へや)は何(なに)階(かい)ですか。", ["一階(いちかい)", "二階(に階)", "三階(さん階)", "四階(よんかい)"], 1, "Al primo piano."],
+    ["朝(あさ)ご飯(ごはん)はどこ(どこ)で食(た)べますか。", ["部屋(へや)で", "レストランで", "カフェで", "食堂(しょくどう)で"], 0, "In stanza."],
+    ["何(なに)時(じ)にチェックアウトしますか。", ["十時(じじ)", "十一時(じゅういちじ)", "十二時(じゅうにじ)", "十三時(じゅうさんじ)"], 0, "Alle undici."],
+  ],
+  writingTitle: "旅行(りょこう)の報告(ほうこく)",
+  writingScenario: "先週(せんしゅう)の旅行(りょこう)について友達(ともだち)に報告(ほうこく)してください。",
+  bulletPoints: ["友達(ともだち)に挨拶(あいさつ)", "行(い)きました(ところ)を報告(ほうこく)", "どこ(どこ)で見(み)ましたか", "どうしましたか"],
+  minWords: 60,
+  maxWords: 80,
+  sampleModelAnswer:
+    "佐藤(さとう)さんへ、先週(せんしゅう)は京都(きょうと)へ行(い)きました。電車(でんしゃ)で四時間(じかん)かかりました。金曜日(きんにち)に京都(きょうと)塔(とう)を見(み)ました。土曜日(どようび)に清水寺(きよみずでら)を訪(おとづ)れました。日曜日(にちようび)はホテルで休(やす)みました。帰(かえ)りは新幹線(しんかんせん)で東京(とうきょう)に戻(もど)りました。",
+  part1Title: "Part 1: 一緒に計画(けいかく)する - ピクニック",
+  part1Scenario: "あなたとパートナーはピクニックを開(ひら)きたいと思(おも)っています。一緒(いっしょ)に計画(けいかく)してください。",
+  discussionPoints: ["いつ(いつ)、どこ(どこ)で開(ひら)くか", "何を(なに)を食(た)べるか", "何を(なに)を持(も)っていくか", "天気(てんき)はどうするか"],
+  part2Title: "Part 2: テーマを発表(はっぴょう)する - 好きな季節(きせつ)",
+  part2Topic: "好きな季節(きせつ)",
+  slidesOrPrompts: ["なぜその季節(きせつ)が好き(すき)か", "その季節(きせつ)に何(なに)をするか", "その季節(きせつ)の思い出(おもいで)", "来年(らいねん)もその季節(きせつ)を楽(たの)しむか"],
+  usefulPhrases: ["私の意見(けんでは)...", "どう思(おも)いますか", "一つ(ひとつ)の方法(ほうほう)は...", "賛成(さんせい)です", "まとめると..."],
+};
+
+/* ------------------------------- JAPANESE B2 ------------------------------- */
+const JA_B2: RawPaper = {
+  passageTitle: "高齢者(こうれいしゃ)のソーシャルメディア利用(りよう)",
+  passageText:
+    "最近(さいきん)、高齢者(こうれいしゃ)のソーシャルメディア利用(りよう)が増(ふ)えています。多く(おおく)の高齢者(こうれいしゃ)は、家族(かぞく)とのつながりを保(たも)つためにLINE(ライン)を使(つか)っています。写真(しゃしん)や動画(どうが)を共有(きょうゆう)して、孫(まご)の様子(ようこ)を見(み)ています。しかし、パスワード(パスワード)を忘(わす)れたり、操作(そうさ)に困(こま)ったりする人(ひとも)が少(すこ)しいます。地域(ちいき)のコミュニティで、スマートフォン(スマートフォン)の使(つか)い方教室(しつしつ)を開(ひら)いています。",
+  readingQuestions: [
+    ["最近(さいきん)、高齢者(こうれいしゃ)のソーシャルメディア利用(りよう)はどう(どう)ですか。", ["減(へ)っています", "増(ふ)えています", "変(か)わっていません", "止(と)まっています"], 0, "Il testo dice che l'utilizzo e aumentato."],
+    ["高齢者(こうれいしゃ)は主に(しゅに)何(なに)のためにLINE(ライン)を使(つか)っていますか。", ["家族(かぞく)とのつながりを保(たも)つため", "仕事(しごと)のため", "買い物(かいもの)のため", "エンターテインメントのため"], 0, "Per mantenere il contatto con la famiglia."],
+    ["何を(なに)を共有(きょうゆう)していますか。", ["写真(しゃしん)や動画(どうが)", "音楽(おんがく)", "記事(きじ)", "リンク"], 0, "Foto e video."],
+    ["どのような問題(もんだい)がありますか。", ["パスワード(パスワード)を忘(わす)れる", "操作(そうさ)に困(こま)る", "料金(りょうきん)が高(たか)い", "繋(つな)がらない"], 1, "Password dimenticata."],
+  ],
+  gapTitle: "高齢者(こうれいしゃ)のソーシャルメディア",
+  gapText:
+    "最近(さいきん)、高�年者(こうれいしゃ)のソーシャルメディア利用(りよう)が[1]増(ふ)えています。家族(かぞく)とのつながりを[2]保(たも)つためにLINE(ライン)を[3]使(つか)っています。写真(しゃしん)や動画(どうが)を[4]共有(きょうゆう)して、孫(まご)の様子(ようこ)を見(み)ています。しかし、パスワード(パスワード)を[5]忘(わす)れたり、操作(そうさ)に困(こま)ったりする人(ひとも)が少(すこ)しいます。",
+  blanks: [
+    [["増(ふ)えています", "減(へ)っています", "変(か)わっています"], 0, "Il testo dice che aumenta."],
+    [["保(たも)つため", "失(失)うため", "変(か)えるため"], 0, "Per mantenere."],
+    [["使(つか)っています", "使(つか)いません", "使(つか)える"], 0, "Si usa il verbo."],
+    [["共有(きょうゆう)しています", "共有(きょうゆう)しません", "共有(きょうゆう)できる"], 0, "Si usa共有."],
+    [["忘(わす)れたり", "覚(おぼ)えたり", "変(か)えたり"], 0, "Si usa忘れる."],
+  ],
+  audioTitle: "高齢者(こうれいしゃ)とテクノロジー",
+  transcript:
+    "コーディネーター: 高齢者(こうれいしゃ)はテクノロジーを使(つか)っていますか。参加者(さんかしゃ): はい、使(つか)っています。",
+  listeningQuestions: [
+    ["コーディネーター(コーディネーター)は何(なに)を聞(き)いていますか。", ["高齢者(こうれいしゃ)のテクノロジー利用(りよう)", "若者(わかもの)のテクノロジー利用(りよう)", "テクノロジー全般(ぜんぱん)", "使(つか)い方"], 0, "L'utilizzo dei senior."],
+    ["参加者(さんかしゃ)はどう(どう)答(こた)えましたか。", ["はい、使(つか)っています", "いいえ、使(つか)っていません", "時々(ときどき)", "全く(まったく)いいえ"], 0, "Sì, la usa."],
+    ["どのようなデバイス(デバイス)を使(つか)っていますか。", ["スマートフォン(スマートフォン)", "タブレット(タブレット)", "パソコン(パソコン)", "テレビ(テレビ)"], 0, "Smartphone."],
+    ["何(なに)の問題(もんだい)がありますか。", ["パスワード(パスワード)", "操作(そうさ)", "料金(りょうきん)", "接続(てっぴょう)"], 1, "Password."],
+  ],
+  writingTitle: "ソーシャルメディアの利用(りよう)について",
+  writingScenario: "ソーシャルメディアの利用(りよう)について120-150語(ご)で意見(いけん)を書(か)いてください。",
+  bulletPoints: ["利用(りょう)の利点(りてん)", "利用(りょう)の欠点(けってん)", "若者(わかもの)と高齢者(こうれいしゃ)の違(ちがい)", "将来(しょうらい)の展望(てんぼう)"],
+  minWords: 120,
+  maxWords: 150,
+  sampleModelAnswer:
+    "ソーシャルメディアの利用(りよう)は現代(げんだい)の重要(じゅうよう)なコミュニケーション(コミュニケーション)手段(て means)です。利点(りてん)は家族(かぞく)や友人(ともと)と簡単(かんたん)に繋(つな)がれることです。欠点(けってん)はパスワード(パスワード)を忘(わす)れたり、誤情報(ごじょうほう)が流行(なが)ったりすることです。若者(わかもの)は早く習(な)びますが、高齢者(こうれいしゃ)は困(こま)ることがあります。将来(しょうらい)はもっと便利(べんり)になると思(おも)います。",
+  part1Title: "Part 1: 一緒に計画(けいかく)する - コミュニティ活動",
+  part1Scenario: "あなたとパートナーはコミュニティ活動を開(ひら)きたいと思(おも)っています。一緒(いっしょ)に計画(けいかく)してください。",
+  discussionPoints: ["何(なに)の活動(かつどう)をするか", "いつ(いつ)から始(はじ)めるか", "だれを巻(ま)き込(こ)むか", "予算(よさん)はどうするか"],
+  part2Title: "Part 2: テーマを発表(はっぴょう)する - テクノロジーの未来(みらい)",
+  part2Topic: "テクノロジーの未来(みらい)",
+  slidesOrPrompts: ["どのようなテクノロジー(テクノロジー)が未来(みらい)か", "誰(だれ)が恩恵(えんぺき)を受(う)け取(と)るか", "注意(ちゅうい)すべき点(てん)", "社会(しゃかい)全体(ぜんたい)の変化(へんか)"],
+  usefulPhrases: ["私の意見(けんでは)...", "どう思(おも)いますか", "一つ(ひとつ)の方法(ほうほう)は...", "賛成(さんせい)です", "まとめると..."],
+};
+
+/* ------------------------------- ARABIC A1 ------------------------------- */
+const AR_A1: RawPaper = {
+  passageTitle: "يوم في دبي",
+  passageText:
+    "أحمد طالب في دبي. كل صباح يخرج من المنزل في الساعة الثامنة. يركب الحافلة للذهاب إلى الجامعة. في الظهيرة يتناول الغداء في المطعم مع الأصدقاء. في العصر يذهب إلى المكتبة للدراسة. في المساء يطبخ الأرز للعائلة. في التاسعة ينام. في عطلة نهاية الأسبوع يزور عائلته.",
+  readingQuestions: [
+    ["أين يدرس أحمد؟", ["في دبي", "في أبو ظبي", "في الشارقة", "في عجمان"], 0, "النص يقول إن أحمد طالب في دبي."],
+    ["في أي ساعة يخرج من المنزل؟", ["الثامنة", "السابعة", "التاسعة", "العاشرة"], 0, "أحمد يخرج في الساعة الثامنة."],
+    ["ماذا يفعل أحمد في العصر؟", ["يذهب إلى المكتبة للدراسة", "يذهب إلى السينما", "يمارس الرياضة", "يعمل"], 0, "في العصر يذهب إلى المكتبة للدراسة."],
+    ["ماذا يطبخ أحمد في المساء؟", ["الأرز", "السمك", "اللحم", "الحساء"], 0, "في المساء يطبخ الأرز للعائلة."],
+  ],
+  gapTitle: "يوم نموذجي",
+  gapText:
+    "أحمد [1] في الساعة الثامنة. يركب الحافلة [2] للذهاب إلى الجامعة. في الظهيرة يتناول الغداء [3] المطعم. في العصر يذهب إلى [4] المكتبة. في المساء يطبخ [5] الأرز.",
+  blanks: [
+    [["يخرج", "ينام", "يأكل"], 0, "أحمد يخرج من المنزل."],
+    [["في", "على", "من"], 0, "يركب الحافلة للذهاب."],
+    [["في", "على", "من"], 0, "في المطعم."],
+    [["إلى", "في", "على"], 0, "يذهب إلى المكتبة."],
+    [["ل", "ب", "في"], 0, "يطبخ الأرز."],
+  ],
+  audioTitle: "الجدول المدرسي",
+  transcript:
+    "المعلم: الفصل، اليوم ندرس التاريخ. الطلاب: حسناً أستاذ. المعلم: افتحوا الكتب على صفحة عشرين. الطلاب: وجدنا! المعلم: اقرأوا الفقرة الأولى. طالب: أستاذ، لا أفهم هذه الكلمة. المعلم: تعني سعيد. الطلاب: شكراً أستاذ.",
+  listeningQuestions: [
+    ["في أي ساعة تبدأ الدرس؟", ["الثامنة", "الثامنة والنصف", "التاسعة", "التاسعة والنصف"], 1, "المعلم يقول إنها الساعة الثامنة والنصف."],
+    ["ماذا يفعل الطالب؟", ["يدرس", "يأكل", "ينام", "يلعب"], 0, "الطالب يدرس."],
+    ["أين الفصل؟", ["في المدرسة", "في المنزل", "في الحديقة", "في المكتب"], 0, "في المدرسة."],
+    ["كم الساعة؟", ["الثامنة", "التاسعة", "السابعة", "العاشرة"], 0, "الثامنة."],
+  ],
+  writingTitle: "رسالة إلى صديق",
+  writingScenario: "أنت تريد أن تخبر صديقك أحمد عن يومك. اكتب رسالة (40-60 كلمة).",
+  bulletPoints: ["تحية للصديق", "وصف الصبح", "وصف العصر", "إغلاق الرسالة"],
+  minWords: 40,
+  maxWords: 60,
+  sampleModelAnswer:
+    "عزيزي أحمد، اليوم ذهبت إلى الجامعة. في الصبح درست العربية. في العصر لعبت كرة القدم. في المساء شاهدت فيلمًا. اكتب لي قريبًا! مع التحية، محمد",
+  part1Title: "Part 1: التخطيط المشترك — نزهة في المدينة",
+  part1Scenario: "أنت وشريكك تخططان لنزهة يوم الأحد. خططا معًا للمسار.",
+  discussionPoints: ["متى نلتقي", "أين نذهب", "ماذا نرى", "شرب الشاي"],
+  part2Title: "Part 2: تقديم موضوع — مدينتي",
+  part2Topic: "مدينتي",
+  slidesOrPrompts: ["ماذا يعجبك في مدينتك؟", "ما هي المشاكل؟", "ماذا ستغير؟", "ما رأيك final؟"],
+  usefulPhrases: ["في رأيي", "أعتقد", "أوافق", "لا أوافق"],
+};
+
+/* ------------------------------- ARABIC A2 ------------------------------- */
+const AR_A2: RawPaper = {
+  passageTitle: "عطلة نهاية الأسبوع في عمان",
+  passageText:
+    "في يوم السبت الماضي، ذهبت فاطمة وعلي إلى عمان بالسيارة. زارا المسرح الروماني وصعدا إلى القلعة. في يوم الأحد صباحًا، تجولا في وسط المدينة ورأيا المدرج. في الظهيرة تناولا الكنافة في ساحة الهاشمي. عادا إلى المنزل في المساء، متعبين لكن سعيدين. كانت رحلة رائعة ومفيدة. استمتعا كثيرًا.",
+  readingQuestions: [
+    ["أين ذهبت فاطمة وعلي في يوم السبت الماضي؟", ["إلى عمان", "إلى إربد", "إلى الزرقاء", "إلى عجلون"], 0, "النص يصف عطلة نهاية الأسبوع في عمان."],
+    ["ماذا زارا في الصبح؟", ["المسرح الروماني والقلعة", "المتاحف", "القصر", "الأسوار"], 0, "زارا المسرح الروماني وصعدا إلى القلعة."],
+    ["ماذا رأيا في يوم الأحد صباحًا؟", ["المدرج", "المسرح", "الأسوار", "المتاحف"], 1, "تجولا في وسط المدينة ورأيا المدرج."],
+    ["أين تناولا الكنافة؟", ["ساحة الهاشمي", "المسرح", "القلعة", "شارع الميدان"], 0, "في الظهيرة تناولا الكنافة في ساحة الهاشمي."],
+  ],
+  gapTitle: "عطلة نهاية الأسبوع في عمان",
+  gapText:
+    "في يوم السبت [1] فاطمة وعلي إلى عمان بالسيارة. زارا المسرح الروماني [2] صعدا إلى القلعة. في يوم الأحد [3] تجولا في وسط المدينة [4] المدرج. في الظهيرة [5] الكنافة في ساحة الهاشمي.",
+  blanks: [
+    [["ذهبت", "ذهبا", "ذهبتا"], 0, "ماضي: ذهبت فاطمة وعلي."],
+    [["و", "ثم", "لكن"], 0, "يستخدم و للربط."],
+    [["صباحًا", "مساءً", "ظهرًا"], 0, "صباحًا للوقت."],
+    [["ورأيا", "ورأين", "ورأوا"], 0, "ماضي: رأيا."],
+    [["تناولا", "تشربا", "أكلا"], 0, "تناولا لل eating."],
+  ],
+  audioTitle: "رحلة بالسيارة",
+  transcript:
+    "الموظف: تذكرة من فضلك. المسافر: ها هي التذكرة. الموظف: شكرًا، رحلة سعيدة. المسافر: ما هي التكلفة؟ الموظف: عشرون دينارًا. المسافر: ها هي. الموظف: في أي ساعة؟ المسافر: في الثامنة. الموظف: ما اسمك؟ المسافر: فاطمة.",
+  listeningQuestions: [
+    ["من يشتري التذكرة؟", ["الموظف", "المسافر", "المراقب", "السائق"], 1, "المسافر يشتري التذكرة."],
+    ["ماذا يقول الموظف؟", ["تذكرة من فضلك", "أين تذهب؟", "كم تكلفة؟", "شكرًا"], 0, "تذكرة من فضلك."],
+    ["في أي ساعة يغادر القطار؟", ["السابعة", "الثامنة", "التاسعة", "العاشرة"], 0, "القطار يغادر في الساعة السابعة."],
+    ["كيف يشعر المسافر؟", ["متعب", "سعيد", "حزين", "غاضب"], 1, "المسافر سعيد."],
+  ],
+  writingTitle: "رسالة إلى صديق",
+  writingScenario: "صف عطلة نهاية الأسبوع (60-80 كلمة).",
+  bulletPoints: ["متى وأين ذهبت", "ماذا زرت", "ماذا أكلت", "كيف شعرت"],
+  minWords: 60,
+  maxWords: 80,
+  sampleModelAnswer:
+    "عزيزتي، في عطلة نهاية الأسبوع ذهبت إلى عمان. زرت المسرح الروماني والقلعة. رأيت المدرج. أكلت كنافة لذيذة. عدت إلى المنزل متعبة لكن سعيدة. كانت رحلة ممتعة ومفيدة. أتمنى لك عطلة سعيدة. أهلا بك. إلى اللقاء. اكتب لي!",
+  part1Title: "Part 1: التخطيط المشترك — نزهة",
+  part1Scenario: "أنت وشريكك تخططان لنزهة يوم الأحد. خططا معًا للمسار.",
+  discussionPoints: ["الوجهة والمواصلات", "الطعام والميزانية", "الوقت والطقس", "ماذا نحمل"],
+  part2Title: "Part 2: تقديم موضوع — السفر",
+  part2Topic: "السفر",
+  slidesOrPrompts: ["أين كنت العام الماضي؟", "هل تفضل البحر أم الجبال؟", "ما هي وجهتك المثالية؟", "لماذا تسافر؟"],
+  usefulPhrases: ["أحب", "أفضل", "أعتقد", "أوافق"],
+};
+
+/* ------------------------------- ARABIC B2 ------------------------------- */
+const AR_B2: RawPaper = {
+  passageTitle: "المدينة المستدامة of tomorrow",
+  passageText:
+    "في الآونة الأخيرة، استثمرت المدن العربية بشكل كبير في مشاريع الاستدامة البيئية. تم إنشاء مسارات دراجات جديدة للحد من الضوضاء والحد من الوصول للسيارات في وسط المدينة. تستخدم المباني العامة الآن الطاقة المتجددة ويشجع المواطنون على فرز النفايات. ومع ذلك، يخشى التجار من أن تقليل الوصول للسيارات قد يقلل من حجم الأعمال. يجب على المدينة موازنة المصلحة البيئية مع الاحتياجات الاقتصادية لضمان مستقبل مستدام لجميع السكان.",
+  readingQuestions: [
+    ["ماذا فعلت المدن العربية في الآونة الأخيرة؟", ["استثمرت في الاستدامة", "بنت طرقًا سريعة", "رفعت الضرائب", "أزالت الحدائق"], 0, "المدن استثمرت في الاستدامة البيئية."],
+    ["لماذا تم إنشاء مسارات الدراجات؟", ["للحد من الضوضاء", "لزيادة حركة المرور", "لوقوف السيارات", "لنقل المشاة"], 0, "للححد من الضوضاء والوصول للسيارات."],
+    ["ما هي مخاوف التجار؟", ["تقليل حجم الأعمال", "زيادة التكاليف", "نقص العملاء", "تغيير الساعات"], 0, "التجار يخشون من تقليل حجم الأعمال."],
+    ["ماذا يجب على المدينة موازنته؟", ["المصلحة البيئية مع الاحتياجات الاقتصادية", "النمو مع التقاليد", "الشعب مع المؤسسات", "الحضري مع الريفي"], 0, "البيئة مع الاحتياجات الاقتصادية."],
+  ],
+  gapTitle: "مدينة المستقبل",
+  gapText:
+    "المدن modernة [1] في invest في مشاريع مستدامة. مسارات الدراجات [2] للحد من الضوضاء. المباني العامة [3] طاقة متجددة. المواطنون [4] إلى فرز النفايات. ومع ذلك، التجار [5] من أن القيود قد تؤثر على الأعمال.",
+  blanks: [
+    [["استثمرت", "استمرت", "استخدمت"], 0, "استثمرت في."],
+    [["تم إنشاؤها", "هي", "تم إنشاؤها"], 0, "تم إنشاؤها."],
+    [["استخدم", "استخدمت", "استخدمت"], 0, "استخدمت طاقة."],
+    [["يشجعون", "يشجع", "يشجعون"], 0, "يشجعون على."],
+    [["يخشون", "يأملون", "يضمنون"], 0, "يخشون من."],
+  ],
+  audioTitle: "مناقشة سياسية",
+  transcript:
+    "المذيع: موضوع اليوم هو الاستدامة الحضرية. الخبير: يجب على المدن تغيير النموذج. المذيع: هل تتفق معه؟ الخبير: بالتأكيد، إنها ضرورية. المذيع: what about costs? الخبير: costs are justified.",
+  listeningQuestions: [
+    ["ما هو موضوع المناقشة؟", ["الاستدامة الحضرية", "الاقتصاد", "السياسة الخارجية", "الثقافة"], 0, "الموضوع هو الاستدامة الحضرية."],
+    ["ماذا يجب على الخبير فعله؟", ["تغيير النموذج", "الحفاظ على الوضع", "زيادة الضرائب", "إزالة القوانين"], 0, "المدن يجب أن تغير النموذج."],
+    ["من يتحدث بعد الخبير؟", ["مذيع", "جمهور", "سياسي", "طالب"], 0, "المذيع يطلب التأكيد."],
+    ["ما هي الكلمة المفتاحية التي يستخدمها الخبير؟", ["ضرورية", "اختيارية", "زائدة", "صعبة"], 0, "الخبير يستخدم كلمة ضرورية."],
+  ],
+  writingTitle: "مقالة عن الاستدامة",
+  writingScenario: "اكتب مقالة (120-150 كلمة) عن إيجابيات وسلبيات المدن المستدامة.",
+  bulletPoints: ["فوائد بيئية", "سلبيات اقتصادية", "حلول ممكنة", "خاتمة"],
+  minWords: 120,
+  maxWords: 150,
+  sampleModelAnswer:
+    "المدن المستدامة (المدن الصديقة للبيئة) تقدم العديد من الفوائد البيئية مثل تقليل التلوث الهوائي والضوضائي وتحسين جودة الهواء والمياه. وتقلل الممرات الدرجية من الاعتماد على السيارات وتخفض الانبعاثات الكربونية. ومع ذلك، يخشى التجار من انخفاض حركة الزبائن بسبب القيود على دخول السيارات للمدينة. يكمن الحل في إيجاد توازن بين حماية البيئة والنمو الاقتصادي، بحيث يتم تطوير المدينة بشكل مستدام دون الإضرار بالاقتصاد. وضمان مستقبل أفضل لجميع المواطنين والسكان، لضمان جودة حياة أعلى. ويشار إلى أن زيادة المساحات الخضراء والأرصفة تشجع على المشي واستخدام النقل العام الصديق للبيئة، مما يقلل الازدحام المروري. ومن الضروري إشراك جميع الأطراف المعنية (الحكومة، الشركات، المواطنين) في عملية صنع القرار، لضمان أن تلبي المدينة احتياجات الجميع. وهذا النهج سيضمن تنمية مستدامة للأجيال القادمة، مع الحفاظ على التوازن بين الاعتبارات البيئية والنمو الاقتصادي والاجتماعي. ويجب على جميع الأطراف المعنية المشاركة الفعالة في تخطيط المدينة المستقبلية.",
+  part1Title: "Part 1: التخطيط المشترك — مشروع بلدي",
+  part1Scenario: "أنت وشريكك تتناقشان حول مشروع تجديد حضري. اتفقا على النقاط الرئيسية.",
+  discussionPoints: ["أهداف المشروع", "الميزانية المقدرة", "الجداول الزمنية", "مشاركة السكان"],
+  part2Title: "Part 2: تقديم موضوع — مستقبل المدن",
+  part2Topic: "مستقبل المدن",
+  slidesOrPrompts: ["المشاكل الحالية", "الحلول التقنية", "دور السكان", "توقعات 10 سنوات"],
+  usefulPhrases: ["من الضروري", "بالإضافة", "ومع ذلك", "في الختام"],
+};
+
+
+const BANK: Record<string, Partial<Record<MockExamLevel, RawPaper>>> = {
+  de: DE,
+  fr: FR,
+  es: ES,
+  it: { A1: IT_A1, A2: IT_A2, B2: IT_B2 },
+  pt: { A1: PT_A1, A2: PT_A2, B2: PT_B2 },
+  ja: { A1: JA_A1, A2: JA_A2, B2: JA_B2 },
+  ar: { A1: AR_A1, A2: AR_A2, B2: AR_B2 },
+};
+
+
+
+export const MOCK_EXAM_LANGUAGES = ["de", "fr", "es", "it", "pt", "ja", "ar"] as const;
 
 export function normalizeMockLevel(value: string | null | undefined): MockExamLevel {
   const upper = (value ?? "B1").toUpperCase();
@@ -617,10 +1182,11 @@ function toBlanks(items: RB[]): MockExamBlank[] {
   }));
 }
 
-export function getFallbackMockExam(languageCode: string, boardValue: string | null | undefined, levelValue: string | null | undefined): MockExamPaper {
+export function getFallbackMockExam(languageCode: string, boardValue: string | null | undefined, levelValue: string | null | undefined): MockExamPaper | null {
   const code = BANK[languageCode] ? languageCode : "de";
   const level = normalizeMockLevel(levelValue);
-  const raw = BANK[code][level];
+  const raw = BANK[code]?.[level];
+  if (!raw) return null;
   const board = resolveExamBoard(code, boardValue);
   const timing = SPEAK[level];
   return {
@@ -685,5 +1251,6 @@ export function getFallbackSpeaking(
   const board = config.exams[0]?.value ?? "cefr";
   // Fall back to German for languages without mock exam content
   const exam = getFallbackMockExam(languageCode, board, levelValue) || getFallbackMockExam("de", board, levelValue);
+  if (!exam) return null as any;
   return exam.sections.speaking;
 }

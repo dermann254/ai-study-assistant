@@ -7,99 +7,21 @@
 "use client";
 
 import { getBrowserLocale } from "@/src/config/voices";
+import { registerAudioOwner, stopOtherAudio } from "@/lib/audio-bus";
 
 
 const AUDIO_CACHE = new Map<string, Blob>();
-
-// IndexedDB cache for TTS audio (persists across page reloads)
-const IDB_DB_NAME = "tts-audio-cache";
-const IDB_STORE_NAME = "audio";
-const IDB_VERSION = 2;
 const CACHE_KEY_MAX = 50;
 
-function openTtsDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === "undefined") {
-      reject(new Error("IndexedDB not available"));
-      return;
-    }
-    const request = indexedDB.open(IDB_DB_NAME, IDB_VERSION);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      let store: IDBObjectStore;
-      if (!db.objectStoreNames.contains(IDB_STORE_NAME)) {
-        store = db.createObjectStore(IDB_STORE_NAME, { keyPath: "key" });
-      } else {
-        const tx = request.transaction!;
-        store = tx.objectStore(IDB_STORE_NAME);
-      }
-      if (!store.indexNames.contains("by_timestamp")) {
-        store.createIndex("by_timestamp", "timestamp", { unique: false });
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
+// Singleton dedupe/teardown state for single-stream audio
+let lastTriggerKey = "";
+let lastTriggerTime = 0;
+let latestToken = 0;
+let activeAudio: HTMLAudioElement | null = null;
 
-async function idbGet(key: string): Promise<Blob | null> {
-  try {
-    const db = await openTtsDb();
-    return new Promise((resolve) => {
-      const tx = db.transaction(IDB_STORE_NAME, "readonly");
-      const store = tx.objectStore(IDB_STORE_NAME);
-      const req = store.get(key);
-      req.onsuccess = () => {
-        const result = req.result as { key: string; blob: Blob; timestamp: number } | undefined;
-        resolve(result?.blob ?? null);
-      };
-      req.onerror = () => resolve(null);
-    });
-  } catch {
-    return null;
-  }
-}
-
-async function idbSet(key: string, blob: Blob): Promise<void> {
-  try {
-    const db = await openTtsDb();
-    const tx = db.transaction(IDB_STORE_NAME, "readwrite");
-    const store = tx.objectStore(IDB_STORE_NAME);
-    store.put({ key, blob, timestamp: Date.now() });
-
-    // Evict oldest entries if over capacity
-    const countReq = store.count();
-    countReq.onsuccess = () => {
-      const excess = countReq.result - CACHE_KEY_MAX;
-      if (excess <= 0) return;
-      if (!store.indexNames.contains("by_timestamp")) return;
-      const index = store.index("by_timestamp");
-      const cursorReq = index.openCursor();
-      let toDelete = excess;
-      cursorReq.onsuccess = () => {
-        const cursor = cursorReq.result;
-        if (cursor && toDelete > 0) {
-          cursor.delete();
-          toDelete--;
-          cursor.continue();
-        }
-      };
-    };
-  } catch {
-    // ignore IndexedDB errors
-  }
-}
-
-/** Create a cache key from language, gender, ja voice style, and text hash */
-function makeCacheKey(languageCode: string, voiceGender: string, jaVoiceStyle: string, text: string): string {
-  const raw = `${languageCode}|${voiceGender}|${jaVoiceStyle}|${text}`;
-  let hash = 0;
-  for (let i = 0; i < raw.length; i++) {
-    const char = raw.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash; // Convert to 32bit integer
-  }
-  return `${languageCode}:${voiceGender}:${jaVoiceStyle}:${Math.abs(hash).toString(36)}`;
+/** Create a cache key from language, gender, and text */
+function makeCacheKey(languageCode: string, voiceGender: string, text: string): string {
+  return `${languageCode}:${voiceGender}:${text}`;
 }
 
 /** Play audio from a URL, resolving when playback ends */
@@ -111,6 +33,15 @@ function playAudioFromUrl(url: string): Promise<void> {
     const cleanup = () => {
       if (url.startsWith("blob:")) {
         URL.revokeObjectURL(url);
+      }
+      // Remove this audio from active tracking
+      if (activeAudio === audio) {
+        activeAudio = null;
+        // Re-register so other owners can play
+        registerAudioOwner("native", () => {
+          activeAudio?.pause();
+          activeAudio = null;
+        });
       }
     };
     const done = () => {
@@ -132,6 +63,8 @@ function playAudioFromUrl(url: string): Promise<void> {
     };
     audio.onended = done;
     audio.onerror = done;
+    // Register as the active audio owner
+    activeAudio = audio;
   });
 }
 
@@ -166,19 +99,38 @@ export async function playNativeSpeech({
 }): Promise<void> {
   if (!text || !text.trim()) return;
 
-  const cacheKey = makeCacheKey(languageCode, voiceGender, jaVoiceStyle, text);
+  const cacheKey = makeCacheKey(languageCode, voiceGender, text);
   // Check in-memory cache first
   if (AUDIO_CACHE.has(cacheKey)) {
     const url = URL.createObjectURL(AUDIO_CACHE.get(cacheKey)!);
     return playAudioFromUrl(url);
   }
-  // Check IndexedDB cache
-  const idbBlob = await idbGet(cacheKey);
-  if (idbBlob) {
-    const url = URL.createObjectURL(idbBlob);
-    AUDIO_CACHE.set(cacheKey, idbBlob);
-    return playAudioFromUrl(url);
+  // 300ms dedupe: block duplicate triggers for the same language, voice, and text
+  const triggerKey = `${languageCode}:${voiceGender}:${text}`;
+  const now = Date.now();
+  if (triggerKey === lastTriggerKey && now - lastTriggerTime < 300) {
+    return;
   }
+  lastTriggerKey = triggerKey;
+  lastTriggerTime = now;
+
+  // Increment token to identify this as the latest play request
+  latestToken++;
+
+  // Pause currently active audio before replacing the native owner handler
+  const currentAudio = activeAudio;
+  currentAudio?.removeAttribute?.("src");
+  currentAudio?.pause?.();
+
+  // Teardown any previously active audio via the audio-bus (stops other owners only)
+  stopOtherAudio("native");
+  registerAudioOwner("native", () => {
+    activeAudio?.pause();
+    activeAudio = null;
+  });
+
+  // Capture the token for this request to detect stale fetches
+  const myToken = latestToken;
 
   // Step 1: Try /api/tts for Neural MP3 audio
   try {
@@ -198,6 +150,9 @@ export async function playNativeSpeech({
       signal: AbortSignal.timeout(20_000),
     });
 
+    // If a newer play request started while we were fetching, discard this one
+    if (myToken !== latestToken) return;
+
     if (response.ok) {
       const contentType =
         typeof response.headers?.get === "function"
@@ -206,13 +161,13 @@ export async function playNativeSpeech({
       if (contentType.includes("audio/")) {
         // Server returned real audio/mpeg bytes
         const blob = await response.blob();
+        if (myToken !== latestToken) return;
         const url = URL.createObjectURL(blob);
         AUDIO_CACHE.set(cacheKey, blob);
         if (AUDIO_CACHE.size > CACHE_KEY_MAX) {
           const oldest = AUDIO_CACHE.keys().next().value;
           if (oldest) AUDIO_CACHE.delete(oldest);
         }
-        idbSet(cacheKey, blob);
         return playAudioFromUrl(url);
       }
       // JSON response: check for browser-fallback signal
@@ -239,11 +194,11 @@ export async function playNativeSpeech({
   // Step 2: Fall back to browser speechSynthesis
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
 
-  const synth = window.speechSynthesis;
-  if (!synth) return;
-
   // Use the registry's BCP-47 browser locale for this language
   const locale = getBrowserLocale(languageCode) || "en-US";
+
+  const synth = window.speechSynthesis;
+  if (!synth) return;
 
   // Cancel any ongoing synthesis
   synth.cancel();

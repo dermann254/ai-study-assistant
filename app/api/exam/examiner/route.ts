@@ -25,7 +25,8 @@ export async function POST(request: Request) {
     }
     const body = await readJson(request);
     if (!body.ok) return apiError(400, "invalid_json", "The request was not valid JSON.");
-    const data = body.data as ExaminerRequest;
+    if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) return apiError(400, "invalid_request", "The request must be a JSON object.");
+  const data = body.data as ExaminerRequest;
     const scenario = (data.scenario ?? "A speaking exam task").toString();
     const partTitle = (data.partTitle ?? "Speaking exam").toString();
     const topic = (data.topic ?? "").toString();

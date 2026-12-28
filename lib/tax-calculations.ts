@@ -77,7 +77,7 @@ export function calculateFrance(annualGross: number, cadre: boolean, children: n
       { label: "Retraite (pension)", amount: (retraiteBase + retraiteComplementaire) / 12 },
       { label: "Income Tax (IR)", amount: monthlyIR },
     ],
-    effectiveRate: (totalMonthlyDeductions / monthlyGross) * 100,
+    effectiveRate: monthlyGross > 0 ? (totalMonthlyDeductions / monthlyGross) * 100 : 0,
     extra: { cadre: cadre ? "Cadre" : "Non-Cadre", parts },
   };
 }
@@ -120,7 +120,7 @@ export function calculateSpain(annualGross: number, pagas: number): TaxResult {
       { label: "Seguridad Social (6.35%)", amount: monthlySS },
       { label: "IRPF (income tax)", amount: monthlyIRPF },
     ],
-    effectiveRate: (totalMonthlyDeductions / monthlyGross) * 100,
+    effectiveRate: monthlyGross > 0 ? (totalMonthlyDeductions / monthlyGross) * 100 : 0,
     extra: { pagas: `${pagas} pagas`, pagasAmount: pagas === 14 ? monthlyGross * 2 : 0 },
   };
 }
@@ -165,7 +165,7 @@ export function calculateItaly(annualGross: number): TaxResult {
       { label: "Regional tax (2.03%)", amount: monthlyRegional },
       { label: "Municipal tax (0.5%)", amount: monthlyMunicipal },
     ],
-    effectiveRate: (totalMonthlyDeductions / monthlyGross) * 100,
+    effectiveRate: monthlyGross > 0 ? (totalMonthlyDeductions / monthlyGross) * 100 : 0,
   };
 }
 
@@ -206,7 +206,7 @@ export function calculatePortugal(annualGross: number): TaxResult {
       { label: "Segurança Social (11%)", amount: monthlySS },
       { label: "IRS (income tax)", amount: monthlyIRS },
     ],
-    effectiveRate: (totalMonthlyDeductions / monthlyGross) * 100,
+    effectiveRate: monthlyGross > 0 ? (totalMonthlyDeductions / monthlyGross) * 100 : 0,
   };
 }
 
@@ -280,7 +280,7 @@ export function calculateJapan(annualGross: number): TaxResult {
       { label: "Income Tax", amount: monthlyIncomeTax },
       { label: "Resident Tax (10%)", amount: monthlyResidentTax },
     ],
-    effectiveRate: (totalMonthlyDeductions / monthlyGross) * 100,
+    effectiveRate: monthlyGross > 0 ? (totalMonthlyDeductions / monthlyGross) * 100 : 0,
   };
 }
 

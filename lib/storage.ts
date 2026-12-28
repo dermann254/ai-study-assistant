@@ -7,6 +7,7 @@ export const SETTINGS_KEY = "say-it-again:settings:v1";
 export const CARDS_KEY = "say-it-again:reviews:v1";
 export const BRIEF_KEY = "say-it-again:brief";
 export const QUEUE_KEY = "say-it-again:review-queue";
+export const SESSION_CHAT_PREFIX = "say-it-again:session-chat:v1:";
 
 function localStore(): Storage | null {
   try {
@@ -17,13 +18,29 @@ function localStore(): Storage | null {
   }
 }
 
-function sessionStore(): Storage | null {
+export function sessionStore(): Storage | null {
   try {
     if (typeof window === "undefined") return null;
     return window.sessionStorage;
   } catch {
     return null;
   }
+}
+
+export function sessionChatKey(languageCode: string, mode: string): string {
+  return `${SESSION_CHAT_PREFIX}${languageCode}:${mode}`;
+}
+
+/** Remove all saved session-room chats (called when the target language changes). */
+export function clearSessionChats(): void {
+  const store = sessionStore();
+  if (!store) return;
+  const keys: string[] = [];
+  for (let i = 0; i < store.length; i += 1) {
+    const key = store.key(i);
+    if (key && key.startsWith(SESSION_CHAT_PREFIX)) keys.push(key);
+  }
+  for (const key of keys) store.removeItem(key);
 }
 
 /** True when this browser lets the app keep settings and fixes. */
@@ -113,7 +130,7 @@ export async function loadSettingsFromProfile(): Promise<Settings | null> {
     if (!res.ok) return null;
     const data = await res.json();
     if (!data || typeof data !== "object") return null;
-    const languageCode = data.targetLanguage ?? "de";
+    const languageCode = data.targetLanguage ?? DEFAULT_SETTINGS.languageCode;
     const level = data.level ?? "A2";
     // Preserve existing localStorage values for fields not stored in Supabase
     const existing = loadSettings();
@@ -154,7 +171,7 @@ function isReviewCard(value: unknown): value is ReviewCard {
     typeof card.said === "string" &&
     typeof card.fix === "string" &&
     typeof card.why === "string" &&
-    (card.source === "free" || card.source === "materials") &&
+    (card.source === "free" || card.source === "materials" || card.source === "dictionary") &&
     typeof card.createdAt === "number" &&
     Number.isFinite(card.createdAt) &&
     typeof card.dueAt === "number" &&
@@ -180,7 +197,10 @@ export function loadCards(): ReviewCard[] {
   }
 }
 
-export function saveCards(cards: ReviewCard[]): boolean {
+export function saveCards(
+  cards: ReviewCard[],
+  onCloudResult?: (ok: boolean) => void,
+): boolean {
   const store = localStore();
   if (store) {
     try {
@@ -190,11 +210,32 @@ export function saveCards(cards: ReviewCard[]): boolean {
     }
   }
   if (typeof window !== "undefined") {
-    void fetch("/api/review/cards", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cards }),
-    }).catch(() => undefined);
+    const attempt = (retriesLeft: number) => {
+      void fetch("/api/review/cards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cards }),
+      })
+        .then((res) => {
+          if (res.ok) {
+            onCloudResult?.(true);
+          } else if (retriesLeft > 0) {
+            attempt(retriesLeft - 1);
+          } else {
+            onCloudResult?.(false);
+          }
+        })
+        .catch(() => {
+          if (retriesLeft > 0) {
+            attempt(retriesLeft - 1);
+          } else {
+            onCloudResult?.(false);
+          }
+        });
+    };
+    attempt(1);
+  } else {
+    onCloudResult?.(true);
   }
   return true;
 }
@@ -214,7 +255,7 @@ export function loadBrief(): MaterialBrief | null {
       sourceTitle: data.sourceTitle.slice(0, 300),
       topicTitle: data.topicTitle.slice(0, 300),
       text: data.text.slice(0, 6000),
-      languageCode: "de",
+      languageCode: (data.languageCode as string) ?? "",
     };
   } catch {
     return null;
@@ -231,7 +272,7 @@ export function saveBrief(brief: MaterialBrief): boolean {
         sourceTitle: brief.sourceTitle.slice(0, 300),
         topicTitle: brief.topicTitle.slice(0, 300),
         text: brief.text.slice(0, 6000),
-        languageCode: "de",
+        languageCode: brief.languageCode ?? "",
       }),
     );
     return true;

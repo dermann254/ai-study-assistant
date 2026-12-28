@@ -72,7 +72,7 @@ export async function POST(request: Request) {
   await dbInsert("shared_decks", {
     id,
     owner_user_id: user.id,
-    target_language: String(data?.language ?? user.targetLanguage ?? "de"),
+    target_language: String(data?.language ?? user.targetLanguage ?? ""),
     cefr_level: String(data?.level ?? user.cefrLevel ?? ""),
     title,
     cards: JSON.stringify(cards),

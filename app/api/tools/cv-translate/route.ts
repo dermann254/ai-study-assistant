@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { isAiConfigured } from "@/lib/ai";
 import { chatCompletion, extractJsonFromReply } from "@/lib/nvidia";
@@ -39,19 +40,25 @@ const COUNTRY_INSTRUCTIONS: Record<string, string> = {
 - Translate language levels to Portuguese CEFR: Língua materna (C2), Fluente (C1/C2), Intermediário (B1/B2), Básico (A1/A2)
 - Professional, clear, structured`,
 
-  ja: `Japanese CV (Rirekisho / Shokumu-keirekisho) HR style:
+  jp: `Japanese CV (Rirekisho / Shokumu-keirekisho) HR style:
 - Translate all section headers to Japanese: 職務要約 (Professional Summary), 職務経歴 (Work History), 学歴 (Education), スキル (Skills), 語学力 (Languages)
 - Use polite business Japanese (Keigo) with proper formal phrasing
 - Use Shokumu-keirekisho style: chronological, detailed, professional
 - Translate language levels to Japanese CEFR: 母国語 (C2), ビジネスレベル (C1/C2), 日常会話レベル (B1/B2), 基礎レベル (A1/A2)
 - Formal, respectful, structured`,
 
-  ar: `UAE / International CV (ATS-ready) HR style:
+  ae: `UAE / International CV (ATS-ready) HR style:
 - Use executive ATS-ready phrasing (supporting RTL Arabic or polished international English)
 - Translate section headers to Arabic if target is Arabic, otherwise use polished English
 - Translate language levels to Arabic CEFR: لغة أم (C2), طليق (C1/C2), متوسط (B1/B2), أساسي (A1/A2)
 - Professional, ATS-optimized, clear`,
 };
+
+const translatedCvSchema = z.object({
+  summary: z.string().max(10000), experience: z.string().max(10000), education: z.string().max(10000),
+  skills: z.string().max(10000), languages: z.string().max(10000), gapNote: z.string().max(10000),
+  headers: z.object({ profile: z.string(), experience: z.string(), education: z.string(), skills: z.string(), languages: z.string(), gaps: z.string() }),
+});
 
 export async function POST(request: Request) {
   try {
@@ -59,19 +66,35 @@ export async function POST(request: Request) {
     const body = await readJson(request);
     if (!body.ok) return apiError(400, "invalid_json", "The request was not valid JSON.");
 
+    if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) {
+      return apiError(400, "invalid_request", "Expected a JSON object.");
+    }
     const data = body.data as {
       cvData?: Record<string, unknown>;
       countryCode?: string;
       targetLanguage?: string;
     };
 
+    if (!data.cvData || typeof data.cvData !== "object" || Array.isArray(data.cvData) ||
+        !Object.values(data.cvData).some((value) => typeof value === "string" && value.trim())) {
+      return apiError(400, "empty_cv", "Fill in the CV form before translating.");
+    }
+    if (JSON.stringify(data.cvData).length > 20000 ||
+        (data.countryCode !== undefined && typeof data.countryCode !== "string")) {
+      return apiError(400, "invalid_request", "Invalid CV data or country code.");
+    }
+
     if (!isAiConfigured()) return apiError(503, "ai_unavailable", "The AI service is not configured right now.");
 
     const cvData = data.cvData ?? {};
-    const countryCode = (data.countryCode ?? "de").toLowerCase().slice(0, 2);
+    const countryCode = (data.countryCode ?? "").toLowerCase().slice(0, 2);
     const targetLanguage = typeof data.targetLanguage === "string" ? data.targetLanguage.slice(0, 40) : "the local market";
 
-    const countryInstructions = COUNTRY_INSTRUCTIONS[countryCode] ?? COUNTRY_INSTRUCTIONS.de;
+    const conventionCode = ({ at: "de", ch: "de", be: "fr", ca: "fr", mx: "es", ar: "es", br: "pt" } as Record<string, string>)[countryCode] ?? countryCode;
+    const countryInstructions =
+      countryCode && COUNTRY_INSTRUCTIONS[countryCode]
+        ? COUNTRY_INSTRUCTIONS[countryCode]
+        : "Translate and polish every section of the CV into natural, recruiter-grade native phrasing for the selected target language.";
 
     const system = `You are an expert CV translator and executive recruiter for ${targetLanguage} job applications. 
 
@@ -124,7 +147,9 @@ Rules:
       return apiError(502, "invalid_translation", "The AI translation returned invalid JSON. Try again.");
     }
 
-    return NextResponse.json({ translated: result, source: "ai" });
+    const validated = translatedCvSchema.safeParse(result);
+    if (!validated.success) return apiError(502, "invalid_translation", "The AI translation returned an incomplete CV. Try again.");
+    return NextResponse.json({ translated: validated.data, source: "ai" });
   } catch (error) {
     console.error("[tools/cv-translate] failed:", error);
     return apiError(502, "cv_translate_failed", "The AI translation failed. Try again.", true);

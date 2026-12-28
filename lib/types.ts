@@ -295,7 +295,7 @@ export interface ReviewCard {
   said: string;
   fix: string;
   why: string;
-  source: "free" | "materials";
+  source: "free" | "materials" | "dictionary";
   materialTitle?: string;
   createdAt: number;
   dueAt: number;
@@ -310,6 +310,6 @@ export interface NewCardInput {
   said: string;
   fix: string;
   why: string;
-  source: "free" | "materials";
+  source: "free" | "materials" | "dictionary";
   materialTitle?: string;
 }

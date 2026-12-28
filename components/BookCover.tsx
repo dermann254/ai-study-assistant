@@ -8,17 +8,17 @@ type CoverSource = Pick<SourceSummary, "id" | "title" | "cover" | "section" | "l
 function toneFor(section?: string): string {
   switch (section) {
     case "A1":
-      return "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]";
+      return "bg-[var(--accent)] text-[var(--brand-primary-text)]";
     case "A2":
-      return "bg-mint text-ink";
+      return " text-white";
     case "B1":
-      return "bg-coral text-surface";
+      return "bg-[var(--brand-secondary)] text-[var(--brand-secondary-text)]";
     case "B2":
-      return "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]";
+      return "bg-[var(--accent)] text-[var(--brand-primary-text)]";
     case "C1-C2":
-      return "bg-ink text-[var(--brand-primary)]";
+      return "bg-white/5 backdrop-blur-lg text-[var(--accent-text)]";
     default:
-      return "bg-surface text-ink";
+      return "bg-white/5 text-white";
   }
 }
 
@@ -37,11 +37,11 @@ export function BookCover({
 
   return (
     <div
-      className={`relative shrink-0 overflow-hidden rounded-[0.25rem] border-2 border-ink bg-canvas shadow-hard-sm ${className}`}
+      className={`relative shrink-0 overflow-hidden rounded-[0.25rem] border-2 border-white/10 bg-black/50 shadow-hard-sm ${className}`}
     >
       {mode !== "loaded" ? (
         <div className={`absolute inset-0 flex flex-col justify-between gap-1 p-1.5 ${toneFor(source.section)}`}>
-          <span className="self-start rounded-[0.15rem] border border-ink bg-surface px-1 py-0.5 text-[0.5rem] font-bold uppercase tracking-wider text-ink">
+          <span className="self-start rounded-[0.15rem] border border-white/10 bg-white/5 px-1 py-0.5 text-[0.5rem] font-bold uppercase tracking-wider text-white">
             {levelLabel}
           </span>
           <span

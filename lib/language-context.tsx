@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { getLanguage, getTargetLanguageConfig, resolveLanguage, getSkillLabels, getExamBodies, OTHER_LANGUAGE_CODE, isLevel, isTease, type TargetLanguageConfig } from "@/lib/languages";
+import { languageThemeTokens } from "@/lib/theme";
 import { Level, Tease } from "@/lib/types";
 
-import { saveSettings, loadSettingsFromProfile } from "@/lib/storage";
+import { saveSettings, loadSettingsFromProfile, sessionStore, BRIEF_KEY, QUEUE_KEY, clearSessionChats } from "@/lib/storage";
 import { loadStoredVoiceGender, saveStoredVoiceGender, type VoiceGender } from "@/lib/voices";
 
 export const LANGUAGE_CONTEXT_KEY = "sayitagain:language-context:v1";
@@ -194,6 +195,31 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     writeCookie(TARGET_LANG_COOKIE, languageCode);
   }, [hydrated, languageCode, customLanguage, customLocale, level, tease, jaVoiceStyle]);
 
+  // Wipe all client-side exercise/session state when the target language changes
+  // so the new language starts with a clean slate.
+  const prevLanguageCode = useRef<string | null>(null);
+  useEffect(() => {
+    if (!hydrated || prevLanguageCode.current === null) {
+      prevLanguageCode.current = languageCode;
+      return;
+    }
+    if (prevLanguageCode.current !== languageCode) {
+      // Clear session-scoped brief and review queue
+      try {
+        sessionStore()?.removeItem(BRIEF_KEY);
+        sessionStore()?.removeItem(QUEUE_KEY);
+        clearSessionChats();
+      } catch {
+        // ignore
+      }
+      // Notify all page components to reset their active exercise/session state
+      window.dispatchEvent(
+        new CustomEvent("sayitagain:language-changed", { detail: { languageCode } }),
+      );
+      prevLanguageCode.current = languageCode;
+    }
+  }, [hydrated, languageCode]);
+
   const languageRef = useMemo(
     () => resolveLanguage({ languageCode, customLanguage, customLocale }),
     [languageCode, customLanguage, customLocale],
@@ -204,12 +230,12 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     const theme = targetConfig.theme;
     if (!theme || typeof document === "undefined") return;
     const root = document.documentElement;
-    root.style.setProperty("--brand-primary", theme.primary);
-    root.style.setProperty("--brand-primary-text", theme.primaryText);
-    root.style.setProperty("--brand-secondary", theme.secondary);
-    root.style.setProperty("--brand-accent-soft", theme.accentSoft);
-    root.style.setProperty("--brand-border", theme.borderAccent);
-  }, [targetConfig]);
+    for (const [token, value] of Object.entries(languageThemeTokens(theme))) {
+      root.style.setProperty(token, value);
+    }
+    root.dataset.targetLanguage = languageRef.code;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.primary);
+  }, [targetConfig, languageRef.code]);
   const skillLabels = useMemo(() => getSkillLabels(languageRef.code), [languageRef.code]);
   const examBodies = useMemo(() => getExamBodies(languageRef.code), [languageRef.code]);
   const resolveLanguageStable = useCallback(() => languageRef, [languageRef]);

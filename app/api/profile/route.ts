@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   const row = await dbSelectOne("profiles", "target_language, cefr_level, native_language, humor_level, exam_mode", "user_id", userId);
   if (!row) return apiError(404, "user_not_found", "User not found.");
   return NextResponse.json({
-    targetLanguage: String(row.target_language ?? "de"),
+    targetLanguage: String(row.target_language ?? ""),
     level: String(row.cefr_level ?? "B1"),
     nativeLanguage: String(row.native_language ?? "en"),
     humorLevel: String(row.humor_level ?? "playful"),

@@ -14,8 +14,8 @@ export function HearItButton() {
   const resolved = resolveLanguage();
   const preset = getLanguage(resolved.code) ?? getLanguage(languageCode);
   const sample = preset?.heroSample;
-  const text = sample?.correctPhrase ?? "Gestern bin ich ins Kino gegangen.";
-  const langRef = { code: preset?.code ?? "de", name: preset?.name ?? "German", locale: preset?.locale ?? "de-DE" };
+  const text = sample?.correctPhrase ?? "Say it again.";
+  const langRef = preset ? { code: preset.code, name: preset.name, locale: preset.locale } : { code: languageCode, name: resolved.name, locale: resolved.locale };
 
   async function hear() {
     if (busy) return;

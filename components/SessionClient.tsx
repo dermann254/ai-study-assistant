@@ -10,9 +10,9 @@ import { useLanguageContext } from "@/lib/language-context";
 import { addCards, gradeCard, nextIntervalDays } from "@/lib/review";
 import {
   createRecognizer,
-  fetchSpeech,
   isRecognitionSupported,
   playWav,
+  readAudioDataUrl,
   speakInBrowser,
   stopPlayback,
   unlockAudio,
@@ -25,8 +25,11 @@ import {
   loadReviewQueueIds,
   loadSettings,
   saveCards,
+  sessionChatKey,
+  sessionStore,
   storageAvailable,
 } from "@/lib/storage";
+import type { VoiceGender } from "@/lib/voices";
 import type {
   Correction,
   HistoryItem,
@@ -40,9 +43,133 @@ import type {
 } from "@/lib/types";
 
 type Phase = "idle" | "requesting" | "listening" | "transcribing" | "thinking" | "opening" | "speaking" | "error";
-type VoiceMode = "checking" | "server" | "browser" | "none";
+type VoiceMode = "checking" | "browser" | "none";
 type InputKind = "spoken" | "typed";
-type VoiceTag = "device" | "unavailable" | null;
+type VoiceTag = "native" | "unavailable" | null;
+
+/** Strip Unicode emojis so TTS never reads "waving hand" or "smiling face" aloud. */
+function stripEmojis(text: string): string {
+  return text.replace(/\p{Extended_Pictographic}/gu, " ").replace(/\s+/g, " ").trim();
+}
+
+/** Map emoji / punctuation mood to Edge TTS prosody so the voice sounds expressive. */
+function detectEmotion(text: string): { pitch: string; rate: string } {
+  if (/[😊😄😃😁🎉👋🙌✨🔥💯🥳]/u.test(text) || /!{2,}/.test(text)) {
+    return { pitch: "+6Hz", rate: "+6%" };
+  }
+  if (/[😌😊🙂]/u.test(text)) return { pitch: "+2Hz", rate: "+2%" };
+  if (text.includes("?") || /[🤔🤷‍♂️🤷‍♀️😕]/u.test(text)) return { pitch: "+3Hz", rate: "+3%" };
+  if (/[😐😑😔😞]/u.test(text)) return { pitch: "-2Hz", rate: "-3%" };
+  return { pitch: "+0Hz", rate: "+0%" };
+}
+
+/** Clean text for speech: strip emojis and quotes so the voice never reads them aloud. */
+function speakableText(text: string): string {
+  return stripEmojis(text).replace(/["'’]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** null means the request was replaced or the text had nothing to say. */
+type SpeechOutcome = "server" | "browser" | "none" | null;
+
+const NO_VOICE_NOTICE = "No voice is available on this device for this language. The text is still here.";
+
+/**
+ * Speak one tutor reply through /api/tts, validate the audio, play it with
+ * playWav, and fall back to the device voice when the server fails or the
+ * browser blocks playback. Shared by speakTutor and replayMessage.
+ */
+export async function playTutorSpeech(options: {
+  text: string;
+  language: LanguageRef;
+  gender: VoiceGender | null | undefined;
+  audioUrl?: string | null;
+  onAudioUrl?: (dataUrl: string) => void;
+  onEnd: () => void;
+  isCancelled: () => boolean;
+  signal?: AbortSignal;
+}): Promise<SpeechOutcome> {
+  const { text, language, gender, audioUrl, onAudioUrl, onEnd, isCancelled, signal } = options;
+  const speakable = speakableText(text);
+  let ended = false;
+  let endWatchdog: ReturnType<typeof setTimeout> | null = null;
+  const finish = () => {
+    if (ended) return;
+    ended = true;
+    if (endWatchdog) {
+      clearTimeout(endWatchdog);
+      endWatchdog = null;
+    }
+    onEnd();
+  };
+  const armEndWatchdog = () => {
+    if (ended) return;
+    // Server audio that never fires ended/error must not leave the phase speaking.
+    const fallbackMs = Math.max(15_000, Math.ceil(speakable.length / 6) * 1_000 + 10_000);
+    endWatchdog = setTimeout(finish, fallbackMs);
+    (endWatchdog as unknown as { unref?: () => void }).unref?.();
+  };
+  if (!speakable) {
+    finish();
+    return null;
+  }
+  if (isCancelled()) return null;
+
+  const cachedAudio = audioUrl?.startsWith("data:audio/") ? audioUrl : null;
+
+  if (cachedAudio) {
+    // Replay the audio kept on the message; no /api/tts request is needed.
+    const started = await playWav(cachedAudio, { rate: 1, onEnd: finish });
+    if (isCancelled()) return null;
+    if (started) {
+      armEndWatchdog();
+      return "server";
+    }
+  } else {
+    // Detect emotion from emojis/punctuation in the original (pre-strip) text.
+    const prosody = detectEmotion(text);
+    const speed = prosody.rate === "+0%" ? 1.0 : 1.1;
+
+    const requestSignal = signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(40_000)])
+      : AbortSignal.timeout(40_000);
+    try {
+      const response = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: speakable.slice(0, 2000),
+          language,
+          gender,
+          pitch: prosody.pitch,
+          speed,
+        }),
+        signal: requestSignal,
+      });
+      if (isCancelled() || signal?.aborted) return null;
+      const dataUrl = await readAudioDataUrl(response);
+      if (isCancelled() || signal?.aborted) return null;
+      if (dataUrl) {
+        onAudioUrl?.(dataUrl);
+        const started = await playWav(dataUrl, { rate: 1, onEnd: finish });
+        if (isCancelled()) return null;
+        if (started) {
+          armEndWatchdog();
+          return "server";
+        }
+      }
+    } catch {
+      // Server voice failed — fall back to browser voice below.
+    }
+    // A replaced or stopped playback must not fall back to the device voice.
+    if (signal?.aborted) return null;
+  }
+
+  if (isCancelled()) return null;
+  const outcome = await speakInBrowser(speakable, language.locale, { rate: 1, onEnd: finish, gender: gender ?? null });
+  if (isCancelled()) return null;
+  if (outcome !== "started") finish();
+  return outcome === "started" ? "browser" : "none";
+}
 
 interface LearnerMessage {
   id: string;
@@ -60,11 +187,10 @@ interface TutorMessage {
   text: string;
   english: string;
   corrections: Correction[];
-  audio: string | null;
+  audioUrl: string | null;
   tts: TurnResponse["tts"];
   ttsFallback: TurnResponse["ttsFallback"];
   voiceTag: VoiceTag;
-  audioBlocked: boolean;
   showEnglish: boolean;
 }
 
@@ -101,91 +227,126 @@ function nowMs(): number {
   return Date.now();
 }
 
-const TAP_MAX_MS = 350;
-const RECORDING_MAX_MS = 120_000;
-const MIC_DENIED_MESSAGE =
-  "Microphone permission was denied. Click the lock/media icon to allow access or type below.";
-const RECORDER_MIME_TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
-
-function pickRecorderMimeType(): string {
-  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return "";
-  return RECORDER_MIME_TYPES.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
+/** Append before the request so pending, failed, and successful turns keep the learner's text. */
+export function appendLearnerMessage(messages: Msg[], message: LearnerMessage): Msg[] {
+  return [...messages, message];
 }
 
-function micErrorMessage(error: unknown): string {
-  const name = (error as { name?: string } | null)?.name ?? "";
-  if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") {
-    return MIC_DENIED_MESSAGE;
-  }
-  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-    return "No microphone was found. Check your microphone, or type instead.";
-  }
-  if (name === "NotReadableError" || name === "TrackStartError") {
-    return "Your microphone is busy in another app. Close it and try again, or type instead.";
-  }
-  return "Could not start the microphone. Try again or type instead.";
+export function LearnerMessageBubble({ message, busy, onRetry }: { message: LearnerMessage; busy: boolean; onRetry: () => void }) {
+  return <div className="self-end max-w-[80%] rounded-xl border-2 border-white/10 bg-black/70 p-3 sm:p-4 text-white shadow-sm" aria-label="Your message">
+    <p className="mini-label mb-1">You · {message.inputKind}</p>
+    <p className="whitespace-pre-wrap text-white">{message.text}</p>
+    {message.pending ? <p className="mt-1 text-xs text-white/60" role="status">Sending…</p> : null}
+    {message.failed ? <div className="mt-2"><p className="text-sm text-white" role="alert">{message.errorText || "This message was not sent. Try again."}</p><button type="button" className="btn btn-secondary btn-sm mt-2" disabled={busy} onClick={onRetry}>Retry message</button></div> : null}
+  </div>;
 }
 
-function encodeMonoWav(samples: Float32Array, sampleRate: number): Blob {
-  const targetRate = 16_000;
-  const outLength = Math.max(1, Math.round((samples.length * targetRate) / sampleRate));
-  const pcm = new ArrayBuffer(44 + outLength * 2);
-  const view = new DataView(pcm);
-  const writeString = (offset: number, value: string) => {
-    for (let index = 0; index < value.length; index += 1) view.setUint8(offset + index, value.charCodeAt(index));
-  };
-  writeString(0, "RIFF");
-  view.setUint32(4, 36 + outLength * 2, true);
-  writeString(8, "WAVE");
-  writeString(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, targetRate, true);
-  view.setUint32(28, targetRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeString(36, "data");
-  view.setUint32(40, outLength * 2, true);
-  for (let index = 0; index < outLength; index += 1) {
-    const position = (index * sampleRate) / targetRate;
-    const low = Math.min(samples.length - 1, Math.floor(position));
-    const high = Math.min(samples.length - 1, low + 1);
-    const fraction = position - low;
-    const sample = (samples[low] ?? 0) * (1 - fraction) + (samples[high] ?? 0) * fraction;
-    const clamped = Math.max(-1, Math.min(1, sample));
-    view.setInt16(44 + index * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
-  }
-  return new Blob([pcm], { type: "audio/wav" });
-}
+const SESSION_CHAT_LIMIT = 40;
 
-async function recordingToWav(blob: Blob): Promise<Blob> {
-  if (blob.type.includes("wav")) return blob;
-  const scope = window as unknown as {
-    AudioContext?: typeof AudioContext;
-    webkitAudioContext?: typeof AudioContext;
-  };
-  const AudioCtor = scope.AudioContext ?? scope.webkitAudioContext;
-  if (!AudioCtor) throw new Error("Audio conversion is not supported in this browser.");
-  const context = new AudioCtor();
+function parseStoredMessages(raw: string | null): Msg[] {
+  if (!raw) return [];
   try {
-    const decoded = await context.decodeAudioData(await blob.arrayBuffer());
-    const mono = new Float32Array(decoded.length);
-    for (let channel = 0; channel < decoded.numberOfChannels; channel += 1) {
-      const data = decoded.getChannelData(channel);
-      for (let index = 0; index < mono.length; index += 1) {
-        mono[index] = (mono[index] ?? 0) + (data[index] ?? 0) / decoded.numberOfChannels;
+    const parsed = JSON.parse(raw) as unknown;
+    const source = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === "object" && Array.isArray((parsed as { messages?: unknown }).messages)
+        ? (parsed as { messages: unknown[] }).messages
+        : [];
+    const restored: Msg[] = [];
+    for (const item of source) {
+      if (!item || typeof item !== "object") continue;
+      const data = item as Record<string, unknown>;
+      if (typeof data.id !== "string" || !data.id || typeof data.text !== "string") continue;
+      if (data.role === "user") {
+        const inputKind: InputKind = data.inputKind === "spoken" ? "spoken" : "typed";
+        const message: LearnerMessage = { id: data.id, role: "user", text: data.text, inputKind };
+        if (typeof data.errorText === "string") message.errorText = data.errorText;
+        restored.push(message);
+      } else if (data.role === "assistant") {
+        const corrections: Correction[] = Array.isArray(data.corrections)
+          ? data.corrections
+              .filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === "object")
+              .map((entry) => ({
+                said: typeof entry.said === "string" ? entry.said : "",
+                fix: typeof entry.fix === "string" ? entry.fix : "",
+                why: typeof entry.why === "string" ? entry.why : "",
+              }))
+              .filter((entry) => entry.said && entry.fix && entry.why)
+          : [];
+        const audioUrl = typeof data.audioUrl === "string" && data.audioUrl.startsWith("data:audio/") ? data.audioUrl : null;
+        const voiceTag: VoiceTag = data.voiceTag === "native" || data.voiceTag === "unavailable" ? data.voiceTag : null;
+        restored.push({
+          id: data.id,
+          role: "assistant",
+          text: data.text,
+          english: typeof data.english === "string" ? data.english : "",
+          corrections,
+          audioUrl,
+          tts: data.tts === "magpie" || data.tts === "browser" ? data.tts : "none",
+          ttsFallback: data.ttsFallback === "magpie_unavailable" ? "magpie_unavailable" : null,
+          voiceTag,
+          showEnglish: false,
+        });
       }
     }
-    return encodeMonoWav(mono, decoded.sampleRate);
-  } finally {
+    return restored.slice(-SESSION_CHAT_LIMIT);
+  } catch {
+    return [];
+  }
+}
+
+function loadSessionChat(key: string): Msg[] {
+  const store = sessionStore();
+  if (!store) return [];
+  try {
+    return parseStoredMessages(store.getItem(key));
+  } catch {
+    return [];
+  }
+}
+
+function saveSessionChat(key: string, messages: Msg[]): void {
+  const store = sessionStore();
+  if (!store) return;
+  const completed = messages.filter((item) => !(item.role === "user" && (item.pending || item.failed))).slice(-SESSION_CHAT_LIMIT);
+  if (completed.length === 0) {
     try {
-      await context.close();
+      store.removeItem(key);
     } catch {
       // ignore
     }
+    return;
+  }
+  const write = (list: Msg[]) => store.setItem(key, JSON.stringify({ version: 1, messages: list }));
+  try {
+    write(completed);
+  } catch {
+    // If storage is tight, keep audio only for the newest replies.
+    let audioBudget = 6;
+    const slim = [...completed]
+      .reverse()
+      .map((item) => {
+        if (item.role !== "assistant" || !item.audioUrl) return item;
+        if (audioBudget > 0) {
+          audioBudget -= 1;
+          return item;
+        }
+        return { ...item, audioUrl: null };
+      })
+      .reverse();
+    try {
+      write(slim);
+    } catch {
+      try {
+        write(completed.map((item) => (item.role === "assistant" && item.audioUrl ? { ...item, audioUrl: null } : item)));
+      } catch {
+        // Storage is full or blocked; keep the chat working without persistence.
+      }
+    }
   }
 }
+
+const TAP_MAX_MS = 350;
 
 function quickPromptsFor(languageName: string): { label: string; text: string }[] {
   return [
@@ -230,7 +391,7 @@ function buildBoot(initialMode: SessionMode): Boot {
     return {
       kind: "ready",
       mode: "materials",
-      language: languageRefFromCode(brief.languageCode ?? "de"),
+      language: resolveLanguage(settings),
       level: settings.level,
       tease: settings.tease,
       brief,
@@ -269,13 +430,11 @@ function buildBoot(initialMode: SessionMode): Boot {
 
 function SimpleTop() {
   return (
-    <header className="border-b-2 border-ink bg-ink text-surface">
+    <header className="border-b-2 border-white/10 bg-white/5 backdrop-blur-lg text-[var(--text-primary)]">
       <div className="mx-auto flex min-h-[4.25rem] max-w-4xl items-center px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5 rounded-sm">
-          <span className="logo-mark" aria-hidden="true">
-            S
-          </span>
-          <span className="font-display text-lg uppercase tracking-tight text-surface">Say It Again</span>
+          <span className="logo-mark" aria-hidden="true">S</span>
+          <span className="font-display text-lg uppercase tracking-tight text-[var(--text-primary)]">Say It Again</span>
         </Link>
       </div>
       <div className="h-1 bg-[var(--brand-primary)]" aria-hidden="true" />
@@ -283,8 +442,16 @@ function SimpleTop() {
   );
 }
 
-export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
-  const { voiceGender } = useLanguageContext();
+export function SessionClient({ initialMode, initialPrompt }: { initialMode: SessionMode; initialPrompt?: string }) {
+  const { languageCode } = useLanguageContext();
+  // Remount the room when the language or mode target changes, so all state starts fresh.
+  return <SessionRoom key={`${languageCode}:${initialMode}`} initialMode={initialMode} initialPrompt={initialPrompt} />;
+}
+
+function SessionRoom({ initialMode, initialPrompt }: { initialMode: SessionMode; initialPrompt?: string }) {
+  const { voiceGender, languageCode } = useLanguageContext();
+  const isArabic = languageCode === "ar";
+  const chatStorageKey = sessionChatKey(languageCode, initialMode);
   const [boot, setBoot] = useState<Boot | null>(null);
   const [sessionMode, setSessionMode] = useState<SessionMode>(initialMode);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -297,8 +464,9 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
   const [openingError, setOpeningError] = useState<string | null>(null);
   const [storageOff, setStorageOff] = useState(false);
   const [voiceMode, setVoiceMode] = useState<VoiceMode>("checking");
+  const [playingReplyId, setPlayingReplyId] = useState<string | null>(null);
   const [isTouch, setIsTouch] = useState(false);
-  const supportsVoice = voiceMode === "server" || voiceMode === "browser";
+  const supportsVoice = voiceMode === "browser";
   const [cueCard, setCueCard] = useState<ReviewCard | null>(null);
   const [reviewIndex, setReviewIndex] = useState(1);
   const [reviewTotal, setReviewTotal] = useState(0);
@@ -322,7 +490,9 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
   const retryTargetRef = useRef<string | null>(null);
   const recognizerRef = useRef<Recognizer | null>(null);
   const playbackTokenRef = useRef(0);
+  const ttsControllersRef = useRef<Map<number, AbortController>>(new Map());
   const queueRef = useRef<ReviewCard[]>([]);
+
   const currentIndexRef = useRef(0);
   const activeCardRef = useRef<ReviewCard | null>(null);
   const gradedRef = useRef(false);
@@ -332,33 +502,34 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
   const pressStartedAtRef = useRef(0);
   const pressActiveRef = useRef(false);
   const micStartTokenRef = useRef(0);
-  const streamRef = useRef<MediaStream | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const recordingChunksRef = useRef<Blob[]>([]);
-  const recordingAbortedRef = useRef(false);
-  const recordingStopRequestedRef = useRef(false);
-  const recordingMaxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const sttAbortRef = useRef<AbortController | null>(null);
-
-  function stopMicStream() {
-    if (recordingMaxTimerRef.current) {
-      clearTimeout(recordingMaxTimerRef.current);
-      recordingMaxTimerRef.current = null;
-    }
-    const stream = streamRef.current;
-    streamRef.current = null;
-    stream?.getTracks().forEach((track) => {
-      try {
-        track.stop();
-      } catch {
-        // ignore
-      }
-    });
-  }
 
   function updatePhase(next: Phase) {
     phaseRef.current = next;
     setPhase(next);
+  }
+
+  function abortPendingTts() {
+    const pending = ttsControllersRef.current;
+    if (pending.size === 0) return;
+    ttsControllersRef.current = new Map();
+    for (const controller of pending.values()) controller.abort();
+  }
+
+  /** Replace the active playback token and cancel any in-flight /api/tts request. */
+  function advancePlaybackToken(): number {
+    abortPendingTts();
+    playbackTokenRef.current += 1;
+    return playbackTokenRef.current;
+  }
+
+  function ttsSignalFor(token: number): AbortSignal {
+    const controller = new AbortController();
+    ttsControllersRef.current.set(token, controller);
+    return controller.signal;
+  }
+
+  function releaseTtsSignal(token: number) {
+    ttsControllersRef.current.delete(token);
   }
 
   function appendHistory(item: HistoryItem) {
@@ -383,46 +554,17 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
       } catch {
         // ignore
       }
-      sttAbortRef.current?.abort();
-      sttAbortRef.current = null;
-      recordingAbortedRef.current = true;
-      const recorder = mediaRecorderRef.current;
-      mediaRecorderRef.current = null;
-      if (recorder && recorder.state !== "inactive") {
-        try {
-          recorder.stop();
-        } catch {
-          // ignore
-        }
-      }
-      stopMicStream();
-      playbackTokenRef.current += 1;
+      advancePlaybackToken();
       stopPlayback();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* Detect whether server transcription is available before choosing the mic path. */
+  /* Detect whether browser speech recognition is available. */
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      let configured = false;
-      try {
-        const response = await fetch("/api/stt", { method: "GET", cache: "no-store" });
-        if (response.ok) {
-          const data = (await response.json()) as { configured?: unknown };
-          configured = data.configured === true;
-        }
-      } catch {
-        // Fall through to the browser recognizer if it exists.
-      }
-      if (cancelled) return;
-      if (configured) setVoiceMode("server");
-      else if (isRecognitionSupported()) setVoiceMode("browser");
-      else setVoiceMode("none");
-    })();
-    return () => {
-      cancelled = true;
-    };
+    queueMicrotask(() => {
+      setVoiceMode(isRecognitionSupported() ? "browser" : "none");
+    });
   }, []);
 
   /* Boot: read settings, brief, and review queue once, after hydration. */
@@ -451,12 +593,28 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
         setReviewIndex(1);
         gradedRef.current = false;
         if (next.mode === "materials") clearBrief();
+        const restored = loadSessionChat(chatStorageKey);
+        if (restored.length > 0) {
+          setMessages(restored);
+          historyRef.current = restored
+            .filter((item) => !(item.role === "user" && (item.pending || item.failed)))
+            .slice(-12)
+            .map((item) => ({ role: item.role === "assistant" ? "assistant" : "user", text: item.text }));
+          openingStartedRef.current = true;
+          updatePhase("idle");
+        }
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [initialMode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialMode, chatStorageKey]);
+
+  useEffect(() => {
+    if (!boot || boot.kind !== "ready") return;
+    saveSessionChat(chatStorageKey, messages);
+  }, [boot, chatStorageKey, messages]);
 
   function abortListening() {
     micStartTokenRef.current += 1;
@@ -468,48 +626,12 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
     } catch {
       // ignore
     }
-    if (sttAbortRef.current) {
-      try {
-        sttAbortRef.current.abort();
-      } catch {
-        // ignore
-      }
-      sttAbortRef.current = null;
-    }
-    const recorder = mediaRecorderRef.current;
-    if (recorder && recorder.state !== "inactive") {
-      recordingAbortedRef.current = true;
-      mediaRecorderRef.current = null;
-      try {
-        recorder.stop();
-      } catch {
-        // ignore
-      }
-    }
-    stopMicStream();
     setInterim("");
     const current = phaseRef.current;
     if (current === "requesting" || current === "listening" || current === "transcribing") updatePhase("idle");
   }
 
   function stopListening() {
-    const recorder = mediaRecorderRef.current;
-    if (recorder && recorder.state !== "inactive") {
-      if (phaseRef.current === "requesting") return;
-      recordingStopRequestedRef.current = true;
-      setInterim("");
-      updatePhase("transcribing");
-      try {
-        recorder.stop();
-      } catch {
-        stopMicStream();
-        mediaRecorderRef.current = null;
-        recordingStopRequestedRef.current = false;
-        updatePhase("idle");
-        setNotice("Could not stop the recording. Try again or type.");
-      }
-      return;
-    }
     const recognizer = recognizerRef.current;
     try {
       recognizer?.stop();
@@ -519,13 +641,15 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
   }
 
   function stopAudioOnly() {
-    playbackTokenRef.current += 1;
+    advancePlaybackToken();
     stopPlayback();
+    setPlayingReplyId(null);
   }
 
   function stopSpeaking() {
-    playbackTokenRef.current += 1;
+    advancePlaybackToken();
     stopPlayback();
+    setPlayingReplyId(null);
     updatePhase("idle");
   }
 
@@ -569,17 +693,42 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
       text: result.reply.trim(),
       english: result.replyEnglish.trim(),
       corrections,
-      audio: result.audio ?? null,
+      audioUrl: null,
       tts: result.tts,
       ttsFallback: result.ttsFallback ?? null,
-      voiceTag: null,
-      audioBlocked: false,
+      voiceTag: "native",
       showEnglish: false,
     };
   }
 
-  function speakTutor(message: TutorMessage, result: TurnResponse, language: LanguageRef) {
-    const token = ++playbackTokenRef.current;
+  function cacheMessageAudio(messageId: string, dataUrl: string) {
+    setMessages((previous) =>
+      previous.map((item) =>
+        item.role === "assistant" && item.id === messageId && item.audioUrl !== dataUrl
+          ? { ...item, audioUrl: dataUrl }
+          : item,
+      ),
+    );
+  }
+
+  function applySpeechOutcome(messageId: string, outcome: "server" | "browser" | "none", finish: () => void) {
+    if (outcome === "none") {
+      setMessages((previous) =>
+        previous.map((item) => (item.id === messageId ? { ...item, voiceTag: "unavailable" } : item)),
+      );
+      setNotice(NO_VOICE_NOTICE);
+      finish();
+      return;
+    }
+    setMessages((previous) =>
+      previous.map((item) => (item.id === messageId ? { ...item, voiceTag: "native" } : item)),
+    );
+  }
+
+  function speakTutor(message: TutorMessage, language: LanguageRef) {
+    const token = advancePlaybackToken();
+    const signal = ttsSignalFor(token);
+    setPlayingReplyId(null);
     updatePhase("speaking");
 
     const finish = () => {
@@ -587,38 +736,26 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
       updatePhase("idle");
     };
 
-    if (result.audio) {
-      void playWav(result.audio, { rate: 1, onEnd: finish }).then((started) => {
-        if (playbackTokenRef.current !== token) return;
-        if (!started) {
-          setMessages((previous) =>
-            previous.map((item) => (item.id === message.id ? { ...item, audioBlocked: true } : item)),
-          );
-          finish();
-        }
-      });
-      return;
-    }
-
-    void speakInBrowser(result.reply, language.locale, { rate: 1, onEnd: finish, gender: voiceGender }).then((outcome) => {
-      if (playbackTokenRef.current !== token) return;
-      if (outcome === "started") {
-        setMessages((previous) =>
-          previous.map((item) =>
-            item.id === message.id ? { ...item, voiceTag: "device", ttsFallback: result.ttsFallback ?? null } : item,
-          ),
-        );
-      } else {
-        setMessages((previous) =>
-          previous.map((item) => (item.id === message.id ? { ...item, voiceTag: "unavailable" } : item)),
-        );
-        setNotice("No voice is available on this device for this language. The text is still here.");
-        finish();
+    void (async () => {
+      try {
+        const outcome = await playTutorSpeech({
+          text: message.text,
+          language,
+          gender: voiceGender,
+          onAudioUrl: (dataUrl) => cacheMessageAudio(message.id, dataUrl),
+          onEnd: finish,
+          isCancelled: () => playbackTokenRef.current !== token,
+          signal,
+        });
+        if (outcome === null || playbackTokenRef.current !== token) return;
+        applySpeechOutcome(message.id, outcome, finish);
+      } finally {
+        releaseTtsSignal(token);
       }
-    });
+    })();
   }
 
-  async function startCue() {
+  async function startCue(autoSpeak = true) {
     const currentBoot = boot;
     if (!currentBoot || currentBoot.kind !== "ready") return;
     if (busyRef.current || endedRef.current) return;
@@ -652,7 +789,8 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
       const tutorMessage = makeTutorMessage(result, []);
       setMessages((previous) => [...previous, tutorMessage]);
       appendHistory({ role: "assistant", text: tutorMessage.text });
-      speakTutor(tutorMessage, result, currentBoot.language);
+      if (autoSpeak) speakTutor(tutorMessage, currentBoot.language);
+      else updatePhase("idle");
     } catch (error) {
       busyRef.current = false;
       if (unmountedRef.current || endedRef.current) return;
@@ -661,16 +799,41 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
     }
   }
 
+  function submitLearner(rawText: string, inputKind: InputKind, autoSpeak = true) {
+    const text = rawText.trim();
+    if (!text) {
+      setNotice("I did not hear words. Try again, or type instead.");
+      return;
+    }
+    if (busyRef.current || phaseRef.current === "opening" || phaseRef.current === "thinking") return;
+    if (endedRef.current || reviewComplete) return;
+
+    abortListening();
+    stopAudioOnly();
+    setNotice(null);
+    setRetryHint(null);
+    const id = nextId();
+    setMessages((previous) => appendLearnerMessage(previous, { id, role: "user", text, inputKind, pending: true }));
+    // eslint-disable-next-line react-hooks/immutability
+    void attemptLearner(id, text, inputKind, autoSpeak);
+  }
+
   /* Start the first opening when the room is ready. Guard stops StrictMode doubles. */
   useEffect(() => {
     if (!boot || boot.kind !== "ready") return;
     if (openingStartedRef.current) return;
     openingStartedRef.current = true;
-    void startCue();
+    if (initialPrompt && modeRef.current === "free") {
+      // Opening from the home page must not auto-play audio; wait for a click.
+      void submitLearner(initialPrompt, "typed", false);
+    } else {
+      // Opening must not auto-play audio inside useEffect; wait for PLAY REPLY.
+      void startCue(false);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boot]);
 
-  async function attemptLearner(messageId: string, text: string, inputKind: InputKind) {
+  async function attemptLearner(messageId: string, text: string, inputKind: InputKind, autoSpeak = true) {
     const currentBoot = boot;
     if (!currentBoot || currentBoot.kind !== "ready") return;
     if (busyRef.current || endedRef.current) return;
@@ -770,7 +933,7 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
         void fetch("/api/activity", { method: "POST" });
       }
 
-      speakTutor(tutorMessage, result, currentBoot.language);
+      if (autoSpeak) speakTutor(tutorMessage, currentBoot.language);
     } catch (error) {
       busyRef.current = false;
       if (unmountedRef.current || endedRef.current) return;
@@ -786,27 +949,6 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
     }
   }
 
-  function submitLearner(rawText: string, inputKind: InputKind) {
-    const text = rawText.trim();
-    if (!text) {
-      setNotice("I did not hear words. Try again, or type instead.");
-      return;
-    }
-    if (busyRef.current || phaseRef.current === "opening" || phaseRef.current === "thinking") return;
-    if (endedRef.current || reviewComplete) return;
-
-    abortListening();
-    stopAudioOnly();
-    setNotice(null);
-    setRetryHint(null);
-    const id = nextId();
-    setMessages((previous) => [
-      ...previous,
-      { id, role: "user", text, inputKind, pending: true },
-    ]);
-    void attemptLearner(id, text, inputKind);
-  }
-
   function retryLearner(message: LearnerMessage) {
     if (busyRef.current || endedRef.current) return;
     if (phaseRef.current === "opening" || phaseRef.current === "thinking") return;
@@ -816,76 +958,12 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
     void attemptLearner(message.id, message.text, message.inputKind);
   }
 
-  async function transcribeRecording(blob: Blob, language: LanguageRef) {
-    if (unmountedRef.current || endedRef.current) return;
-    try {
-      let upload = blob;
-      try {
-        upload = await recordingToWav(blob);
-      } catch (error) {
-        console.warn("[stt] Could not convert recording to WAV:", error);
-        if (!blob.type.includes("wav")) {
-          throw new Error("Could not prepare the recording. Try again or type.");
-        }
-      }
-      if (unmountedRef.current || endedRef.current) return;
-
-      const controller = new AbortController();
-      sttAbortRef.current = controller;
-      const form = new FormData();
-      const isWav = upload.type.includes("wav");
-      form.append("audio", upload, isWav ? "recording.wav" : "recording.webm");
-      const languageCode = /^[a-z]{2,3}$/i.test(language.code)
-        ? language.code
-        : language.locale || "en";
-      form.append("language", languageCode);
-
-      let response: Response;
-      try {
-        response = await fetch("/api/stt", { method: "POST", body: form, signal: controller.signal });
-      } catch (error) {
-        if (error instanceof Error && error.name === "AbortError") return;
-        throw new Error("Could not reach transcription. Check your connection and try again, or type.");
-      } finally {
-        if (sttAbortRef.current === controller) sttAbortRef.current = null;
-      }
-      if (unmountedRef.current || endedRef.current) return;
-
-      if (!response.ok) {
-        let detail = "";
-        try {
-          const data = (await response.json()) as { error?: unknown };
-          if (typeof data.error === "string") detail = data.error;
-        } catch {
-          // Use the default message below.
-        }
-        throw new Error(detail || "Could not transcribe your voice. Try again or type.");
-      }
-
-      const data = (await response.json()) as { text?: unknown };
-      const text = typeof data.text === "string" ? data.text.trim() : "";
-      if (unmountedRef.current || endedRef.current) return;
-      if (!text) {
-        updatePhase("idle");
-        setTapListening(false);
-        setNotice("I did not hear words. Try again, or type instead.");
-        return;
-      }
-
-      setInterim("");
-      setTapListening(false);
-      if (phaseRef.current === "transcribing") updatePhase("idle");
-      submitLearner(text, "spoken");
-    } catch (error) {
-      if (unmountedRef.current || endedRef.current) return;
-      if (phaseRef.current === "transcribing" || phaseRef.current === "requesting") updatePhase("idle");
-      setTapListening(false);
-      setInterim("");
-      setNotice(error instanceof Error ? error.message : "Could not transcribe your voice. Try again or type.");
-    }
-  }
-
   async function startListening(handsfree = false) {
+    if (voiceMode === "none") {
+      setNotice("Voice input is not available in this browser. Type instead.");
+      return;
+    }
+
     if (!supportsVoice || endedRef.current || reviewComplete) return;
     if (busyRef.current || phaseRef.current === "opening" || phaseRef.current === "thinking") return;
     if (
@@ -921,7 +999,7 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
       if (unmountedRef.current || token !== micStartTokenRef.current) return;
       updatePhase("idle");
       setTapListening(false);
-      setNotice(micErrorMessage(error));
+      setNotice("Microphone permission was denied. Click the lock/media icon to allow access or type below.");
       return;
     }
 
@@ -935,125 +1013,43 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
       return;
     }
 
-    if (voiceMode === "browser") {
-      stream.getTracks().forEach((track) => track.stop());
-      const locale =
-        currentBoot.language.locale ??
-        (typeof navigator !== "undefined" && navigator.language ? navigator.language : "en-US");
-      const recognizer = createRecognizer(locale, {
-        onInterim: (text) => {
-          if (unmountedRef.current) return;
-          setInterim(text);
-        },
-        onFinal: (text) => {
-          if (unmountedRef.current) return;
-          setInterim("");
-          recognizerRef.current = null;
-          submitLearner(text, "spoken");
-        },
-        onNotice: (message) => {
-          if (unmountedRef.current) return;
-          setNotice(message);
-        },
-        onEnd: () => {
-          if (recognizerRef.current === recognizer) recognizerRef.current = null;
-          if (unmountedRef.current) return;
-          setInterim("");
-          setTapListening(false);
-          if (phaseRef.current === "listening") updatePhase("idle");
-        },
-      });
-      if (!recognizer) {
-        updatePhase("idle");
-        setNotice("Voice input needs Chrome, Edge or Safari. Type instead.");
-        return;
-      }
-      recognizerRef.current = recognizer;
-      updatePhase("listening");
-      const releasedWhileWaiting = !handsfree && !pressActiveRef.current;
-      setTapListening(handsfree || releasedWhileWaiting);
-      recognizer.start();
-      return;
-    }
-
-    if (typeof MediaRecorder === "undefined") {
-      stream.getTracks().forEach((track) => track.stop());
+    stream.getTracks().forEach((track) => track.stop());
+    const locale =
+      currentBoot.language.locale ??
+      (typeof navigator !== "undefined" && navigator.language ? navigator.language : "en-US");
+    const recognizer = createRecognizer(locale, {
+      onInterim: (text) => {
+        if (unmountedRef.current) return;
+        setInterim(text);
+      },
+      onFinal: (text) => {
+        if (unmountedRef.current) return;
+        setInterim("");
+        recognizerRef.current = null;
+        submitLearner(text, "spoken");
+      },
+      onNotice: (message) => {
+        if (unmountedRef.current) return;
+        setNotice(message);
+      },
+      onEnd: () => {
+        if (recognizerRef.current === recognizer) recognizerRef.current = null;
+        if (unmountedRef.current) return;
+        setInterim("");
+        setTapListening(false);
+        if (phaseRef.current === "listening") updatePhase("idle");
+      },
+    });
+    if (!recognizer) {
       updatePhase("idle");
-      setNotice("Voice recording is not available in this browser. Type instead.");
+      setNotice("Voice input needs Chrome, Edge or Safari. Type instead.");
       return;
     }
-
-    const mimeType = pickRecorderMimeType();
-    let recorder: MediaRecorder;
-    try {
-      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-    } catch {
-      stream.getTracks().forEach((track) => track.stop());
-      updatePhase("idle");
-      setNotice("Could not start the microphone. Try again or type instead.");
-      return;
-    }
-
-    recordingChunksRef.current = [];
-    recordingAbortedRef.current = false;
-    recordingStopRequestedRef.current = false;
-    streamRef.current = stream;
-    mediaRecorderRef.current = recorder;
-
-    recorder.ondataavailable = (event) => {
-      if (event.data && event.data.size > 0) recordingChunksRef.current.push(event.data);
-    };
-    recorder.onerror = () => {
-      if (mediaRecorderRef.current === recorder) mediaRecorderRef.current = null;
-      stopMicStream();
-      recordingChunksRef.current = [];
-      if (unmountedRef.current) return;
-      setTapListening(false);
-      setInterim("");
-      if (phaseRef.current === "listening" || phaseRef.current === "transcribing") updatePhase("idle");
-      setNotice("The microphone stopped unexpectedly. Try again or type.");
-    };
-    recorder.onstop = () => {
-      if (mediaRecorderRef.current === recorder) mediaRecorderRef.current = null;
-      stopMicStream();
-      const chunks = recordingChunksRef.current;
-      recordingChunksRef.current = [];
-      const wasAborted = recordingAbortedRef.current;
-      const wasStopRequested = recordingStopRequestedRef.current;
-      recordingStopRequestedRef.current = false;
-      if (unmountedRef.current) return;
-      setTapListening(false);
-      setInterim("");
-      if (wasAborted || !wasStopRequested) {
-        if (phaseRef.current === "listening" || phaseRef.current === "transcribing") updatePhase("idle");
-        return;
-      }
-      const type = recorder.mimeType || mimeType || "audio/webm";
-      const blob = new Blob(chunks, { type });
-      if (!blob.size) {
-        updatePhase("idle");
-        setNotice("I did not hear words. Try again, or type instead.");
-        return;
-      }
-      void transcribeRecording(blob, currentBoot.language);
-    };
-
+    recognizerRef.current = recognizer;
     updatePhase("listening");
     const releasedWhileWaiting = !handsfree && !pressActiveRef.current;
     setTapListening(handsfree || releasedWhileWaiting);
-    try {
-      recorder.start(250);
-    } catch {
-      mediaRecorderRef.current = null;
-      stopMicStream();
-      updatePhase("idle");
-      setTapListening(false);
-      setNotice("Could not start the microphone. Try again or type instead.");
-      return;
-    }
-    recordingMaxTimerRef.current = setTimeout(() => {
-      if (mediaRecorderRef.current === recorder && phaseRef.current === "listening") stopListening();
-    }, RECORDING_MAX_MS);
+    recognizer.start();
   }
 
   function handleTalkPointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -1165,61 +1161,34 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
     ) {
       abortListening();
     }
-    const token = ++playbackTokenRef.current;
+
+    unlockAudio();
+    const token = advancePlaybackToken();
+    const signal = ttsSignalFor(token);
     stopPlayback();
     updatePhase("speaking");
+    setPlayingReplyId(message.id);
     const finish = () => {
       if (playbackTokenRef.current !== token) return;
+      setPlayingReplyId(null);
       updatePhase("idle");
     };
 
-    let audio = message.audio;
-    if (!audio) {
-      try {
-        const speech = await fetchSpeech(message.text.slice(0, 600), currentBoot.language, voiceGender);
-        if (token !== playbackTokenRef.current) return;
-        if (speech.tts === "magpie" && speech.audio) {
-          audio = speech.audio;
-          setMessages((previous) =>
-            previous.map((item) =>
-              item.id === message.id ? { ...item, audio, tts: "magpie", audioBlocked: false } : item,
-            ),
-          );
-        }
-      } catch {
-        // Fall through to the device voice below.
-      }
-    }
-    if (token !== playbackTokenRef.current) return;
-
-    if (audio) {
-      const started = await playWav(audio, { rate: 1, onEnd: finish });
-      if (token !== playbackTokenRef.current) return;
-      if (!started) {
-        setMessages((previous) =>
-          previous.map((item) => (item.id === message.id ? { ...item, audioBlocked: true } : item)),
-        );
-        finish();
-      } else {
-        setMessages((previous) =>
-          previous.map((item) => (item.id === message.id ? { ...item, audioBlocked: false } : item)),
-        );
-      }
-      return;
-    }
-
-    const outcome = await speakInBrowser(message.text, currentBoot.language.locale, { rate: 1, onEnd: finish, gender: voiceGender });
-    if (token !== playbackTokenRef.current) return;
-    if (outcome === "started") {
-      setMessages((previous) =>
-        previous.map((item) => (item.id === message.id ? { ...item, voiceTag: "device" } : item)),
-      );
-    } else {
-      setMessages((previous) =>
-        previous.map((item) => (item.id === message.id ? { ...item, voiceTag: "unavailable" } : item)),
-      );
-      setNotice("No voice is available on this device for this language. The text is still here.");
-      finish();
+    try {
+      const outcome = await playTutorSpeech({
+        text: message.text,
+        language: currentBoot.language,
+        gender: voiceGender,
+        audioUrl: message.audioUrl,
+        onAudioUrl: (dataUrl) => cacheMessageAudio(message.id, dataUrl),
+        onEnd: finish,
+        isCancelled: () => playbackTokenRef.current !== token,
+        signal,
+      });
+      if (outcome === null || token !== playbackTokenRef.current) return;
+      applySpeechOutcome(message.id, outcome, finish);
+    } finally {
+      releaseTtsSignal(token);
     }
   }
 
@@ -1238,7 +1207,6 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
     setGradeOutcome(null);
     setReviewComplete(false);
     setRetryHint(null);
-    retryTargetRef.current = null;
     setNotice(null);
     void startCue();
   }
@@ -1260,8 +1228,9 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
     endedRef.current = true;
     busyRef.current = false;
     abortListening();
-    playbackTokenRef.current += 1;
+    advancePlaybackToken();
     stopPlayback();
+    setPlayingReplyId(null);
     setEnded(true);
   }
 
@@ -1291,6 +1260,7 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    unlockAudio();
     const text = input.trim();
     if (!text) return;
     if (busyRef.current || phaseRef.current === "opening" || phaseRef.current === "thinking") return;
@@ -1305,7 +1275,7 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
   if (!boot) {
     return (
       <div className="grid min-h-dvh place-items-center px-4">
-        <p className="flex items-center gap-2 text-sm font-medium text-ink-soft" role="status">
+        <p className="flex items-center gap-2 text-sm font-medium text-white/60" role="status">
           <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
           Opening the tutor room…
         </p>
@@ -1321,17 +1291,13 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
           <div className="card p-6 sm:p-8">
             <p className="eyebrow">From my materials</p>
             <h1 className="mt-2 font-display text-3xl font-bold leading-tight">No study topic is ready.</h1>
-            <p className="mt-3 text-sm leading-relaxed text-ink-soft sm:text-base">
-              Pick a topic in the Library and choose <span className="font-semibold text-ink">Practice this</span>. The topic
+            <p className="mt-3 text-sm leading-relaxed text-white/60 sm:text-base">
+              Pick a topic in the Library and choose <span className="font-semibold text-white">Practice this</span>. The topic
               is kept for one session only, so open a fresh one.
             </p>
             <div className="mt-5 flex flex-wrap gap-2.5">
-              <Link href="/library" className="btn btn-primary">
-                Open Library
-              </Link>
-              <Link href="/" className="btn btn-secondary">
-                Home
-              </Link>
+              <Link href="/library" className="btn btn-primary">Open Library</Link>
+              <Link href="/" className="btn btn-secondary">Home</Link>
             </div>
           </div>
         </main>
@@ -1347,17 +1313,13 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
           <div className="card p-6 sm:p-8">
             <p className="eyebrow">Review</p>
             <h1 className="mt-2 font-display text-3xl font-bold leading-tight">No fixes in this review queue.</h1>
-            <p className="mt-3 text-sm leading-relaxed text-ink-soft sm:text-base">
-              Open Review and choose <span className="font-semibold text-ink">Practice due</span> or{" "}
-              <span className="font-semibold text-ink">Practice now</span> to start a review session.
+            <p className="mt-3 text-sm leading-relaxed text-white/60 sm:text-base">
+              Open Review and choose <span className="font-semibold text-white">Practice due</span> or{" "}
+              <span className="font-semibold text-white">Practice now</span> to start a review session.
             </p>
             <div className="mt-5 flex flex-wrap gap-2.5">
-              <Link href="/review" className="btn btn-primary">
-                Open Review
-              </Link>
-              <Link href="/" className="btn btn-secondary">
-                Home
-              </Link>
+              <Link href="/review" className="btn btn-primary">Open Review</Link>
+              <Link href="/" className="btn btn-secondary">Home</Link>
             </div>
           </div>
         </main>
@@ -1413,12 +1375,12 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
             : "Hold to talk, or tap once to talk hands-free";
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-30 border-b-2 border-ink bg-ink text-surface">
+    <div className="flex min-h-dvh flex-col" dir={isArabic ? "rtl" : undefined}>
+      <header className="sticky top-0 z-30 border-b-2 border-white/10 bg-white/5 backdrop-blur-lg text-white">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Link href="/" className="rounded-sm font-display text-lg uppercase tracking-tight text-surface">
+              <Link href="/" className="rounded-sm font-display text-lg uppercase tracking-tight text-white">
                 Say It Again
               </Link>
               <span className="tag bg-[var(--brand-primary)] text-[var(--brand-primary-text)]">{modeLabel}</span>
@@ -1427,12 +1389,12 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
               </span>
             </div>
             {boot.mode === "materials" && boot.brief ? (
-              <p className="mt-1 truncate text-xs text-surface/70" title={boot.brief.topicTitle}>
+              <p className="mt-1 truncate text-xs text-white/70" title={boot.brief.topicTitle}>
                 Topic: {boot.brief.topicTitle}
               </p>
             ) : null}
             {sessionMode === "review" && !reviewComplete && !ended ? (
-              <p className="mt-1 text-xs text-surface/70">
+              <p className="mt-1 text-xs text-white/70">
                 Fix {reviewIndex} of {reviewTotal}
               </p>
             ) : null}
@@ -1448,7 +1410,7 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-8 pt-6 sm:px-6">
         {storageOff ? (
           <p
-            className="mb-5 rounded-xl border-[1.5px] border-coral/60 bg-coral/10 px-3.5 py-2.5 text-xs font-medium text-coral-deep"
+            className="mb-5 rounded-xl border-[1.5px] border-[#DC2626]/60 bg-[#DC2626]/10 px-3.5 py-2.5 text-xs font-medium text-white"
             role="status"
           >
             Saving is off in this browser. Fixes will not be kept after you close this tab.
@@ -1461,33 +1423,27 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
             <h1 className="mt-2 font-display text-3xl font-bold leading-tight sm:text-4xl">
               Good work — you said it again.
             </h1>
-            <p className="mt-2.5 text-sm leading-relaxed text-ink-soft sm:text-base">
+            <p className="mt-2.5 text-sm leading-relaxed text-white/60 sm:text-base">
               Every fix from this chat is saved for review. Come back tomorrow and try them again.
             </p>
             <dl className="mt-6 grid grid-cols-3 gap-2.5 sm:gap-3">
-              <div className="rounded-xl border-[1.5px] border-ink bg-canvas p-3">
-                <dt className="text-xs font-semibold text-ink-soft">Turns</dt>
+              <div className="rounded-xl border-[1.5px] border-white/10 bg-black/50 p-3">
+                <dt className="text-xs font-semibold text-white/60">Turns</dt>
                 <dd className="mt-1 font-display text-3xl font-bold">{turnsCount}</dd>
               </div>
-              <div className="rounded-xl border-[1.5px] border-ink bg-canvas p-3">
-                <dt className="text-xs font-semibold text-ink-soft">Fixes</dt>
+              <div className="rounded-xl border-[1.5px] border-white/10 bg-black/50 p-3">
+                <dt className="text-xs font-semibold text-white/60">Fixes</dt>
                 <dd className="mt-1 font-display text-3xl font-bold">{fixesCount}</dd>
               </div>
-              <div className="rounded-xl border-[1.5px] border-ink bg-canvas p-3">
-                <dt className="text-xs font-semibold text-ink-soft">Cards saved</dt>
+              <div className="rounded-xl border-[1.5px] border-white/10 bg-black/50 p-3">
+                <dt className="text-xs font-semibold text-white/60">Cards saved</dt>
                 <dd className="mt-1 font-display text-3xl font-bold">{cardsSavedCount}</dd>
               </div>
             </dl>
             <div className="mt-6 flex flex-wrap justify-center gap-2.5">
-              <Link href="/" className="btn btn-primary">
-                Home
-              </Link>
-              <Link href="/library" className="btn btn-secondary">
-                Library
-              </Link>
-              <Link href="/review" className="btn btn-mint">
-                Review
-              </Link>
+              <Link href="/" className="btn btn-primary">Home</Link>
+              <Link href="/library" className="btn btn-secondary">Library</Link>
+              <Link href="/review" className="btn btn-mint">Review</Link>
             </div>
           </div>
         ) : (
@@ -1498,7 +1454,7 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
                   <p className="eyebrow">
                     Review fix {reviewIndex} of {reviewTotal}
                   </p>
-                  <p className="text-xs font-medium text-ink-soft">
+                  <p className="text-xs font-medium text-white/60">
                     {cueGraded
                       ? gradeOutcome?.correct
                         ? "Marked correct"
@@ -1508,7 +1464,7 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
                 </div>
                 <div className="mt-2">
                   {!cueGraded ? (
-                    <p className="text-sm leading-relaxed text-ink-soft">
+                    <p className="text-sm leading-relaxed text-white/60">
                       Listen to the cue, then answer in {language.name}. The fix stays hidden until you have tried.
                     </p>
                   ) : showAnswer ? (
@@ -1519,381 +1475,140 @@ export function SessionClient({ initialMode }: { initialMode: SessionMode }) {
                       </p>
                       <p className="said mt-1 break-words text-sm">You said: {cueCard.said}</p>
                       {gradeOutcome ? (
-                        <p className="mt-2 text-xs text-ink-soft">
+                        <p className="mt-2 text-xs text-white/60">
                           {gradeOutcome.correct
-                            ? `Correct. This fix comes back in ${gradeOutcome.intervalDays ?? 1} day${(gradeOutcome.intervalDays ?? 1) === 1 ? "" : "s"}.`
+                            ? `Correct. This fix comes back in ${gradeOutcome.intervalDays ?? 1} day${(gradeOutcome.intervalDays ?? 1) === 1 ? "" : "s"}`
                             : "Not quite. This fix comes back tomorrow."}
                         </p>
                       ) : null}
                     </div>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-3">
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAnswer(true)}>
-                        Show answer
-                      </button>
-                      <p className="text-xs text-ink-soft">See the sentence you were aiming for.</p>
-                    </div>
-                  )}
+                  ) : null}
                 </div>
-                {cueGraded && reviewIndex < reviewTotal ? (
-                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-dashed border-ink/20 pt-3">
-                    <button type="button" className="btn btn-primary btn-sm" onClick={nextFix} disabled={isBusy}>
-                      Next fix
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <span className="text-xs text-ink-soft">Hear the next cue when you are ready.</span>
-                  </div>
-                ) : null}
               </section>
             ) : null}
-
-            {openingError ? (
-              <div className="card p-5 sm:p-6" role="alert">
-                <p className="eyebrow">Could not start</p>
-                <h2 className="mt-2 font-display text-2xl font-semibold">The tutor did not answer.</h2>
-                <p className="mt-2 text-sm leading-relaxed text-ink-soft">{openingError}</p>
-                <div className="mt-4 flex flex-wrap gap-2.5">
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => void startCue()}>
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                    Retry
-                  </button>
-                  <Link href="/" className="btn btn-secondary btn-sm">
-                    Home
-                  </Link>
-                </div>
-              </div>
+            {sessionMode === "materials" && boot.brief ? (
+              <p className="mt-1 text-sm text-white/70">
+                {boot.brief.topicTitle}
+              </p>
+            ) : null}
+            {sessionMode === "free" ? (
+              <p className="mt-1 text-sm text-white/70">
+                {boot.tease}
+              </p>
             ) : null}
 
-            {messages.length === 0 && !openingError ? (
-              <div className="rounded-2xl border-[1.5px] border-dashed border-ink/30 bg-surface/50 p-5 text-sm leading-relaxed text-ink-soft">
-                {boot.brief ? (
-                  <>
-                    The tutor will open with a question about{" "}
-                    <span className="font-semibold text-ink">{boot.brief.topicTitle}</span>.
-                  </>
-                ) : sessionMode === "review" ? (
-                  "The tutor will give you a cue. Answer in your own words; the fix stays hidden until you try."
-                ) : (
-                  "The tutor will say hello in a moment. Then speak or type your answer."
-                )}
-              </div>
-            ) : null}
-
-            {messages.map((message) =>
-              message.role === "user" ? (
-                <div key={message.id} className={`flex flex-col items-end rise-in ${message.pending ? "opacity-80" : ""}`}>
-                  <p className="mb-1.5 text-xs font-semibold text-ink-soft">You · {message.inputKind}</p>
-                  <div className="max-w-[88%] rounded-2xl rounded-br-md border-[1.5px] border-ink bg-ink px-4 py-3 text-surface">
-                    <p className="whitespace-pre-wrap break-words text-[1.02rem] leading-relaxed">{message.text}</p>
-                    {message.pending ? <p className="mt-1.5 text-xs text-surface/70">Sending…</p> : null}
+            {/* Tutor area */}
+            {sessionMode !== "review" || (sessionMode === "review" && !cueGraded) ? (
+              <div className="border-t border-white/10 bg-[var(--bg-panel)] py-4">
+                <div className="flex flex-col gap-4">
+                  {/* Messages */}
+                  <div className="flex-1 flex flex-col gap-2 overflow-y-auto" aria-live="polite" aria-label="Chat messages">
+                    {messages.map((msg) => {
+                      if (msg.role === "user") {
+                        return <LearnerMessageBubble key={msg.id} message={msg} busy={isBusy} onRetry={() => retryLearner(msg)} />;
+                      }
+                      return (
+                        <div
+                          key={msg.id}
+                          className="self-start max-w-[80%] rounded-xl border-b-2 border-white/10 bg-white/5 backdrop-blur-lg p-3 sm:p-4 text-white shadow-sm"
+                        >
+                          <p className="text-white">{msg.text}</p>
+                          {msg.voiceTag && (
+                            <p className="text-xs text-white/60 mt-1">
+                              {msg.voiceTag === "native" ? "Voice native" : msg.voiceTag === "unavailable" ? "Voice unavailable" : ""}
+                            </p>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm mt-2"
+                            onClick={() => void replayMessage(msg)}
+                            disabled={isBusy || phase === "listening" || playingReplyId === msg.id}
+                            aria-label={playingReplyId === msg.id ? "Playing this reply" : "Play this reply"}
+                            aria-pressed={playingReplyId === msg.id}
+                          >
+                            {playingReplyId === msg.id ? "▷ PLAYING…" : "▷ PLAY REPLY"}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
-                  {message.failed ? (
-                    <div className="mt-2 max-w-[88%] rounded-xl border-[1.5px] border-coral bg-surface p-3 text-sm shadow-hard-sm" role="alert">
-                      <p className="font-medium text-coral-deep">
-                        {message.errorText ?? "The tutor did not answer. Press Retry."}
-                      </p>
+
+                  {phase === "speaking" ? (
+                    <div className="flex items-center justify-between gap-2 px-3">
+                      <span className="text-xs font-semibold text-white/60" role="status">
+                        Speaking…
+                      </span>
                       <button
                         type="button"
-                        className="btn btn-secondary btn-sm mt-2"
-                        onClick={() => retryLearner(message)}
-                        disabled={isBusy}
+                        className="btn btn-secondary btn-sm"
+                        onClick={stopSpeaking}
+                        aria-label="Stop audio"
                       >
-                        <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                        Retry
+                        <Square className="h-3.5 w-3.5" aria-hidden="true" />
+                        Stop audio
                       </button>
                     </div>
                   ) : null}
-                </div>
-              ) : (
-                <div key={message.id} className="rise-in">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="mini-label">Tutor</p>
-                    {message.voiceTag === "device" ? <span className="tag bg-surface">Device voice</span> : null}
-                    {message.voiceTag === "unavailable" ? (
-                      <span className="tag border-coral text-coral-deep">Voice unavailable</span>
+
+                  {/* Input area */}
+                  <form
+                    onSubmit={handleSubmit}
+                    className="flex gap-2 p-3 bg-white/5 rounded-b-xl"
+                    aria-label="Message input"
+                  >
+                    {supportsVoice ? (
+                      <div className="flex shrink-0 flex-col items-center gap-1">
+                        <button
+                          type="button"
+                          className={`grid h-12 w-12 place-items-center rounded-full border-2 border-white/10 disabled:opacity-50 ${
+                            phase === "listening"
+                              ? "bg-[#DC2626] text-white"
+                              : "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]"
+                          }`}
+                          aria-label={talkAriaLabel}
+                          aria-pressed={phase === "listening"}
+                          disabled={talkDisabled}
+                          onPointerDown={handleTalkPointerDown}
+                          onPointerUp={handleTalkPointerUp}
+                          onPointerCancel={handleTalkPointerCancel}
+                          onClick={handleTalkClick}
+                        >
+                          {isBusy || phase === "requesting" || phase === "transcribing" ? (
+                            <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Mic className="h-5 w-5" aria-hidden="true" />
+                          )}
+                        </button>
+                        <span className="text-[0.65rem] font-semibold text-white/60" aria-hidden="true">
+                          {talkLabel}
+                        </span>
+                      </div>
                     ) : null}
-                  </div>
-                  <p className="mt-1.5 whitespace-pre-wrap break-words font-display text-[1.2rem] font-medium leading-relaxed sm:text-[1.3rem]">
-                    {message.text}
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1">
+                    <input
+                      ref={inputRef}
+                      type="text"
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      disabled={isBusy}
+                      placeholder="Type your answer…"
+                      className="flex-1 rounded border surface-text p-2 focus-outline"
+                      aria-label="Type your answer"
+                    />
                     <button
-                      type="button"
-                      className="btn btn-ghost btn-sm !px-2.5"
-                      onClick={() => void replayMessage(message)}
-                      disabled={isBusy || phase === "listening"}
-                      aria-label="Play this reply"
+                      type="submit"
+                      disabled={sendDisabled}
+                      className="btn btn-primary"
+                      aria-label="Send message"
                     >
-                      {message.audioBlocked ? (
-                        <Play className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Volume2 className="h-4 w-4" aria-hidden="true" />
-                      )}
-                      {message.audioBlocked ? "Play reply" : "Replay"}
+                      Send
                     </button>
-                    {message.english ? (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm !px-2.5"
-                        onClick={() => toggleEnglish(message.id)}
-                        aria-expanded={message.showEnglish}
-                      >
-                        <span className="link-underline">{message.showEnglish ? "Hide English" : "Show English"}</span>
-                      </button>
-                    ) : null}
-                  </div>
-                  {message.showEnglish && message.english ? (
-                    <p className="mt-1 max-w-2xl border-l-2 border-ink/30 pl-3 text-sm leading-relaxed text-ink-soft">
-                      {message.english}
-                    </p>
-                  ) : null}
-                  {message.audioBlocked ? (
-                    <p className="mt-1.5 text-xs font-medium text-ink-soft">
-                      Your browser blocked autoplay. Press “Play reply” to hear it.
-                    </p>
-                  ) : null}
-                  {message.voiceTag === "device" && message.ttsFallback === "magpie_unavailable" ? (
-                    <p className="mt-1.5 text-xs text-ink-soft">
-                      NVIDIA voice was unavailable, so this reply used your device voice.
-                    </p>
-                  ) : null}
-                  {message.voiceTag === "unavailable" && message.ttsFallback === "magpie_unavailable" ? (
-                    <p className="mt-1.5 text-xs text-ink-soft">
-                      NVIDIA voice was unavailable and this device has no voice for this language. The text is still here.
-                    </p>
-                  ) : null}
-                  {message.corrections.length > 0 ? (
-                    <div className="mt-4 space-y-3">
-                      {message.corrections.map((correction, index) => (
-                        <CorrectionCard
-                          key={`${message.id}-${index}`}
-                          said={correction.said}
-                          fix={correction.fix}
-                          why={correction.why}
-                          language={language}
-                          saved={!storageOff}
-                          disabled={isBusy || phase === "listening"}
-                          onSayAgain={
-                            reviewComplete ? undefined : () => handleSayAgain(correction.fix)
-                          }
-                        />
-                      ))}
-                    </div>
-                  ) : null}
+                  </form>
                 </div>
-              ),
-            )}
-
-            {phase === "listening" ? (
-              <div className="flex flex-col items-end rise-in">
-                <p className="mb-1.5 text-xs font-semibold text-ink-soft">You · spoken</p>
-                <p className="max-w-[88%] rounded-2xl rounded-br-md border-2 border-dashed border-ink/50 bg-ink/85 px-4 py-3 text-surface">
-                  {interim || "Listening…"}
-                </p>
               </div>
-            ) : null}
-
-            {showThinking ? (
-              <div className="flex items-center gap-2 text-sm font-medium text-ink-soft" aria-hidden="true">
-                <span className="flex items-center gap-1">
-                  <span className="thinking-dot h-1.5 w-1.5 rounded-full bg-ink" />
-                  <span className="thinking-dot h-1.5 w-1.5 rounded-full bg-ink" />
-                  <span className="thinking-dot h-1.5 w-1.5 rounded-full bg-ink" />
-                </span>
-                {phase === "opening" ? "Connecting…" : "Thinking…"}
-              </div>
-            ) : null}
-
-            {reviewComplete ? (
-              <section className="card p-5 sm:p-6" role="status" aria-live="polite">
-                <p className="eyebrow">Review complete</p>
-                <h2 className="mt-1 font-display text-2xl font-semibold">
-                  You finished this set of {reviewTotal} fix{reviewTotal === 1 ? "" : "es"}.
-                </h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
-                  Correct retries wait longer. Misses come back tomorrow. You can keep talking if you like — the tutor will stop
-                  grading now.
-                </p>
-                <div className="mt-4 flex flex-wrap gap-2.5">
-                  <Link href="/" className="btn btn-secondary btn-sm">
-                    Home
-                  </Link>
-                  <Link href="/review" className="btn btn-secondary btn-sm">
-                    Review
-                  </Link>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={keepTalking}>
-                    Keep talking
-                  </button>
-                </div>
-              </section>
             ) : null}
           </div>
         )}
       </main>
-
-      {!ended && !openingError && !reviewComplete ? (
-        <div className="sticky bottom-0 z-20 border-t-[1.5px] border-ink bg-canvas/95 backdrop-blur-sm">
-          <div className="mx-auto w-full max-w-4xl px-4 pb-4 pt-3 sm:px-6">
-            {sessionMode !== "review" && !reviewComplete && !openingError ? (
-              <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                <span className="mr-0.5 text-xs font-semibold text-ink-soft">Ask for anything:</span>
-                {quickPromptsFor(language.name).map((prompt) => (
-                  <button
-                    key={prompt.label}
-                    type="button"
-                    className="chip !px-3 !py-1.5 !text-xs"
-                    onClick={() => applyQuickPrompt(prompt.text)}
-                    disabled={
-                      isBusy || phase === "listening" || phase === "requesting" || phase === "transcribing"
-                    }
-                  >
-                    {prompt.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-
-            {notice ? (
-              <div
-                className="mb-2 flex items-start justify-between gap-2 rounded-xl border-[1.5px] border-ink bg-surface px-3 py-2 text-sm font-medium shadow-hard-sm"
-                role="status"
-                aria-live="polite"
-              >
-                <span>{notice}</span>
-                <button
-                  type="button"
-                  className="rounded p-0.5 hover:bg-ink/10"
-                  onClick={() => setNotice(null)}
-                  aria-label="Dismiss message"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            ) : null}
-
-            {retryHint && (phase === "idle" || phase === "listening") ? (
-              <div className="mb-2 flex items-start justify-between gap-2 rounded-xl border-[1.5px] border-ink bg-[var(--brand-primary)] px-3 py-2 text-xs sm:text-sm text-[var(--brand-primary-text)]">
-                <span className="min-w-0">
-                  <span className="font-bold">Say it again:</span> <span className="break-words font-medium">{retryHint}</span>
-                </span>
-                <button
-                  type="button"
-                  className="rounded p-0.5 hover:bg-ink/10"
-                  onClick={() => setRetryHint(null)}
-                  aria-label="Dismiss retry hint"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            ) : null}
-
-            <div className="mb-2 flex min-h-6 flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-ink-soft" role="status" aria-live="polite" aria-atomic="true">
-                {statusText}
-              </p>
-              {phase === "speaking" ? (
-                <button type="button" className="btn btn-secondary btn-sm" onClick={stopSpeaking}>
-                  <Square className="h-3.5 w-3.5" aria-hidden="true" />
-                  Stop audio
-                </button>
-              ) : null}
-            </div>
-
-            <div className="flex items-end gap-2.5 sm:gap-3">
-              {supportsVoice ? (
-                <div className="flex shrink-0 flex-col items-center gap-1.5">
-                  <button
-                    type="button"
-                    className={`relative grid h-16 w-16 place-items-center rounded-full border-2 border-ink transition-all sm:h-20 sm:w-20 ${
-                      phase === "listening"
-                        ? "scale-105 bg-coral text-ink shadow-none"
-                        : "bg-[var(--brand-primary)] text-[var(--brand-primary-text)] shadow-hard hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
-                    } disabled:cursor-not-allowed`}
-                    aria-label={talkAriaLabel}
-                    aria-pressed={phase === "listening"}
-                    disabled={talkDisabled}
-                    onPointerDown={handleTalkPointerDown}
-                    onPointerUp={handleTalkPointerUp}
-                    onPointerCancel={handleTalkPointerCancel}
-                    onClick={handleTalkClick}
-                  >
-                    {phase === "listening" ? (
-                      <span className="pulse-ring pointer-events-none absolute inset-0 rounded-full border-2 border-coral" aria-hidden="true" />
-                    ) : null}
-                    {isBusy || phase === "requesting" || phase === "transcribing" ? (
-                      <LoaderCircle className="h-7 w-7 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Mic className="h-7 w-7" aria-hidden="true" />
-                    )}
-                  </button>
-                  <span className="text-[0.68rem] font-semibold text-ink-soft" aria-hidden="true">
-                    {talkLabel}
-                  </span>
-                </div>
-              ) : null}
-
-              <form
-                className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl border-[1.5px] border-ink bg-surface p-2 shadow-hard-sm"
-                onSubmit={handleSubmit}
-              >
-                <label htmlFor="session-input" className="sr-only">
-                  Type your message
-                </label>
-                <input
-                  id="session-input"
-                  ref={inputRef}
-                  type="text"
-                  className="min-w-0 flex-1 border-0 bg-transparent px-2 py-1.5 text-base text-ink outline-none placeholder:text-ink-faint focus-visible:outline-none"
-                  placeholder="Type a message…"
-                  value={input}
-                  onChange={(event) => setInput(event.target.value)}
-                  maxLength={1000}
-                  autoComplete="off"
-                  disabled={isBusy}
-                />
-                <button type="submit" className="btn btn-primary btn-sm shrink-0 !px-3 sm:!px-4" disabled={sendDisabled}>
-                  <Send className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">Send</span>
-                  <span className="sr-only sm:hidden">Send</span>
-                </button>
-              </form>
-            </div>
-
-            {supportsVoice && phase === "requesting" ? (
-              <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-                Allow microphone access in the browser prompt to start talking.
-              </p>
-            ) : null}
-            {supportsVoice && phase === "listening" ? (
-              <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-                Take your time. Pauses are fine.{" "}
-                {handsfree ? "Tap the mic when you are done." : "Release the mic when you are done."}
-              </p>
-            ) : null}
-            {supportsVoice && phase === "transcribing" ? (
-              <p className="mt-2 text-xs leading-relaxed text-ink-soft" role="status">
-                Transcribing...
-              </p>
-            ) : null}
-            {voiceMode === "none" ? (
-              <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-                Voice input is not available in this browser. Type instead.
-              </p>
-            ) : null}
-            {supportsVoice && isBusy ? (
-              <p className="mt-2 text-xs text-ink-soft">The mic is paused while the tutor works.</p>
-            ) : null}
-            {supportsVoice && phase === "speaking" ? (
-              <p className="mt-2 text-xs text-ink-soft">The mic is paused while the tutor speaks.</p>
-            ) : null}
-            {supportsVoice && phase === "idle" ? (
-              <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-                Hold the mic to talk, or tap it once for hands-free. Voice input waits through your pauses.
-              </p>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

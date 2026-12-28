@@ -22,10 +22,12 @@ import {
   XCircle,
 } from "lucide-react";
 import { useLanguageContext } from "@/lib/language-context";
+import { registerAudioOwner, stopOtherAudio } from "@/lib/audio-bus";
 import { ShadowingStudio } from "@/components/ShadowingStudio";
 import { PdfCanvasViewer } from "@/components/PdfCanvasViewer";
 import { speakText, stopPlayback } from "@/lib/speech-client";
 import { findVoiceEntryByLanguageName } from "@/src/config/voices";
+import { detectTracksOnPage } from "@/lib/pdf-track-detector";
 import type {
   MaterialAudioTrack,
   SourceSummary,
@@ -49,13 +51,13 @@ const PAGE_IMAGE_WAIT_MS = 9000;
 
 function badgeClass(badge: string): string {
   const key = badge.toUpperCase();
-  if (key.includes("KURSBUCH")) return "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]";
-  if (key.includes("ARBEITSBUCH") || key.includes("ÜBUNGSBUCH")) return "bg-mint";
-  if (key.includes("ÜBUNGEN")) return "bg-coral text-surface";
-  if (key.includes("AUDIO")) return "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]";
-  if (key.includes("LEHRER")) return "bg-canvas";
-  if (key.includes("GRAMMATIK")) return "bg-ink text-[var(--brand-primary)]";
-  return "bg-surface";
+  if (key.includes("KURSBUCH")) return "bg-[var(--accent)] text-[var(--brand-primary-text)]";
+  if (key.includes("ARBEITSBUCH") || key.includes("ÜBUNGSBUCH")) return "bg-white/5";
+  if (key.includes("ÜBUNGEN")) return "bg-[var(--brand-secondary)] text-[var(--brand-secondary-text)]";
+  if (key.includes("AUDIO")) return "bg-[var(--accent)] text-[var(--brand-primary-text)]";
+  if (key.includes("LEHRER")) return "bg-black/50";
+  if (key.includes("GRAMMATIK")) return "bg-white/5 backdrop-blur-lg text-[var(--accent-text)]";
+  return "bg-white/5";
 }
 
 export function CourseReader({
@@ -119,6 +121,7 @@ export function CourseReader({
   const [audioOpen, setAudioOpen] = useState(false);
   const [audioTracks, setAudioTracks] = useState<MaterialAudioTrack[] | null>(null);
   const [audioFolder, setAudioFolder] = useState<string | null>(null);
+  const [detectedTracks, setDetectedTracks] = useState<{ track: string; prompt: string }[] | null>(null);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [audioTrackIndex, setAudioTrackIndex] = useState(0);
 
@@ -166,6 +169,23 @@ export function CourseReader({
   const [speaking, setSpeaking] = useState(false);
   const [speechLoading, setSpeechLoading] = useState(false);
   const [speechError, setSpeechError] = useState<string | null>(null);
+  const [trackPlaying, setTrackPlaying] = useState<string | null>(null);
+  const [trackAudioUrl, setTrackAudioUrl] = useState<string | null>(null);
+  const [trackBadge, setTrackBadge] = useState<string | null>(null);
+  const [trackTranscript, setTrackTranscript] = useState<string | null>(null);
+  const [trackTranscriptOpen, setTrackTranscriptOpen] = useState(false);
+  const [trackError, setTrackError] = useState<string | null>(null);
+    const trackAudioRef = useRef<HTMLAudioElement | null>(null);
+  const trackObjectUrlRef = useRef<string | null>(null);
+
+  // Audio lock: register this component as an audio owner
+  const unregisterCourseReader = registerAudioOwner("course-reader", () => {
+    if (trackObjectUrlRef.current) {
+      URL.revokeObjectURL(trackObjectUrlRef.current);
+      trackObjectUrlRef.current = null;
+    }
+  });
+
   const [showEnglishGuide, setShowEnglishGuide] = useState(false);
   const [englishGuideData, setEnglishGuideData] = useState<StudyGuideResponse | null>(null);
 
@@ -328,6 +348,16 @@ export function CourseReader({
   const guide = displayedGuideData?.guide;
   const needsOcr = displayedGuideData?.needsOcr === true;
   const pageText = guideData?.pageText ?? "";
+
+  // Auto-detect audio track numbers from PDF page text
+  useEffect(() => {
+    if (!pageText || pageText.length < 10) {
+      setDetectedTracks(null);
+      return;
+    }
+    const tracks = detectTracksOnPage(pageText, bookLanguage.code);
+    setDetectedTracks(tracks.length > 0 ? tracks : null);
+  }, [pageText, bookLanguage.code]);
   const dialogueLines = guide?.dialogue ?? [];
   const phraseLines = guide?.phrases ?? [];
   const quiz = guide?.quiz ?? [];
@@ -373,6 +403,82 @@ export function CourseReader({
     setSpeaking(false);
   }
 
+  async function playTrack(track: string) {
+    // Audio lock: stop any other audio source before playing
+    stopOtherAudio("course-reader");
+    if (trackObjectUrlRef.current) {
+      URL.revokeObjectURL(trackObjectUrlRef.current);
+      trackObjectUrlRef.current = null;
+    }
+    setTrackPlaying(track);
+    setTrackAudioUrl(null);
+    setTrackBadge(null);
+    setTrackTranscript(null);
+    setTrackTranscriptOpen(false);
+    setTrackError(null);
+    try {
+      const response = await fetch("/api/books/play-track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookSlug: source.id, track, pageText, languageCode: bookLanguage.code, languageName: bookLanguageName }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setTrackPlaying(null);
+        setTrackError(data?.error?.message || "Could not load track. Try again.");
+        return;
+      }
+      if (data.audioUrl) {
+        setTrackAudioUrl(data.audioUrl);
+        setTrackBadge(data.badge || "✓ Original Book Audio (R2)");
+        return;
+      }
+      if (!data.transcript) {
+        setTrackPlaying(null);
+        setTrackError("No audio or transcript available for this track.");
+        return;
+      }
+      setTrackBadge(data.badge || "✨ AI Reconstructed Track (Upload MP3 to R2 for original)");
+      setTrackTranscript(data.transcript);
+      const ttsResponse = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: bookLanguage,
+          text: data.transcript.slice(0, 2000),
+          dialogue: (data.speakers || []).map((s: { name: string; gender: string; lines: string[] }) => ({
+            speaker: s.name,
+            gender: s.gender === "male" ? "male" : "female",
+            text: (s.lines || []).join(" "),
+            locale: bookLanguage.code,
+          })),
+        }),
+      });
+      if (!ttsResponse.ok) {
+        setTrackPlaying(null);
+        setTrackError("Audio synthesis failed. Try again.");
+        return;
+      }
+      if (!ttsResponse.headers.get("content-type")?.startsWith("audio/")) {
+        setTrackPlaying(null);
+        setTrackError("Server audio is unavailable. Use the transcript's read-aloud control or try again.");
+        return;
+      }
+      const blob = await ttsResponse.blob();
+      if (blob.size === 0) {
+        setTrackPlaying(null);
+        setTrackError("The audio track was empty. Try again.");
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      trackObjectUrlRef.current = url;
+      setTrackAudioUrl(url);
+    } catch {
+      setTrackPlaying(null);
+      setTrackError("Could not load track. Try again.");
+    }
+  }
+
   const currentTrack = audioTracks && audioTracks.length > 0 ? audioTracks[audioTrackIndex] : null;
   // Track the page number that the audio selection is based on
   const [selectedPage, setSelectedPage] = useState(page);
@@ -381,6 +487,17 @@ export function CourseReader({
   useEffect(() => {
     setSelectedPage(page);
   }, [page]);
+
+  // Revoke object URL on unmount to prevent memory leaks
+  useEffect(() => {
+    return () => {
+      unregisterCourseReader();
+      if (trackObjectUrlRef.current) {
+        URL.revokeObjectURL(trackObjectUrlRef.current);
+        trackObjectUrlRef.current = null;
+      }
+    };
+  }, []);
 
   // Auto-detect and auto-select matching audio track when page or audio tracks change
   useEffect(() => {
@@ -411,7 +528,7 @@ export function CourseReader({
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to library
         </button>
-        <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+        <p className="text-xs font-semibold uppercase tracking-wider text-white/60">
           Course Reader &amp; Tutor View
         </p>
       </div>
@@ -420,7 +537,7 @@ export function CourseReader({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="tag bg-ink text-[var(--brand-primary)]">{source.sublevel || source.level || "Study"}</span>
+              <span className="tag bg-white/5 backdrop-blur-lg text-[var(--accent-text)]">{source.sublevel || source.level || "Study"}</span>
               {(source.badges ?? []).filter((badge) => badge !== "ALL LEVELS").map((badge) => (
                 <span key={badge} className={`tag ${badgeClass(badge)}`}>
                   {badge}
@@ -431,10 +548,10 @@ export function CourseReader({
               {source.title}
             </h2>
             {initialTopicTitle ? (
-              <p className="mt-1 text-sm text-ink-soft">Opened topic: {initialTopicTitle}</p>
+              <p className="mt-1 text-sm text-white/60">Opened topic: {initialTopicTitle}</p>
             ) : null}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-soft">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-white/60">
             <span className="tag">
               <FileText className="h-3 w-3" aria-hidden="true" />
               {pdfPageCount > 0 ? `${totalPages} pages` : "Loading pages…"}
@@ -462,7 +579,7 @@ export function CourseReader({
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         {/* Left pane: PDF viewer, page/chapter navigation and audio */}
         <section className="card flex min-w-0 flex-col overflow-hidden" aria-label="Course PDF reader">
-          <div className="flex flex-wrap items-center gap-2 border-b-2 border-ink bg-canvas/60 p-3">
+          <div className="flex flex-wrap items-center gap-2 border-b-2 border-white/10 bg-black/50/60 p-3">
             <button
               type="button"
               className="icon-btn"
@@ -485,7 +602,7 @@ export function CourseReader({
                 onChange={(event) => setPageInput(event.target.value)}
                 className="input w-16 !rounded-[0.25rem] !px-2 !py-1 text-center text-sm"
               />
-              <span className="text-xs text-ink-soft">of {totalPages}</span>
+              <span className="text-xs text-white/60">of {totalPages}</span>
               <button type="submit" className="btn btn-secondary btn-sm !px-2.5 !py-1">
                 Go
               </button>
@@ -526,12 +643,12 @@ export function CourseReader({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 border-b-2 border-ink bg-surface p-2">
+          <div className="flex items-center gap-2 border-b-2 border-white/10 bg-white/5 backdrop-blur-lg p-2">
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setFitToWidth(false); setZoom((z) => Math.max(0.5, z - 0.25)); }}>-</button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setFitToWidth(true); setZoom(1); }}>Fit</button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setFitToWidth(false); setZoom((z) => Math.min(3, z + 0.25)); }}>+</button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setFitToWidth(false); setZoom(1); }}>100%</button>
-            <span className="text-xs text-ink-soft">{Math.round(zoom * 100)}%</span>
+            <span className="text-xs text-white/60">{Math.round(zoom * 100)}%</span>
           </div>
           <div className="relative flex min-h-[420px] items-center justify-center overflow-auto bg-[#525659] p-3 lg:min-h-[68vh]">
             <PdfCanvasViewer
@@ -545,7 +662,7 @@ export function CourseReader({
           </div>
 
           {source.audio ? (
-            <div className="border-t-2 border-ink bg-surface p-3">
+            <div className="border-t-2 border-white/10 bg-white/5 backdrop-blur-lg p-3">
               <button
                 type="button"
                 className="flex w-full items-center justify-between gap-2 text-left"
@@ -556,23 +673,23 @@ export function CourseReader({
                   <Headphones className="h-4 w-4" aria-hidden="true" />
                   Companion audio
                   {source.audio ? (
-                    <span className="tag bg-mint">
+                    <span className="tag bg-white/5">
                       {source.audio.trackCount} files
                     </span>
                   ) : null}
                 </span>
-                <span className="text-xs text-ink-soft">{audioOpen ? "Hide" : "Show"}</span>
+                <span className="text-xs text-white/60">{audioOpen ? "Hide" : "Show"}</span>
               </button>
               {audioOpen ? (
                 <div className="mt-3 space-y-2">
-                  {audioError ? <p className="text-xs font-medium text-coral-deep">{audioError}</p> : null}
+                  {audioError ? <p className="text-xs font-medium text-red-400">{audioError}</p> : null}
                   {audioTracks === null ? (
-                    <p className="flex items-center gap-2 text-xs text-ink-soft">
+                    <p className="flex items-center gap-2 text-xs text-white/60">
                       <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                       Loading audio tracks…
                     </p>
                   ) : audioTracks.length === 0 ? (
-                    <p className="text-xs text-ink-soft">
+                    <p className="text-xs text-white/60">
                       No audio files were found in {audioFolder ?? "the companion folder"}.
                     </p>
                   ) : (
@@ -608,7 +725,7 @@ export function CourseReader({
                             Your browser cannot play this audio track.
                           </audio>
                         ) : (
-                          <p className="rounded-[0.25rem] border border-ink/30 bg-canvas px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                          <p className="rounded-[0.25rem] border border-white/10/30 bg-black/50 px-3 py-2 text-xs leading-relaxed text-white/60">
                             {audioFolder ?? "This audio folder"} contains {currentTrack.ext.toUpperCase()} files.
                             Browsers cannot play WMA directly. Use an MP3 workbook audio folder, or open this WMA file on your computer.
                           </p>
@@ -616,7 +733,7 @@ export function CourseReader({
                       ) : null}
                     </>
                   )}
-                  <p className="text-[0.7rem] text-ink-soft">
+                  <p className="text-[0.7rem] text-white/60">
                     Folder: {audioFolder ?? source.audio.folder}
                   </p>
                 </div>
@@ -631,12 +748,12 @@ export function CourseReader({
           aria-label="AI Study Coach"
           aria-live="polite"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-ink p-3 text-surface">
-            <h3 className="flex items-center gap-2 font-display text-base uppercase tracking-tight text-[var(--brand-primary)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-white/10 bg-white/5 backdrop-blur-lg p-3 text-white">
+            <h3 className="flex items-center gap-2 font-display text-base uppercase tracking-tight text-[var(--accent-text)]">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               AI Study Coach
             </h3>
-            <span className="tag bg-surface">Page {page}</span>
+            <span className="tag bg-white/5">Page {page}</span>
             {targetLanguageName !== "English" ? (
               <button
                 type="button"
@@ -664,17 +781,17 @@ export function CourseReader({
                     ? "Reading this page and building your study guide…"
                     : "Analysing this page…"}
                 </p>
-                <p className="text-xs leading-relaxed text-ink-soft">
+                <p className="text-xs leading-relaxed text-white/60">
                   Text pages open fast. Scanned pages are rendered one page at a time and read with AI OCR on demand.
                 </p>
                 <div className="space-y-2" aria-hidden="true">
-                  <div className="h-4 w-3/4 animate-pulse rounded bg-canvas" />
-                  <div className="h-4 w-full animate-pulse rounded bg-canvas" />
-                  <div className="h-20 w-full animate-pulse rounded bg-canvas" />
+                  <div className="h-4 w-3/4 animate-pulse rounded bg-black/50" />
+                  <div className="h-4 w-full animate-pulse rounded bg-black/50" />
+                  <div className="h-20 w-full animate-pulse rounded bg-black/50" />
                 </div>
               </div>
             ) : guideError ? (
-              <div className="rounded-[0.35rem] border-2 border-ink bg-[var(--brand-primary)] p-4 text-[var(--brand-primary-text)]" role="alert">
+              <div className="rounded-[0.35rem] border-2 border-white/10 bg-[var(--accent)] p-4 text-[var(--brand-primary-text)]" role="alert">
                 <p className="font-semibold">The study coach could not finish this page.</p>
                 <p className="mt-1 text-sm leading-relaxed">{guideError}</p>
                 <button type="button" className="btn btn-secondary btn-sm mt-3" onClick={() => void loadGuide(page)}>
@@ -684,7 +801,7 @@ export function CourseReader({
             ) : guideData ? (
               <>
                 {guideData.warning ? (
-                  <div className="rounded-[0.35rem] border-[1.5px] border-ink bg-[var(--brand-primary)] px-3 py-2 text-xs leading-relaxed text-[var(--brand-primary-text)]" role="status">
+                  <div className="rounded-[0.35rem] border-[1.5px] border-white/10 bg-[var(--accent)] px-3 py-2 text-xs leading-relaxed text-[var(--brand-primary-text)]" role="status">
                     {guideData.warning}
                   </div>
                 ) : null}
@@ -699,14 +816,14 @@ export function CourseReader({
                           ? "Scanned page"
                           : "Page text"}
                   </span>
-                  {!configured ? <span className="tag bg-canvas">AI key missing</span> : null}
+                  {!configured ? <span className="tag bg-black/50">AI key missing</span> : null}
                 </div>
 
                 <div>
                   <p className="mini-label">Chapter focus</p>
                   <h4 className="mt-1 font-display text-lg leading-snug">{guide?.title || `Page ${page}`}</h4>
                   {guide?.summary ? (
-                    <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">{guide.summary}</p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-white/60">{guide.summary}</p>
                   ) : null}
                 </div>
 
@@ -719,7 +836,7 @@ export function CourseReader({
                     <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
                       {guide.keyTakeaways.map((item, index) => (
                         <li key={`${index}-${item.slice(0, 20)}`} className="flex gap-2">
-                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-coral" aria-hidden="true" />
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden="true" />
                           <span>{item}</span>
                         </li>
                       ))}
@@ -733,7 +850,7 @@ export function CourseReader({
                     <ul className="mt-2 space-y-1 text-sm leading-relaxed">
                       {guide.grammarRules.map((rule, index) => (
                         <li key={`${index}-${rule.slice(0, 20)}`} className="flex gap-2">
-                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-primary)]" aria-hidden="true" />
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden="true" />
                           <span>{rule}</span>
                         </li>
                       ))}
@@ -748,10 +865,10 @@ export function CourseReader({
                       {guide.vocabulary.map((item, index) => (
                         <li
                           key={`${index}-${item.german.slice(0, 20)}`}
-                          className="rounded-[0.25rem] border border-ink/20 bg-canvas px-2.5 py-1.5 text-xs leading-relaxed"
+                          className="rounded-[0.25rem] border border-white/10/20 bg-black/50 px-2.5 py-1.5 text-xs leading-relaxed"
                         >
                           <span className="font-semibold">{item.german}</span>
-                          <span className="text-ink-soft"> — {item.english}</span>
+                          <span className="text-white/60"> — {item.english}</span>
                         </li>
                       ))}
                     </ul>
@@ -765,7 +882,7 @@ export function CourseReader({
                       {guide.phrases.map((item, index) => (
                         <li key={`${index}-${item.german.slice(0, 20)}`}>
                           <span className="font-semibold">{item.german}</span>
-                          <span className="block text-xs text-ink-soft">{item.english}</span>
+                          <span className="block text-xs text-white/60">{item.english}</span>
                         </li>
                       ))}
                     </ul>
@@ -774,14 +891,14 @@ export function CourseReader({
 
                 {guide?.examFocus &&
                 ((guide.examFocus.memorize?.length ?? 0) > 0 || (guide.examFocus.skim?.length ?? 0) > 0) ? (
-                  <div className="rounded-[0.35rem] border-[1.5px] border-ink bg-canvas p-3">
+                  <div className="rounded-[0.35rem] border-[1.5px] border-white/10 bg-black/50 p-3">
                     <p className="mini-label flex items-center gap-1.5">
                       <Target className="h-3.5 w-3.5" aria-hidden="true" />
                       Exam / practical focus
                     </p>
                     {guide.examFocus.memorize?.length ? (
                       <div className="mt-2">
-                        <p className="text-xs font-bold uppercase tracking-wider text-coral-deep">Memorize</p>
+                        <p className="text-xs font-bold uppercase tracking-wider text-red-400">Memorize</p>
                         <ul className="mt-1 space-y-1 text-sm leading-relaxed">
                           {guide.examFocus.memorize.map((item, index) => (
                             <li key={`${index}-${item.slice(0, 20)}`}>+ {item}</li>
@@ -791,8 +908,8 @@ export function CourseReader({
                     ) : null}
                     {guide.examFocus.skim?.length ? (
                       <div className="mt-2">
-                        <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">Skim</p>
-                        <ul className="mt-1 space-y-1 text-sm leading-relaxed text-ink-soft">
+                        <p className="text-xs font-bold uppercase tracking-wider text-white/60">Skim</p>
+                        <ul className="mt-1 space-y-1 text-sm leading-relaxed text-white/60">
                           {guide.examFocus.skim.map((item, index) => (
                             <li key={`${index}-${item.slice(0, 20)}`}>– {item}</li>
                           ))}
@@ -800,7 +917,7 @@ export function CourseReader({
                       </div>
                     ) : null}
                     {guide.examFocus.why ? (
-                      <p className="mt-2 text-xs leading-relaxed text-ink-soft">{guide.examFocus.why}</p>
+                      <p className="mt-2 text-xs leading-relaxed text-white/60">{guide.examFocus.why}</p>
                     ) : null}
                   </div>
                 ) : null}
@@ -808,9 +925,76 @@ export function CourseReader({
                 {(!guide?.keyTakeaways || guide.keyTakeaways.length === 0) && pageText ? (
                   <div>
                     <p className="mini-label">Page text excerpt</p>
-                    <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-[0.3rem] border border-ink/20 bg-canvas p-3 text-xs leading-relaxed">
+                    <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-[0.3rem] border border-white/10/20 bg-black/50 p-3 text-xs leading-relaxed">
                       {pageText.slice(0, 1800)}
                     </p>
+                  </div>
+                ) : null}
+
+                {detectedTracks && detectedTracks.length > 0 ? (
+                  <div className="rounded-[0.35rem] border-2 border-white/10 bg-[var(--accent)] p-3 text-[var(--brand-primary-text)]">
+                    <p className="mini-label flex items-center gap-1.5 text-[var(--brand-primary-text)]">
+                      <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                      Listening tracks on this page
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {detectedTracks.map((t, idx) => (
+                        <button
+                          key={`${t.track}-${idx}`}
+                          type="button"
+                          className={`btn btn-sm ${trackPlaying === t.track ? "btn-primary" : "btn-secondary"}`}
+                          onClick={() => {
+                            void playTrack(t.track);
+                          }}
+                        >
+                          🎧 TRACK {t.track}
+                        </button>
+                      ))}
+                    </div>
+                    {trackPlaying && (trackAudioUrl || trackBadge) ? (
+                      <div className="mt-3 space-y-2 rounded-[0.25rem] border border-white/10/20 bg-white/5 backdrop-blur-lg p-2">
+                        {trackBadge ? (
+                          <span className="tag text-xs">{trackBadge}</span>
+                        ) : null}
+                        {trackError ? (
+                          <p className="text-xs text-red-400">{trackError}</p>
+                        ) : trackAudioUrl ? (
+                          <audio
+                            key={trackAudioUrl}
+                            controls
+                            autoPlay
+                            preload="auto"
+                            src={trackAudioUrl}
+                            className="w-full"
+                            onEnded={() => {
+                              if (trackObjectUrlRef.current) {
+                                URL.revokeObjectURL(trackObjectUrlRef.current);
+                                trackObjectUrlRef.current = null;
+                              }
+                              setTrackPlaying(null);
+                            }}
+                          >
+                            Your browser cannot play this audio track.
+                          </audio>
+                        ) : (
+                          <p className="text-xs text-white/60">Loading audio…</p>
+                        )}
+                        {trackTranscript ? (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => setTrackTranscriptOpen((v) => !v)}
+                          >
+                            {trackTranscriptOpen ? "Hide transcript" : "Show transcript"}
+                          </button>
+                        ) : null}
+                        {trackTranscriptOpen && trackTranscript ? (
+                          <p className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap rounded-[0.25rem] border border-white/10/20 bg-black/50 p-2 text-xs leading-relaxed">
+                            {trackTranscript}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
 
@@ -852,16 +1036,16 @@ export function CourseReader({
                       Explain grammar
                     </button>
                   </div>
-                  <p className="mt-1.5 text-[0.7rem] text-ink-soft">
+                  <p className="mt-1.5 text-[0.7rem] text-white/60">
                     Dialogue playback uses your selected {voiceGender === "male" ? "male" : "female"} {bookLanguageName} voice.
                   </p>
                 </div>
 
                 {activePanel === "quiz" ? (
-                  <div className="rounded-[0.35rem] border-2 border-ink bg-surface p-3" role="region" aria-label="Page quiz">
+                  <div className="rounded-[0.35rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-3" role="region" aria-label="Page quiz">
                     <p className="font-display text-sm uppercase">Quiz: page {page}</p>
                     {quiz.length === 0 ? (
-                      <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+                      <p className="mt-2 text-xs leading-relaxed text-white/60">
                         The coach did not return quiz questions for this page. Try Retry this page.
                       </p>
                     ) : (
@@ -880,12 +1064,12 @@ export function CourseReader({
                                   const isChosen = selected === optionIndex;
                                   const isRight = optionIndex === question.answerIndex;
                                   const classes = !answered
-                                    ? "border-ink/25 bg-canvas hover:bg-[var(--brand-primary)]"
+                                    ? "border-white/10/25 bg-black/50 hover:bg-[var(--accent)] hover:text-[var(--brand-primary-text)]"
                                     : isRight
-                                      ? "border-mint-deep bg-mint"
+                                      ? "border-green-500 bg-white/5"
                                       : isChosen
-                                        ? "border-coral-deep bg-coral/15"
-                                        : "border-ink/15 bg-canvas opacity-70";
+                                        ? "border-red-500 bg-[#DC2626]/15"
+                                        : "border-white/10/15 bg-black/50 opacity-70";
                                   return (
                                     <button
                                       key={`${optionIndex}-${option.slice(0, 20)}`}
@@ -906,7 +1090,7 @@ export function CourseReader({
                                 })}
                               </div>
                               {answered ? (
-                                <p className={`mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed ${correct ? "text-mint-deep" : "text-coral-deep"}`}>
+                                <p className={`mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed ${correct ? "text-emerald-400" : "text-red-400"}`}>
                                   {correct ? (
                                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                   ) : (
@@ -929,7 +1113,7 @@ export function CourseReader({
                 ) : null}
 
                 {activePanel === "dialogue" ? (
-                  <div className="rounded-[0.35rem] border-2 border-ink bg-surface p-3" role="region" aria-label="Dialogue practice">
+                  <div className="rounded-[0.35rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-3" role="region" aria-label="Dialogue practice">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-display text-sm uppercase">Practice this dialogue aloud</p>
                       <div className="flex items-center gap-1.5">
@@ -954,12 +1138,12 @@ export function CourseReader({
                         ) : null}
                       </div>
                     </div>
-                    <p className="mt-1 text-[0.7rem] text-ink-soft">
+                    <p className="mt-1 text-[0.7rem] text-white/60">
                       <Volume2 className="mr-1 inline h-3 w-3" aria-hidden="true" />
                       {bookLanguageName} voice: {voiceGender === "male" ? "Male" : "Female"}
                     </p>
                     {speechError ? (
-                      <p className="mt-2 text-xs font-medium text-coral-deep" role="status">
+                      <p className="mt-2 text-xs font-medium text-red-400" role="status">
                         {speechError}
                       </p>
                     ) : null}
@@ -970,7 +1154,7 @@ export function CourseReader({
                             <span className="tag mr-1.5">{line.speaker}</span>
                             <span className="font-semibold">{line.line}</span>
                             {line.translation ? (
-                              <span className="block pl-1 text-xs text-ink-soft">{line.translation}</span>
+                              <span className="block pl-1 text-xs text-white/60">{line.translation}</span>
                             ) : null}
                           </li>
                         ))}
@@ -980,12 +1164,12 @@ export function CourseReader({
                         {phraseLines.map((item, index) => (
                           <li key={`${index}-${item.german.slice(0, 20)}`}>
                             <span className="font-semibold">{item.german}</span>
-                            <span className="block text-xs text-ink-soft">{item.english}</span>
+                            <span className="block text-xs text-white/60">{item.english}</span>
                           </li>
                         ))}
                       </ul>
                     ) : (
-                      <p className="mt-3 text-xs text-ink-soft">No dialogue was found on this page.</p>
+                      <p className="mt-3 text-xs text-white/60">No dialogue was found on this page.</p>
                     )}
                     {dialogueLines.length > 0 ? (
                       <ShadowingStudio text={dialogueLines.map((line) => line.line).join(" ")} language={bookLanguage} />
@@ -994,12 +1178,12 @@ export function CourseReader({
                 ) : null}
 
                 {activePanel === "grammar" ? (
-                  <div className="rounded-[0.35rem] border-2 border-ink bg-surface p-3" role="region" aria-label="Grammar explanation">
+                  <div className="rounded-[0.35rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-3" role="region" aria-label="Grammar explanation">
                     <p className="font-display text-sm uppercase">Grammar explained</p>
                     {guide?.grammarExplanation ? (
                       <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">{guide.grammarExplanation}</p>
                     ) : (
-                      <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+                      <p className="mt-2 text-xs leading-relaxed text-white/60">
                         No grammar rule was found on this page. Try another page or Retry.
                       </p>
                     )}
@@ -1012,7 +1196,7 @@ export function CourseReader({
                     ) : null}
                     {guide?.phrases && guide.phrases.length > 0 ? (
                       <div className="mt-2">
-                        <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">Examples from this page</p>
+                        <p className="text-xs font-bold uppercase tracking-wider text-white/60">Examples from this page</p>
                         <ul className="mt-1 space-y-1 text-xs leading-relaxed">
                           {guide.phrases.slice(0, 3).map((item, index) => (
                             <li key={`${index}-${item.german.slice(0, 20)}`}>
@@ -1026,7 +1210,7 @@ export function CourseReader({
                 ) : null}
 
                 {needsOcr && !pageText ? (
-                  <div className="rounded-[0.35rem] border-[1.5px] border-dashed border-ink bg-canvas p-3 text-xs leading-relaxed">
+                  <div className="rounded-[0.35rem] border-[1.5px] border-dashed border-white/10 bg-black/50 p-3 text-xs leading-relaxed">
                     This page is a scanned image and could not be read yet. The PDF is still shown on the left.
                     <button
                       type="button"

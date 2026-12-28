@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   const cookieStore = await cookies();
   setSessionCookieInStore(cookieStore, token);
 
-  const targetLanguage = String(row.target_language ?? "de");
+  const targetLanguage = String(row.target_language ?? "");
   const cefrLevel = String(row.cefr_level ?? "A2");
   await touchProgress(userId, targetLanguage, cefrLevel);
 

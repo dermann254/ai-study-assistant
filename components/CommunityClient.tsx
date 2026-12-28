@@ -105,45 +105,6 @@ const ICEBREAKERS: Record<string, { target: string; english: string }> = {
 };
 
 // Starter seed messages per language — answers to the Daily Icebreaker
-const STARTER_MESSAGES: Record<string, { name: string; body: string }[]> = {
-  de: [
-    { name: "Anna (B1)", body: "Das Beste diese Woche war, dass ich endlich mein B1-Zertifikat bestanden habe! 🎉" },
-    { name: "Marco (A2)", body: "Ich habe diese Woche einen tollen Film auf Deutsch gesehen. Das hat mich sehr glücklich gemacht!" },
-    { name: "Sophie (B2)", body: "Mir ist diese Woche gelungen, einen ganzen Dialog mit meinem Nachbarn auf Deutsch zu führen." },
-  ],
-  fr: [
-    { name: "Camille (B1)", body: "Ce qui m'a rendu heureux cette semaine, c'est d'avoir réussi mon examen de français ! 🎉" },
-    { name: "Thomas (A2)", body: "J'ai passé une très bonne semaine car j'ai pu parler avec un natif en ligne." },
-    { name: "Léa (B2)", body: "Le meilleur moment de ma semaine a été de découvrir un excellent film français." },
-  ],
-  es: [
-    { name: "Lucía (B1)", body: "¡Lo mejor de esta semana fue que aprobé mi examen DELE B1! 🎉" },
-    { name: "Carlos (A2)", body: "Esta semana me sentí muy feliz porque practiqué español con un amigo nativo." },
-    { name: "María (B2)", body: "Lo mejor que me pasó esta semana fue terminar mi libro en español." },
-  ],
-  it: [
-    { name: "Giulia (B1)", body: "La cosa più bella questa settimana è stata superare l'esame CILS B1! 🎉" },
-    { name: "Marco (A2)", body: "Questa settimana sono stato felice perché ho fatto una bella conversazione in italiano." },
-    { name: "Chiara (B2)", body: "La cosa migliore della settimana è stata scoprire una nuova ricetta italiana." },
-  ],
-  pt: [
-    { name: "Beatriz (B1)", body: "O melhor desta semana foi passar no exame CAPLE B1! 🎉" },
-    { name: "João (A2)", body: "Fiquei feliz esta semana porque consegui conversar em português com um amigo." },
-    { name: "Sofia (B2)", body: "A melhor coisa que me aconteceu esta semana foi terminar um livro em português." },
-  ],
-  ja: [
-    { name: "Yuki (N3)", body: "今週一番嬉しかったことは、JLPT N3の勉強が順調に進んだことです！🎉" },
-    { name: "Kenji (N4)", body: "今週はネイティブスピーカーと話せたのでとても嬉しかったです。" },
-    { name: "Sakura (N2)", body: "今週一番嬉しかったことは、新しい日本語の本を読み終えたことです。" },
-  ],
-  ar: [
-    { name: "Fatima (B1)", body: "أفضل شيء حدث لي هذا الأسبوع هو اجتيازي امتحان ALPT B1! 🎉" },
-    { name: "Ahmed (A2)", body: "شعرت بالسعادة هذا الأسبوع لأنني تمكنت من التحدث بالعربية مع صديق." },
-    { name: "Nour (B2)", body: "أفضل ما حدث لي هذا الأسبوع هو الانتهاء من قراءة كتاب باللغة العربية." },
-  ],
-};
-
-// Curated starter decks per language
 const STARTER_DECKS: Record<string, { title: string; cards: DeckCard[] }[]> = {
   de: [
     { title: "B1 Exam Connectors", cards: [
@@ -272,7 +233,6 @@ export function CommunityClient() {
   const langName = LANGUAGE_NAMES[langCode] ?? ref.name;
   const room = `${ref.code}-${language.level}`.toLowerCase();
   const icebreaker = ICEBREAKERS[langCode] ?? ICEBREAKERS.de;
-  const starters = STARTER_MESSAGES[langCode] ?? STARTER_MESSAGES.de;
   const bots = BOT_LEARNERS[langCode] ?? BOT_LEARNERS.de;
   const starterDecks = STARTER_DECKS[langCode] ?? STARTER_DECKS.de;
 
@@ -332,7 +292,7 @@ export function CommunityClient() {
       const json = await quizRes.json();
       setQuiz({ session: json?.session ?? null, cards: Array.isArray(json?.cards) ? json.cards : [], leaderboard: Array.isArray(json?.leaderboard) ? json.leaderboard : [] });
     }
-  }, [room, ref, language]);
+  }, [room, ref.code, language.level]);
 
   useEffect(() => {
     void load();
@@ -353,22 +313,7 @@ export function CommunityClient() {
     return () => clearInterval(timer);
   }, [quiz.session]);
 
-  // Seed starter messages with deterministic IDs — prevents duplicates on Strict Mode remount
-  // IDs are seed-${langCode}-1 and seed-${langCode}-2; API checks before inserting
-  useEffect(() => {
-    if (messages.length > 0) return;
-    const seed = async () => {
-      for (let i = 1; i <= 2; i++) {
-        await fetch("/api/community/messages", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ room, body: starters[i - 1]?.body, targetLanguage: ref.code, cefrLevel: language.level, guestName: starters[i - 1]?.name, id: `seed-${ref.code}-${i}` }),
-        });
-      }
-      await load();
-    };
-    void seed();
-  }, [messages.length, starters, room, ref.code, language.level, load]);
+  // Room reads never create public messages. Posting requires an explicit send.
 
   // Guest name management
   const [guestName, setGuestName] = useState<string>("Guest Learner");
@@ -592,7 +537,7 @@ export function CommunityClient() {
         <h1 className="font-display text-2xl uppercase">Community</h1>
         <button
           type="button"
-          className="tag bg-ink text-[var(--brand-primary)] cursor-pointer hover:opacity-80"
+          className="tag bg-white/5 backdrop-blur-lg text-[var(--accent-text)] cursor-pointer hover:opacity-80"
           onClick={() => {
             const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
             const idx = levels.indexOf(language.level);
@@ -603,44 +548,44 @@ export function CommunityClient() {
         >
           #{room}
         </button>
-        <span className="text-xs text-ink-soft">{langName} · {language.level}</span>
+        <span className="text-xs text-white/60">{langName} · {language.level}</span>
       </div>
 
       {/* Daily Icebreaker */}
-      <div className="mb-4 card p-3 bg-[var(--brand-primary)]/10">
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft mb-1">Daily Icebreaker</p>
+      <div className="mb-4 card p-3 bg-[var(--accent)]/10">
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-white/60 mb-1">Daily Icebreaker</p>
         <p className="text-sm font-bold">{icebreaker.target}</p>
-        <p className="text-xs text-ink-soft">{icebreaker.english}</p>
+        <p className="text-xs text-white/60">{icebreaker.english}</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
         <section className="lg:col-span-8">
           <div className="card flex h-[60vh] flex-col">
             <div className="flex-1 space-y-3 overflow-auto p-4">
-              {messages.length === 0 ? <p className="text-sm text-ink-soft">No messages yet. Say hello!</p> : null}
+              {messages.length === 0 ? <p className="text-sm text-white/60">No messages yet. Say hello!</p> : null}
               {messages.map((message) => (
-                <div key={message.id} className="rounded-xl border-2 border-ink bg-canvas p-3">
+                <div key={message.id} className="rounded-xl border-2 border-white/10 bg-black/50 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-bold">{message.displayName}</p>
-                    <button type="button" className="text-xs text-cobalt" onClick={() => translateMessage(message.body)}>
+                    <button type="button" className="text-xs text-[var(--accent-text)]" onClick={() => translateMessage(message.body)}>
                       Translate
                     </button>
                   </div>
                   <p className="mt-1 text-sm">{message.body}</p>
-                  <p className="mt-1 text-[0.65rem] text-ink-soft">{new Date(message.createdAt).toLocaleTimeString()}</p>
+                  <p className="mt-1 text-[0.65rem] text-white/60">{new Date(message.createdAt).toLocaleTimeString()}</p>
                 </div>
               ))}
               <div ref={messagesEndRef} />
             </div>
-            {translation ? <p className="border-t-2 border-ink bg-surface p-2 text-xs text-ink-soft">Translation: {translation}</p> : null}
-            {checkResult ? <p className="border-t-2 border-ink bg-[var(--brand-primary)] p-2 text-xs text-[var(--brand-primary-text)]">{checkResult}</p> : null}
+            {translation ? <p className="border-t-2 border-white/10 bg-white/5 backdrop-blur-lg p-2 text-xs text-white/60">Translation: {translation}</p> : null}
+            {checkResult ? <p className="border-t-2 border-white/10 bg-[var(--accent)] p-2 text-xs text-[var(--brand-primary-text)]">{checkResult}</p> : null}
             {nativeFix ? (
-              <p className="border-t-2 border-ink bg-[var(--brand-primary)] p-2 text-xs text-[var(--brand-primary-text)]">
+              <p className="border-t-2 border-white/10 bg-[var(--accent)] p-2 text-xs text-[var(--brand-primary-text)]">
                 <strong>Native Fix:</strong> {nativeFix}
-                {checkCorrect && <span className="text-ink-soft">(correct!)</span>}
+                {checkCorrect && <span className="text-white/60">(correct!)</span>}
               </p>
             ) : null}
-            <div className="border-t-2 border-ink p-3">
+            <div className="border-t-2 border-white/10 p-3">
               <textarea
                 className="input min-h-[80px] w-full"
                 value={text}
@@ -667,7 +612,7 @@ export function CommunityClient() {
                 </button>
               </div>
               {sendError ? (
-                <p className="mt-2 text-xs text-coral-deep font-medium" role="alert">{sendError}</p>
+                <p className="mt-2 text-xs text-red-400 font-medium" role="alert">{sendError}</p>
               ) : null}
             </div>
           </div>
@@ -676,13 +621,13 @@ export function CommunityClient() {
           <div className="card p-4">
             <h2 className="font-display text-base uppercase flex items-center gap-2"><Users className="h-4 w-4" /> Active Learners</h2>
             <ul className="mt-3 space-y-2">
-              {allLearners.length === 0 ? <li className="text-xs text-ink-soft">No learners yet.</li> : null}
+              {allLearners.length === 0 ? <li className="text-xs text-white/60">No learners yet.</li> : null}
               {allLearners.map((learner) => (
-                <li key={learner.id} className="rounded-xl border-2 border-ink bg-canvas p-2 text-xs flex items-start gap-2">
+                <li key={learner.id} className="rounded-xl border-2 border-white/10 bg-black/50 p-2 text-xs flex items-start gap-2">
                   <span className={`inline-block w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${learner.isOnline ? "bg-emerald-500 shadow-[0_0_8px_#10b981] animate-pulse" : "bg-red-500 shadow-[0_0_6px_#ef4444]"}`} />
                   <div>
-                    <p className="font-bold">{learner.displayName} {learner.isBot ? <span className="text-ink-soft">· AI Tutor</span> : null}</p>
-                    <p className="text-ink-soft">{learner.targetLanguage} · {learner.cefrLevel}</p>
+                    <p className="font-bold">{learner.displayName} {learner.isBot ? <span className="text-white/60">· AI Tutor</span> : null}</p>
+                    <p className="text-white/60">{learner.targetLanguage} · {learner.cefrLevel}</p>
                   </div>
                 </li>
               ))}
@@ -692,11 +637,11 @@ export function CommunityClient() {
           <div className="card p-4">
             <h2 className="font-display text-base uppercase flex items-center gap-2"><BookOpen className="h-4 w-4" /> Shared Decks</h2>
             <ul className="mt-3 space-y-2">
-              {allDecks.length === 0 ? <li className="text-xs text-ink-soft">No shared decks yet.</li> : null}
+              {allDecks.length === 0 ? <li className="text-xs text-white/60">No shared decks yet.</li> : null}
               {allDecks.map((deck) => (
-                <li key={deck.id} className="rounded-xl border-2 border-ink bg-canvas p-2 text-xs">
+                <li key={deck.id} className="rounded-xl border-2 border-white/10 bg-black/50 p-2 text-xs">
                   <p className="font-bold">{deck.title}</p>
-                  <p className="text-ink-soft">{deck.ownerName} · {deck.cards.length} cards</p>
+                  <p className="text-white/60">{deck.ownerName} · {deck.cards.length} cards</p>
                   <button type="button" className="btn btn-secondary btn-sm mt-1" onClick={() => startSoloQuiz(deck)}>
                     <Play className="h-4 w-4" /> Study Deck
                   </button>
@@ -711,11 +656,11 @@ export function CommunityClient() {
                   <input className="input !rounded-[0.3rem] !py-2 text-sm" placeholder="Back" value={cardBack} onChange={(e) => setCardBack(e.target.value)} />
                   <button type="button" className="btn btn-secondary btn-sm" onClick={addCard}><Plus className="h-4 w-4" /></button>
                 </div>
-                {newCards.length > 0 ? <p className="text-xs text-ink-soft">{newCards.length} cards ready</p> : null}
+                {newCards.length > 0 ? <p className="text-xs text-white/60">{newCards.length} cards ready</p> : null}
                 <button type="button" className="btn btn-primary btn-sm w-full" onClick={createDeck} disabled={!deckTitle.trim() || newCards.length === 0}>Share Deck</button>
               </div>
             ) : (
-              <p className="mt-3 text-xs text-ink-soft">Sign in to share a deck.</p>
+              <p className="mt-3 text-xs text-white/60">Sign in to share a deck.</p>
             )}
           </div>
 
@@ -723,7 +668,7 @@ export function CommunityClient() {
             <h2 className="font-display text-base uppercase flex items-center gap-2"><Sparkles className="h-4 w-4" /> 5-Minute Group Quiz</h2>
             {!soloQuiz && !quiz.session ? (
               <div className="mt-3 space-y-2">
-                <p className="text-xs text-ink-soft">Pick a deck and race against peers.</p>
+                <p className="text-xs text-white/60">Pick a deck and race against peers.</p>
                 <select className="input !rounded-[0.3rem] !py-2 text-sm" value={selectedDeck} onChange={(e) => setSelectedDeck(e.target.value)}>
                   <option value="">Choose a deck</option>
                   {allDecks.map((deck) => <option key={deck.id} value={deck.id}>{deck.title}</option>)}
@@ -739,7 +684,7 @@ export function CommunityClient() {
                     <Play className="h-4 w-4" /> Solo
                   </button>
                 </div>
-                {!auth.user ? <p className="text-xs text-ink-soft">Sign in for live quiz. Solo mode works for guests.</p> : null}
+                {!auth.user ? <p className="text-xs text-white/60">Sign in for live quiz. Solo mode works for guests.</p> : null}
               </div>
             ) : soloQuiz ? (
               <div className="mt-3 space-y-2">
@@ -749,12 +694,12 @@ export function CommunityClient() {
                     <p className="text-sm font-bold">{soloCards[soloIndex]?.front}</p>
                     <input className="input !rounded-[0.3rem] !py-2 text-sm" value={soloAnswer} onChange={(e) => setSoloAnswer(e.target.value)} placeholder="Your answer" />
                     <button type="button" className="btn btn-primary btn-sm w-full" onClick={submitSoloAnswer} disabled={!soloAnswer.trim()}>Submit</button>
-                    {soloResult ? <p className="text-xs text-ink-soft">{soloResult}</p> : null}
+                    {soloResult ? <p className="text-xs text-white/60">{soloResult}</p> : null}
                   </>
                 ) : (
                   <>
                     <p className="text-sm font-bold">Quiz Complete!</p>
-                    <p className="text-xs text-ink-soft">Score: {soloScore.correct}/{soloCards.length}</p>
+                    <p className="text-xs text-white/60">Score: {soloScore.correct}/{soloCards.length}</p>
                     <button type="button" className="btn btn-secondary btn-sm w-full" onClick={() => setSoloQuiz(false)}>Back</button>
                   </>
                 )}
@@ -762,7 +707,7 @@ export function CommunityClient() {
             ) : quiz.session ? (
               <div className="mt-3 space-y-2">
                 <p className="text-xs font-bold">{quiz.session.deckTitle} · {quizActive ? "Active" : "Ended"}</p>
-                <p className="text-xs text-ink-soft">Ends {new Date(quiz.session.endsAt).toLocaleTimeString()}</p>
+                <p className="text-xs text-white/60">Ends {new Date(quiz.session.endsAt).toLocaleTimeString()}</p>
                 {quizActive && quiz.cards.length > 0 ? (
                   <div className="space-y-2">
                     <p className="text-sm font-bold">{quiz.cards[currentCard]?.front}</p>
@@ -773,7 +718,7 @@ export function CommunityClient() {
                 <div>
                   <p className="mt-2 text-xs font-bold">Leaderboard</p>
                   <ul className="mt-1 space-y-1">
-                    {quiz.leaderboard.length === 0 ? <li className="text-xs text-ink-soft">No answers yet.</li> : null}
+                    {quiz.leaderboard.length === 0 ? <li className="text-xs text-white/60">No answers yet.</li> : null}
                     {quiz.leaderboard.map((entry) => (
                       <li key={entry.userId} className="text-xs">{entry.displayName}: {entry.correct}/{entry.answered}</li>
                     ))}
@@ -781,7 +726,7 @@ export function CommunityClient() {
                 </div>
               </div>
             ) : null}
-            {quizMessage ? <p className="mt-2 text-xs text-ink-soft">{quizMessage}</p> : null}
+            {quizMessage ? <p className="mt-2 text-xs text-white/60">{quizMessage}</p> : null}
           </div>
         </aside>
       </div>

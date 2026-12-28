@@ -178,20 +178,20 @@ export default function BookExamPage() {
       <SiteHeader />
       <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
         {/* Hero */}
-        <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-ink p-5 text-surface shadow-hard sm:p-8 lg:p-12">
-          <div className="inline-flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--brand-primary)]">
+        <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-[var(--border-panel)] p-5 text-[var(--text-secondary)] shadow-hard sm:p-8 lg:p-12">
+          <div className="inline-flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--accent-text)]">
             <span className="h-1.5 w-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
             Book Official Exam
           </div>
           <h1 className="mt-4 max-w-4xl font-display text-3xl uppercase leading-[0.95] tracking-tight sm:text-5xl">
-            {targetConfig.name} <span className="text-[var(--brand-primary)]">Official Exam Booking</span>.
+            {targetConfig.name} <span className="text-[var(--accent-text)]">Official Exam Booking</span>.
           </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-surface/80">
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-white/60">
             Find accredited exam bodies, test centers, and book your official language exam. Sync your exam date to your roadmap for countdown tracking.
           </p>
 
           <div className="mt-6">
-            <p className="flex items-center gap-1.5 text-[0.66rem] font-bold uppercase tracking-[0.14em] text-[var(--brand-primary)]">
+            <p className="flex items-center gap-1.5 text-[0.66rem] font-bold uppercase tracking-[0.14em] text-[var(--accent-text)]">
               <Globe className="h-3.5 w-3.5" aria-hidden="true" /> Target language
             </p>
             <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Target language">
@@ -206,7 +206,7 @@ export default function BookExamPage() {
                     className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-[0.25rem] border-2 px-2.5 py-1.5 text-xs font-bold transition-colors ${
                       active
                         ? "border-[var(--brand-border)] bg-[var(--brand-primary)] text-[var(--brand-primary-text)]"
-                        : "border-surface/40 bg-ink/30 text-surface hover:border-[var(--brand-border)] hover:text-[var(--brand-primary)]"
+                        : "border-white/40 bg-white/30 text-[var(--text-secondary)] hover:border-[var(--brand-border)] hover:text-[var(--accent-text)]"
                     }`}
                   >
                     <span aria-hidden="true">{getLanguageFlag(item.code)}</span>
@@ -219,12 +219,12 @@ export default function BookExamPage() {
         </section>
 
         {/* Step 1: Choose Exam Body & Format */}
-        <section className="mt-8 card rounded-[0.5rem] p-5 text-ink sm:p-6">
+        <section className="mt-8 card rounded-[0.5rem] p-5 text-[var(--text-primary)] sm:p-6">
           <div className="flex items-center gap-3">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink bg-[var(--brand-primary)] text-sm font-bold text-[var(--brand-primary-text)]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--border-panel)] bg-[var(--brand-primary)] text-sm font-bold text-[var(--brand-primary-text)]">
               1
             </span>
-            <h2 className="font-display text-xl uppercase leading-none tracking-tight text-ink">
+            <h2 className="font-display text-xl uppercase leading-none tracking-tight text-[var(--text-primary)]">
               Choose Exam Body & Format
             </h2>
           </div>
@@ -244,28 +244,28 @@ export default function BookExamPage() {
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <Shield className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
-                  <h3 className="font-display text-lg uppercase leading-none tracking-tight text-ink">{body.name}</h3>
+                  <Shield className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                  <h3 className="font-display text-lg uppercase leading-none tracking-tight text-[var(--text-primary)]">{body.name}</h3>
                 </div>
-                <p className="text-xs text-ink-soft">{body.description}</p>
+                <p className="text-xs text-[var(--text-secondary)]">{body.description}</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {body.levels.map((level) => (
-                    <span key={level} className="rounded-[0.2rem] border border-ink/30 bg-canvas px-1.5 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.08em] text-ink-soft">
+                    <span key={level} className="rounded-[0.2rem] border border-white/30 bg-[var(--bg-base)] px-1.5 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
                       {level}
                     </span>
                   ))}
                 </div>
-                <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-ink-soft">
+                <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-[var(--text-secondary)]">
                   <div>
-                    <span className="font-bold text-ink">Fee:</span> {body.typicalFee}
+                    <span className="font-bold text-[var(--text-primary)]">Fee:</span> {body.typicalFee}
                   </div>
                   <div>
-                    <span className="font-bold text-ink">Results:</span> {body.resultTurnaround}
+                    <span className="font-bold text-[var(--text-primary)]">Results:</span> {body.resultTurnaround}
                   </div>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {body.recognition.map((tag) => (
-                    <span key={tag} className="rounded-[0.2rem] border border-[var(--brand-border)]/50 bg-[var(--brand-primary)]/20 px-1.5 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.08em] text-ink">
+                    <span key={tag} className="rounded-[0.2rem] border border-[var(--brand-border)]/50 bg-[var(--brand-accent-soft)] px-1.5 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.08em] text-[var(--brand-soft-text)]">
                       {tag}
                     </span>
                   ))}
@@ -277,14 +277,14 @@ export default function BookExamPage() {
           {selectedBody && (
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft" htmlFor="level-select">
+                <label className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]" htmlFor="level-select">
                   Level
                 </label>
                 <select
                   id="level-select"
                   value={selectedLevel}
                   onChange={(e) => setSelectedLevel(e.target.value)}
-                  className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-4 py-3 text-sm font-bold text-ink"
+                  className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-white/50 bg-transparent px-4 py-3 text-sm font-bold text-[var(--text-primary)]"
                 >
                   {selectedBody.levels.map((level) => (
                     <option key={level} value={level}>
@@ -294,14 +294,14 @@ export default function BookExamPage() {
                 </select>
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft" htmlFor="booking-type">
+                <label className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]" htmlFor="booking-type">
                   Booking Type
                 </label>
                 <select
                   id="booking-type"
                   value={bookingType}
                   onChange={(e) => setBookingType(e.target.value)}
-                  className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-4 py-3 text-sm font-bold text-ink"
+                  className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-white/50 bg-transparent px-4 py-3 text-sm font-bold text-[var(--text-primary)]"
                 >
                   {selectedBody.moduleOptions.map((opt) => (
                     <option key={opt} value={opt}>
@@ -316,23 +316,23 @@ export default function BookExamPage() {
 
         {/* Step 2: Find Test Center & Exam Session Date */}
         {step >= 2 && selectedBody && (
-          <section className="mt-8 card rounded-[0.5rem] p-5 text-ink sm:p-6">
+          <section className="mt-8 card rounded-[0.5rem] p-5 text-[var(--text-primary)] sm:p-6">
             <div className="flex items-center gap-3">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink bg-[var(--brand-primary)] text-sm font-bold text-[var(--brand-primary-text)]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--border-panel)] bg-[var(--brand-primary)] text-sm font-bold text-[var(--brand-primary-text)]">
                 2
               </span>
-              <h2 className="font-display text-xl uppercase leading-none tracking-tight text-ink">
+              <h2 className="font-display text-xl uppercase leading-none tracking-tight text-[var(--text-primary)]">
                 Find Test Center & Exam Session Date
               </h2>
             </div>
 
-            <p className="mt-3 text-xs font-bold text-coral-deep">
+            <p className="mt-3 text-xs font-bold text-red-400">
               Book 4–6 weeks before exam date as seats fill fast.
             </p>
 
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft" htmlFor="preferred-date">
+                <label className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]" htmlFor="preferred-date">
                   Preferred Exam Month / Date
                 </label>
                 <input
@@ -340,16 +340,16 @@ export default function BookExamPage() {
                   type="date"
                   value={preferredDate}
                   onChange={(e) => setPreferredDate(e.target.value)}
-                  className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-4 py-3 text-sm font-bold text-ink"
+                  className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-white/50 bg-transparent px-4 py-3 text-sm font-bold text-[var(--text-primary)]"
                 />
               </div>
             </div>
 
             {/* Live Official Exam Dates */}
             {selectedBody && selectedCenter && (
-              <div className="mt-6 rounded-[0.25rem] border-2 border-ink bg-canvas p-4">
+              <div className="mt-6 rounded-[0.25rem] border-2 border-[var(--border-panel)] bg-[var(--bg-base)] p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-lg uppercase leading-none tracking-tight text-ink">
+                  <h3 className="font-display text-lg uppercase leading-none tracking-tight text-[var(--text-primary)]">
                     Live Official Exam Dates
                   </h3>
                   <button
@@ -364,11 +364,11 @@ export default function BookExamPage() {
 
                 {liveLoading && (
                   <div className="mt-4 space-y-2">
-                    <p className="text-sm text-ink-soft animate-pulse">
+                    <p className="text-sm text-[var(--text-secondary)] animate-pulse">
                       Checking official {selectedBody.name} schedule for {selectedCenter.city}...
                     </p>
-                    <div className="h-16 rounded bg-ink/10 animate-pulse" />
-                    <div className="h-16 rounded bg-ink/10 animate-pulse" />
+                    <div className="h-16 rounded bg-white/10 animate-pulse" />
+                    <div className="h-16 rounded bg-white/10 animate-pulse" />
                   </div>
                 )}
 
@@ -380,29 +380,29 @@ export default function BookExamPage() {
                         className="card flex flex-col gap-2 p-3"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-sm text-ink">{session.examDate}</span>
+                          <span className="font-bold text-sm text-[var(--text-primary)]">{session.examDate}</span>
                           <span
                             className={`rounded-[0.2rem] px-1.5 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.08em] ${
                               session.availability === "Open"
-                                ? "bg-mint-deep/20 text-mint-deep"
+                                ? "bg-emerald-600/20 text-emerald-400"
                                 : session.availability === "Limited"
-                                  ? "bg-coral-deep/20 text-coral-deep"
-                                  : "bg-ink/10 text-ink-soft"
+                                  ? "bg-red-600/20 text-red-400"
+                                  : "bg-white/10 text-[var(--text-secondary)]"
                             }`}
                           >
                             {session.availability}
                           </span>
                         </div>
                         {session.registrationPeriod && (
-                          <p className="text-xs text-ink-soft">
+                          <p className="text-xs text-[var(--text-secondary)]">
                             Registration: {session.registrationPeriod}
                           </p>
                         )}
                         {session.fee && (
-                          <p className="text-xs text-ink-soft">Fee: {session.fee}</p>
+                          <p className="text-xs text-[var(--text-secondary)]">Fee: {session.fee}</p>
                         )}
                         {session.format && (
-                          <p className="text-xs text-ink-soft">Format: {session.format}</p>
+                          <p className="text-xs text-[var(--text-secondary)]">Format: {session.format}</p>
                         )}
                         <button
                           type="button"
@@ -421,8 +421,8 @@ export default function BookExamPage() {
                 )}
 
                 {!liveLoading && liveSessions.length === 0 && liveFallbackNote && (
-                  <div className="mt-4 rounded-[0.25rem] border-2 border-ink bg-canvas p-3">
-                    <p className="text-sm text-ink-soft">{liveFallbackNote}</p>
+                  <div className="mt-4 rounded-[0.25rem] border-2 border-[var(--border-panel)] bg-[var(--bg-base)] p-3">
+                    <p className="text-sm text-[var(--text-secondary)]">{liveFallbackNote}</p>
                     {liveSourceUrl && (
                       <a
                         href={liveSourceUrl}
@@ -439,10 +439,10 @@ export default function BookExamPage() {
             )}
 
             <div className="mt-4">
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Accredited Test Centers</p>
+              <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">Accredited Test Centers</p>
               <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {availableCenters.length === 0 && (
-                  <p className="text-sm text-ink-soft">No test centers found for this exam body. Check the official portal for locations.</p>
+                  <p className="text-sm text-[var(--text-secondary)]">No test centers found for this exam body. Check the official portal for locations.</p>
                 )}
                 {availableCenters.map((center) => (
                   <button
@@ -458,10 +458,10 @@ export default function BookExamPage() {
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
-                      <h3 className="font-bold text-sm text-ink">{center.name}</h3>
+                      <MapPin className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                      <h3 className="font-bold text-sm text-[var(--text-primary)]">{center.name}</h3>
                     </div>
-                    <p className="text-xs text-ink-soft">
+                    <p className="text-xs text-[var(--text-secondary)]">
                       {center.city}, {center.country}
                     </p>
                   </button>
@@ -473,23 +473,23 @@ export default function BookExamPage() {
 
         {/* Step 3: Complete Booking */}
         {step >= 3 && selectedBody && (
-          <section className="mt-8 card rounded-[0.5rem] p-5 text-ink sm:p-6">
+          <section className="mt-8 card rounded-[0.5rem] p-5 text-[var(--text-primary)] sm:p-6">
             <div className="flex items-center gap-3">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink bg-[var(--brand-primary)] text-sm font-bold text-[var(--brand-primary-text)]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--border-panel)] bg-[var(--brand-primary)] text-sm font-bold text-[var(--brand-primary-text)]">
                 3
               </span>
-              <h2 className="font-display text-xl uppercase leading-none tracking-tight text-ink">
+              <h2 className="font-display text-xl uppercase leading-none tracking-tight text-[var(--text-primary)]">
                 Complete Booking
               </h2>
             </div>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
               {/* Option A: Official Direct Portal */}
-              <div className="rounded-[0.25rem] border-2 border-ink bg-canvas p-4">
-                <h3 className="font-display text-lg uppercase leading-none tracking-tight text-ink">
+              <div className="rounded-[0.25rem] border-2 border-[var(--border-panel)] bg-[var(--bg-base)] p-4">
+                <h3 className="font-display text-lg uppercase leading-none tracking-tight text-[var(--text-primary)]">
                   Option A — Book Directly on Official Portal
                 </h3>
-                <p className="mt-2 text-sm text-ink-soft">
+                <p className="mt-2 text-sm text-[var(--text-secondary)]">
                   Register on the official {selectedBody.name} website to book your exam seat.
                 </p>
                 <a
@@ -503,18 +503,18 @@ export default function BookExamPage() {
                 </a>
 
                 <div className="mt-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Required Documents Checklist</p>
-                  <ul className="mt-2 space-y-1 text-sm text-ink">
+                  <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">Required Documents Checklist</p>
+                  <ul className="mt-2 space-y-1 text-sm text-[var(--text-primary)]">
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-mint-deep" aria-hidden="true" />
+                      <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                       Valid Passport / ID
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-mint-deep" aria-hidden="true" />
+                      <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                       Passport photo
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-mint-deep" aria-hidden="true" />
+                      <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                       Payment confirmation
                     </li>
                   </ul>
@@ -522,11 +522,11 @@ export default function BookExamPage() {
               </div>
 
               {/* Option B: Save Exam Seat & Sync Countdown */}
-              <div className="rounded-[0.25rem] border-2 border-ink bg-canvas p-4">
-                <h3 className="font-display text-lg uppercase leading-none tracking-tight text-ink">
+              <div className="rounded-[0.25rem] border-2 border-[var(--border-panel)] bg-[var(--bg-base)] p-4">
+                <h3 className="font-display text-lg uppercase leading-none tracking-tight text-[var(--text-primary)]">
                   Option B — Save Exam Seat & Sync to Roadmap
                 </h3>
-                <p className="mt-2 text-sm text-ink-soft">
+                <p className="mt-2 text-sm text-[var(--text-secondary)]">
                   Save your exam booking and get a live countdown on your roadmap.
                 </p>
 
@@ -539,7 +539,7 @@ export default function BookExamPage() {
                     className="mt-4 space-y-3"
                   >
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft" htmlFor="full-name">
+                      <label className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]" htmlFor="full-name">
                         Full Name
                       </label>
                       <input
@@ -548,11 +548,11 @@ export default function BookExamPage() {
                         value={bookingForm.fullName}
                         onChange={(e) => setBookingForm((prev) => ({ ...prev, fullName: e.target.value }))}
                         required
-                        className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-4 py-3 text-sm font-bold text-ink"
+                        className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-white/50 bg-transparent px-4 py-3 text-sm font-bold text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft" htmlFor="email">
+                      <label className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]" htmlFor="email">
                         Email
                       </label>
                       <input
@@ -561,11 +561,11 @@ export default function BookExamPage() {
                         value={bookingForm.email}
                         onChange={(e) => setBookingForm((prev) => ({ ...prev, email: e.target.value }))}
                         required
-                        className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-4 py-3 text-sm font-bold text-ink"
+                        className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-white/50 bg-transparent px-4 py-3 text-sm font-bold text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft" htmlFor="exam-date">
+                      <label className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]" htmlFor="exam-date">
                         Target Exam Date
                       </label>
                       <input
@@ -574,7 +574,7 @@ export default function BookExamPage() {
                         value={bookingForm.examDate}
                         onChange={(e) => setBookingForm((prev) => ({ ...prev, examDate: e.target.value }))}
                         required
-                        className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-4 py-3 text-sm font-bold text-ink"
+                        className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-white/50 bg-transparent px-4 py-3 text-sm font-bold text-[var(--text-primary)]"
                       />
                     </div>
                     <button type="submit" className="btn btn-primary min-h-[44px] w-full">
@@ -583,7 +583,7 @@ export default function BookExamPage() {
                     </button>
                   </form>
                 ) : (
-                  <div className="mt-4 rounded-[0.25rem] border-2 border-ink bg-[var(--brand-primary)] p-4 text-[var(--brand-primary-text)]">
+                  <div className="mt-4 rounded-[0.25rem] border-2 border-[var(--border-panel)] bg-[var(--brand-primary)] p-4 text-[var(--brand-primary-text)]">
                     <p className="font-display text-xl uppercase leading-none">Exam Booked!</p>
                     <p className="mt-2 text-sm">
                       {selectedBody.name} — {selectedLevel} — {bookingForm.testCenter}

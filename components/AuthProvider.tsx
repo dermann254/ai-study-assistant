@@ -60,25 +60,33 @@ function clearUserData() {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const language = useLanguageContext();
+  const languageRef = useRef(language);
+  languageRef.current = language;
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup" | "profile">("login");
   const hydratedUserId = useRef<string | null>(null);
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const confirmedProfile = useRef<{ targetLanguage: string; cefrLevel: string } | null>(null);
+  const profileSyncQueue = useRef<Promise<void>>(Promise.resolve());
+  const profileGeneration = useRef(0);
 
   const refreshUser = useCallback(async () => {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) throw new Error("Could not refresh session.");
       const json = await res.json();
       const nextUser = json?.user ?? null;
       setUser(nextUser);
       if (nextUser) {
         if (hydratedUserId.current !== nextUser.id) {
           hydratedUserId.current = nextUser.id;
+          profileGeneration.current += 1;
+          confirmedProfile.current = { targetLanguage: nextUser.targetLanguage, cefrLevel: nextUser.cefrLevel };
           // Apply profile to language context.
-          language.setLanguageCode(nextUser.targetLanguage);
-          language.setLevel(nextUser.cefrLevel as Level);
+          languageRef.current.setLanguageCode(nextUser.targetLanguage);
+          languageRef.current.setLevel(nextUser.cefrLevel as Level);
           // Persist to localStorage immediately so the navbar/Library/etc.
           // reflect the saved profile settings on this device.
           try {
@@ -89,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 customLanguage: "",
                 customLocale: "",
                 level: nextUser.cefrLevel,
-                tease: language.tease,
+                tease: languageRef.current.tease,
               }),
             );
           } catch {
@@ -118,33 +126,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (hydratedUserId.current) {
           clearUserData();
           hydratedUserId.current = null;
+          profileGeneration.current += 1;
+          confirmedProfile.current = null;
         }
       }
     } catch {
-      setUser(null);
+      // A transient network/server failure is not proof that the session ended.
     } finally {
       setLoading(false);
     }
-  }, [language]);
+  }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refreshUser();
   }, [refreshUser]);
 
-  // Sync language settings to profile when logged in.
+  // Serialize writes: returning to the original selection must also wait for
+  // any in-flight write before comparing against the confirmed server state.
   useEffect(() => {
-    if (!user) return;
-    if (syncTimer.current) clearTimeout(syncTimer.current);
+    if (!user || hydratedUserId.current !== user.id) return;
+    const userId = user.id;
+    const generation = profileGeneration.current;
+    const desired = { targetLanguage: language.languageCode, cefrLevel: language.level };
     syncTimer.current = setTimeout(() => {
-      void fetch("/api/auth/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          targetLanguage: language.languageCode,
-          cefrLevel: language.level,
-        }),
-      }).catch(() => undefined);
+      profileSyncQueue.current = profileSyncQueue.current.then(async () => {
+        if (hydratedUserId.current !== userId || profileGeneration.current !== generation) return;
+        const latest = languageRef.current;
+        if (latest.languageCode !== desired.targetLanguage || latest.level !== desired.cefrLevel) return;
+        const confirmed = confirmedProfile.current;
+        if (confirmed?.targetLanguage === desired.targetLanguage && confirmed.cefrLevel === desired.cefrLevel) return;
+        try {
+          const res = await fetch("/api/auth/profile", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(desired),
+          });
+          if (!res.ok) return;
+          const json = await res.json();
+          if (hydratedUserId.current !== userId || profileGeneration.current !== generation) return;
+          const saved = json.user;
+          if (saved?.id !== userId) return;
+          confirmedProfile.current = { targetLanguage: saved.targetLanguage, cefrLevel: saved.cefrLevel };
+          setUser((current) => current?.id === userId ? { ...current, targetLanguage: saved.targetLanguage, cefrLevel: saved.cefrLevel } : current);
+        } catch {
+          // Failed writes must not advance the confirmed baseline.
+        }
+      });
     }, 600);
     return () => {
       if (syncTimer.current) clearTimeout(syncTimer.current);
@@ -224,15 +252,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [language, refreshUser]);
 
   const logout = useCallback(async () => {
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    const res = await fetch("/api/auth/logout", { method: "POST" });
+    if (!res.ok) throw new Error("Could not log out. Try again.");
     clearUserData();
     language.setLanguageCode("de");
     language.setLevel("A2");
     hydratedUserId.current = null;
+    profileGeneration.current += 1;
+    confirmedProfile.current = null;
+    if (syncTimer.current) clearTimeout(syncTimer.current);
     setUser(null);
   }, [language]);
 
   const updateProfile = useCallback(async (patch: ProfilePatch) => {
+    profileGeneration.current += 1;
+    if (syncTimer.current) clearTimeout(syncTimer.current);
+    await profileSyncQueue.current;
     const res = await fetch("/api/auth/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -247,6 +282,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json?.error?.message ?? "Could not update profile.");
+    confirmedProfile.current = { targetLanguage: json.user.targetLanguage, cefrLevel: json.user.cefrLevel };
     setUser(json.user);
     // Sync the saved language/level into the language context immediately so
     // the Learn page, Library, Mock Exam, and Community study room reflect the
@@ -262,10 +298,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(
         LANGUAGE_CONTEXT_KEY,
         JSON.stringify({
-          languageCode: patch.targetLanguage,
+          languageCode: patch.targetLanguage ?? json.user?.targetLanguage ?? language.languageCode,
           customLanguage: "",
           customLocale: "",
-          level: patch.cefrLevel,
+          level: patch.cefrLevel ?? json.user?.cefrLevel ?? language.level,
           tease: language.tease,
         }),
       );

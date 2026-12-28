@@ -9,6 +9,7 @@ import {
   stopPlayback,
   type Recognizer,
 } from "@/lib/speech-client";
+import { registerAudioOwner, stopOtherAudio } from "@/lib/audio-bus";
 import { useLanguageContext } from "@/lib/language-context";
 import { buildSpeakingModelAnswer } from "@/lib/speaking-model-answer";
 import type { MockExamPaper } from "@/types/mock-exam";
@@ -70,13 +71,26 @@ export function SpeakingExamRoom({
   const chunksRef = useRef<Blob[]>([]);
   const recognizerRef = useRef<Recognizer | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Audio lock: register this component as an audio owner
+  const unregisterSpeakingExam = registerAudioOwner("speaking-exam", () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.removeAttribute("src");
+    }
+  });
 
   const locale = useMemo(() => {
     const resolved = language.resolveLanguage();
     if (resolved.code === languageCode && resolved.locale) return resolved.locale;
     if (languageCode === "fr") return "fr-FR";
     if (languageCode === "es") return "es-ES";
-    return "de-DE";
+    if (languageCode === "it") return "it-IT";
+    if (languageCode === "pt") return "pt-BR";
+    if (languageCode === "ja") return "ja-JP";
+    if (languageCode === "ar") return "ar-XA";
+    return resolved.locale ?? "en-US";
   }, [language, languageCode]);
 
   const partData = part === 1 ? speaking.part1 : speaking.part2;
@@ -99,6 +113,11 @@ export function SpeakingExamRoom({
       }
       try {
         recorderRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      try {
+        unregisterSpeakingExam();
       } catch {
         // ignore
       }
@@ -272,6 +291,7 @@ export function SpeakingExamRoom({
           if (unmountedRef.current) return;
           const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
           if (blob.size > 0) {
+            stopOtherAudio("speaking-exam");
             setAudioUrl((previous) => {
               if (previous) URL.revokeObjectURL(previous);
               return URL.createObjectURL(blob);
@@ -363,7 +383,7 @@ export function SpeakingExamRoom({
         <div className="card p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="eyebrow">Speaking exam room · {languageName} {level}</p>
-            <span className="rounded-[0.2rem] border-2 border-ink bg-[var(--brand-primary)] px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--brand-primary-text)]">
+            <span className="rounded-[0.2rem] border-2 border-white/10 bg-[var(--accent)] px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--brand-primary-text)]">
               {part === 1 ? "Interaction" : "Presentation"}
             </span>
           </div>
@@ -374,7 +394,7 @@ export function SpeakingExamRoom({
               aria-selected={part === 1}
               onClick={() => selectPart(1)}
               className={`min-h-[44px] rounded-[0.25rem] border-2 px-3 py-2 text-left text-xs font-bold uppercase tracking-[0.06em] ${
-                part === 1 ? "border-[var(--brand-border)] bg-[var(--brand-primary)] text-[var(--brand-primary-text)]" : "border-surface/50 text-ink-soft hover:border-[var(--brand-border)]"
+                part === 1 ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--brand-primary-text)]" : "border-white/50 text-white/60 hover:border-[var(--accent)]"
               }`}
             >
               Part 1 · Joint planning
@@ -385,23 +405,23 @@ export function SpeakingExamRoom({
               aria-selected={part === 2}
               onClick={() => selectPart(2)}
               className={`min-h-[44px] rounded-[0.25rem] border-2 px-3 py-2 text-left text-xs font-bold uppercase tracking-[0.06em] ${
-                part === 2 ? "border-[var(--brand-border)] bg-[var(--brand-primary)] text-[var(--brand-primary-text)]" : "border-surface/50 text-ink-soft hover:border-[var(--brand-border)]"
+                part === 2 ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--brand-primary-text)]" : "border-white/50 text-white/60 hover:border-[var(--accent)]"
               }`}
             >
               Part 2 · Topic presentation
             </button>
           </div>
 
-          <article className="mt-4 rounded-[0.25rem] border-2 border-ink bg-canvas p-4">
-            <h3 className="font-display text-lg uppercase tracking-tight text-ink">{partData.title}</h3>
+          <article className="mt-4 rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4">
+            <h3 className="font-display text-lg uppercase tracking-tight text-[var(--text-primary)]">{partData.title}</h3>
             {part === 1 ? (
               <>
-                <p className="mt-2 text-sm leading-relaxed text-ink">{speaking.part1.scenario}</p>
-                <p className="mt-4 text-[0.68rem] font-bold uppercase tracking-[0.1em] text-ink-soft">Points to negotiate</p>
-                <ul className="mt-2 space-y-1.5 text-sm text-ink">
+                <p className="mt-2 text-sm leading-relaxed text-[var(--text-primary)]">{speaking.part1.scenario}</p>
+                <p className="mt-4 text-[0.68rem] font-bold uppercase tracking-[0.1em] text-white/60">Points to negotiate</p>
+                <ul className="mt-2 space-y-1.5 text-sm text-[var(--text-primary)]">
                   {speaking.part1.discussionPoints.map((point) => (
                     <li key={point} className="flex items-start gap-2">
-                      <span className="mt-1 h-1.5 w-1.5 shrink-0 bg-coral" aria-hidden="true" />
+                      <span className="mt-1 h-1.5 w-1.5 shrink-0 bg-[var(--accent)]" aria-hidden="true" />
                       {point}
                     </li>
                   ))}
@@ -409,12 +429,12 @@ export function SpeakingExamRoom({
               </>
             ) : (
               <>
-                <p className="mt-2 text-base font-bold text-ink">{speaking.part2.topic}</p>
-                <p className="mt-1 text-sm leading-relaxed text-ink-soft">Structure your presentation with these prompts:</p>
-                <ol className="mt-3 space-y-1.5 text-sm text-ink">
+                <p className="mt-2 text-base font-bold text-[var(--text-primary)]">{speaking.part2.topic}</p>
+                <p className="mt-1 text-sm leading-relaxed text-white/60">Structure your presentation with these prompts:</p>
+                <ol className="mt-3 space-y-1.5 text-sm text-[var(--text-primary)]">
                   {speaking.part2.slidesOrPrompts.map((prompt, index) => (
                     <li key={prompt} className="flex items-start gap-2">
-                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-ink bg-[var(--brand-primary)] text-[0.65rem] font-bold text-[var(--brand-primary-text)]">
+                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-white/10 bg-[var(--accent)] text-[0.65rem] font-bold text-[var(--brand-primary-text)]">
                         {index + 1}
                       </span>
                       {prompt}
@@ -433,13 +453,13 @@ export function SpeakingExamRoom({
               className="btn btn-secondary btn-sm min-h-[40px]"
             >
               <Lightbulb className="h-4 w-4" aria-hidden="true" />
-              {showPhrases ? "Hide useful phrases" : "Show useful phrases (Redemittel)"}
+              {showPhrases ? "Hide useful phrases" : "Show useful phrases (connectors)"}
               <ChevronDown className={`h-4 w-4 transition-transform ${showPhrases ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
             {showPhrases ? (
-              <div className="mt-3 flex flex-wrap gap-2 rounded-[0.25rem] border-2 border-ink bg-surface p-3">
+              <div className="mt-3 flex flex-wrap gap-2 rounded-[0.25rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-3">
                 {speaking.usefulPhrases.map((phrase) => (
-                  <span key={phrase} className="rounded-[0.2rem] border border-ink/30 bg-[var(--brand-primary)]/60 px-2.5 py-1 text-xs font-bold text-ink">
+                  <span key={phrase} className="rounded-[0.2rem] border border-white/10/30 bg-[var(--brand-accent-soft)] px-2.5 py-1 text-xs font-bold text-[var(--brand-soft-text)]">
                     {phrase}
                   </span>
                 ))}
@@ -464,22 +484,22 @@ export function SpeakingExamRoom({
             ) : null}
           </div>
           {!hasResponded ? (
-            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+            <p className="mt-2 text-sm leading-relaxed text-white/60">
               Record or type your answer first. Then you can hear a sample answer for this task.
             </p>
           ) : modelLoading && !modelAnswer ? (
-            <p className="mt-2 flex items-center gap-2 text-sm text-ink-soft" role="status">
+            <p className="mt-2 flex items-center gap-2 text-sm text-white/60" role="status">
               <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> Preparing a sample answer…
             </p>
           ) : modelAnswer ? (
             <>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink">{modelAnswer}</p>
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-primary)]">{modelAnswer}</p>
               {modelNotice ? (
-                <p className="mt-2 rounded-[0.25rem] border-2 border-coral bg-coral/10 px-3 py-2 text-xs font-medium text-coral-deep" role="status">
+                <p className="mt-2 rounded-[0.25rem] border-2 border-[#DC2626] bg-[#DC2626]/10 px-3 py-2 text-xs font-medium text-white" role="status">
                   {modelNotice}
                 </p>
               ) : null}
-              <p className="mt-2 text-xs text-ink-soft">Listen to the sample, then compare it with your own answer.</p>
+              <p className="mt-2 text-xs text-white/60">Listen to the sample, then compare it with your own answer.</p>
             </>
           ) : null}
         </div>
@@ -487,12 +507,12 @@ export function SpeakingExamRoom({
         {part === 1 ? (
           <div className="card p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-display text-lg uppercase tracking-tight text-ink">AI Examiner · Part 1 dialogue</h3>
-              <span className="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-ink-soft">Speak or type your reply</span>
+              <h3 className="font-display text-lg uppercase tracking-tight text-[var(--text-primary)]">AI Examiner · Part 1 dialogue</h3>
+              <span className="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-white/60">Speak or type your reply</span>
             </div>
-            <div className="mt-3 max-h-64 space-y-2.5 overflow-y-auto rounded-[0.25rem] border-2 border-ink bg-canvas p-3" aria-live="polite">
+            <div className="mt-3 max-h-64 space-y-2.5 overflow-y-auto rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-3" aria-live="polite">
               {examinerHistory.length === 0 ? (
-                <p className="text-sm text-ink-soft">
+                <p className="text-sm text-white/60">
                   Start the dialogue. The AI examiner plays your partner and replies to what you say. Each reply is read aloud.
                 </p>
               ) : (
@@ -500,7 +520,7 @@ export function SpeakingExamRoom({
                   <div key={index} className={`flex ${turn.role === "user" ? "justify-end" : "justify-start"}`}>
                     <div
                       className={`max-w-[85%] rounded-[0.25rem] border-2 px-3 py-2 text-sm ${
-                        turn.role === "user" ? "border-ink bg-ink text-surface" : "border-ink bg-surface text-ink"
+                        turn.role === "user" ? "border-white/10 bg-white/5 backdrop-blur-lg text-white" : "border-white/10 bg-white/5 text-[var(--text-primary)]"
                       }`}
                     >
                       <p className="text-[0.6rem] font-bold uppercase tracking-[0.12em] opacity-70">
@@ -515,7 +535,7 @@ export function SpeakingExamRoom({
               <div ref={chatEndRef} />
             </div>
             {examinerNotice ? (
-              <p className="mt-2 rounded-[0.25rem] border-2 border-coral bg-coral/10 px-3 py-2 text-xs font-medium text-coral-deep" role="status">
+              <p className="mt-2 rounded-[0.25rem] border-2 border-[#DC2626] bg-[#DC2626]/10 px-3 py-2 text-xs font-medium text-white" role="status">
                 {examinerNotice}
               </p>
             ) : null}
@@ -532,7 +552,7 @@ export function SpeakingExamRoom({
                   }
                 }}
                 placeholder={`Write your reply in ${languageName}…`}
-                className="min-h-[44px] w-full flex-1 rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-3 py-2 text-sm text-ink"
+                className="min-h-[44px] w-full flex-1 rounded-[0.25rem] border-2 border-white/50 bg-transparent px-3 py-2 text-sm text-[var(--text-primary)]"
               />
               <div className="flex flex-wrap gap-2">
                 <button
@@ -592,16 +612,16 @@ export function SpeakingExamRoom({
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-display text-xl leading-none text-ink">
+                <span className="font-display text-xl leading-none text-[var(--text-primary)]">
                   {phase === "idle" ? "00:00" : fmt(secondsLeft)}
                 </span>
-                <span className="mt-1 text-[0.6rem] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                <span className="mt-1 text-[0.6rem] font-bold uppercase tracking-[0.1em] text-white/60">
                   {phase === "idle" ? "Ready" : phase === "prep" ? "Preparation" : "Speaking"}
                 </span>
               </div>
             </div>
             <div className="min-w-0 flex-1 space-y-2">
-              <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">
+              <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-white/60">
                 <Clock className="h-4 w-4" aria-hidden="true" />
                 {part === 1
                   ? `${speaking.part1.prepSeconds}s preparation · ${speaking.part1.speakSeconds}s speaking`
@@ -644,7 +664,7 @@ export function SpeakingExamRoom({
         <div className="card p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="eyebrow">Record your answer</p>
-            <span className={`rounded-[0.2rem] border px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.1em] ${recording ? "border-coral bg-coral/10 text-coral-deep" : "border-ink/30 text-ink-soft"}`}>
+            <span className={`rounded-[0.2rem] border px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.1em] ${recording ? "border-[#DC2626] bg-[#DC2626]/10 text-white" : "border-white/10/30 text-white/60"}`}>
               {recording ? "Recording" : "Idle"}
             </span>
           </div>
@@ -659,24 +679,24 @@ export function SpeakingExamRoom({
               {recording ? "Stop recording" : "Record answer"}
             </button>
             {audioUrl ? (
-              <audio controls src={audioUrl} className="h-10 w-full min-w-[180px] flex-1">
+              <audio ref={audioRef} controls src={audioUrl} className="h-10 w-full min-w-[180px] flex-1">
                 <track kind="captions" />
               </audio>
             ) : null}
           </div>
           {recording && interim ? (
-            <p className="mt-2 text-xs text-ink-soft" role="status">Listening… {interim}</p>
+            <p className="mt-2 text-xs text-white/60" role="status">Listening… {interim}</p>
           ) : null}
           {!supportsVoice ? (
-            <p className="mt-2 text-xs text-ink-soft">Live speech-to-text is not supported in this browser. Audio recording and the transcript box still work.</p>
+            <p className="mt-2 text-xs text-white/60">Live speech-to-text is not supported in this browser. Audio recording and the transcript box still work.</p>
           ) : null}
           {notice ? (
-            <p className="mt-2 rounded-[0.25rem] border-2 border-coral bg-coral/10 px-3 py-2 text-xs font-medium text-coral-deep" role="status">
+            <p className="mt-2 rounded-[0.25rem] border-2 border-[#DC2626] bg-[#DC2626]/10 px-3 py-2 text-xs font-medium text-white" role="status">
               {notice}
             </p>
           ) : null}
 
-          <label htmlFor="speaking-transcript" className="mt-4 block text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">
+          <label htmlFor="speaking-transcript" className="mt-4 block text-xs font-bold uppercase tracking-[0.08em] text-white/60">
             Transcript (edit after speaking)
           </label>
           <textarea
@@ -685,23 +705,23 @@ export function SpeakingExamRoom({
             onChange={(event) => onTranscriptChange(event.target.value)}
             rows={7}
             placeholder={`Speak, or type what you would say in ${languageName}.`}
-            className="mt-1 w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-3 py-2 text-sm leading-relaxed text-ink"
+            className="mt-1 w-full rounded-[0.25rem] border-2 border-white/50 bg-transparent px-3 py-2 text-sm leading-relaxed text-[var(--text-primary)]"
           />
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-white/60">
             <span>{transcript.trim() ? `${transcript.trim().split(/\s+/).length} words in transcript` : "No transcript yet"}</span>
             {transcript ? (
-              <button type="button" onClick={() => onTranscriptChange("")} className="font-bold uppercase tracking-[0.06em] text-ink-soft underline hover:text-ink">
+              <button type="button" onClick={() => onTranscriptChange("")} className="font-bold uppercase tracking-[0.06em] text-white/60 underline hover:text-[var(--text-primary)]">
                 Clear transcript
               </button>
             ) : null}
           </div>
         </div>
 
-        <div className="rounded-[0.25rem] border-2 border-ink bg-ink p-4 text-surface">
-          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-[var(--brand-primary)]">
+        <div className="rounded-[0.25rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-4 text-white">
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-[var(--accent-text)]">
             <Volume2 className="h-4 w-4" aria-hidden="true" /> Examiner tip
           </p>
-          <p className="mt-2 text-sm leading-relaxed text-surface/80">
+          <p className="mt-2 text-sm leading-relaxed text-white/80">
             In Part 1, react to your partner and ask questions. In Part 2, follow the four prompts in order and give one example for each.
             Your transcript is used for the Speaking score in the Examiner Report.
           </p>

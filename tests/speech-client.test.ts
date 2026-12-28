@@ -42,6 +42,15 @@ beforeEach(() => {
   };
   // @ts-ignore
   globalThis.window = windowRef;
+  // speakInBrowser calls SpeechSynthesisUtterance as a global, like a browser does.
+  (globalThis as any).SpeechSynthesisUtterance = windowRef.SpeechSynthesisUtterance;
+  // FileReader turns the audio blob into a data URL in speakText.
+  (globalThis as any).FileReader = function (this: any) {
+    this.readAsDataURL = () => {
+      this.result = "data:audio/mpeg;base64,ZmFrZQ==";
+      this.onloadend?.();
+    };
+  };
   // @ts-ignore
   globalThis.Audio = mockAudio;
   Object.defineProperty(globalThis, "navigator", {
@@ -54,6 +63,8 @@ beforeEach(() => {
 afterEach(() => {
   // @ts-ignore
   delete globalThis.window;
+  delete (globalThis as any).SpeechSynthesisUtterance;
+  delete (globalThis as any).FileReader;
   // @ts-ignore
   delete globalThis.Audio;
 });
@@ -138,10 +149,47 @@ describe("speakInBrowser", () => {
     expect(result).toBe("started");
   });
 
+  it("returns 'unavailable' when the utterance cannot be created", async () => {
+    (globalThis.window as any).speechSynthesis.voices = [{ name: "Google English", lang: "en-US" }];
+    (globalThis.window as any).SpeechSynthesisUtterance = function () {
+      throw new Error("no utterance");
+    };
+    (globalThis as any).SpeechSynthesisUtterance = (globalThis.window as any).SpeechSynthesisUtterance;
+    const { speakInBrowser } = await import("@/lib/speech-client");
+    const result = await speakInBrowser("Hello", "en-US");
+    expect(result).toBe("unavailable");
+  });
+
+  it("returns 'unavailable' when speak throws", async () => {
+    (globalThis.window as any).speechSynthesis.voices = [{ name: "Google English", lang: "en-US" }];
+    (globalThis.window as any).speechSynthesis.speak = vi.fn(() => {
+      throw new Error("blocked");
+    });
+    const { speakInBrowser } = await import("@/lib/speech-client");
+    const result = await speakInBrowser("Hello", "en-US");
+    expect(result).toBe("unavailable");
+  });
+
   it("returns 'unavailable' for empty text", async () => {
     const { speakInBrowser } = await import("@/lib/speech-client");
     const result = await speakInBrowser("", "en-US");
     expect(result).toBe("unavailable");
+  });
+
+  it("calls onEnd when the device voice never fires onend", async () => {
+    vi.useFakeTimers();
+    try {
+      (globalThis.window as any).speechSynthesis.voices = [{ name: "Google English", lang: "en-US" }];
+      const { speakInBrowser } = await import("@/lib/speech-client");
+      const onEnd = vi.fn();
+      const result = await speakInBrowser("Hello", "en-US", { onEnd });
+      expect(result).toBe("started");
+      expect(onEnd).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(10_000);
+      expect(onEnd).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -152,15 +200,11 @@ describe("speakText", () => {
     expect(result).toBe("none");
   });
 
-  it("returns 'magpie' when /api/tts returns audio", async () => {
+  it("returns 'magpie' when /api/tts returns audio bytes", async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: () =>
-        Promise.resolve({
-          fallback: false,
-          audio: btoa("fake mp3"),
-          locale: "de-DE",
-        }),
+      headers: { get: () => "audio/mpeg" },
+      blob: async () => new Blob([new Uint8Array(600)], { type: "audio/mpeg" }),
     });
 
     const { speakText } = await import("@/lib/speech-client");
@@ -191,19 +235,12 @@ describe("speakText", () => {
     expect(result).toBe("browser");
   });
 
-  it("returns 'none' when online and /api/tts returns fallback:true", async () => {
-    // Mock setTimeout to fire immediately so speakInBrowser doesn't wait 1200ms
-    (globalThis.window as any).setTimeout = (fn: () => void) => {
-      fn();
-      return 0;
-    };
+  it("returns 'browser' when online and /api/tts returns useBrowserFallback:true", async () => {
+    (globalThis.window as any).speechSynthesis.voices = [{ name: "Google German", lang: "de-DE" }];
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: () =>
-        Promise.resolve({
-          fallback: true,
-          locale: "de-DE",
-        }),
+      headers: { get: () => "application/json" },
+      json: () => Promise.resolve({ useBrowserFallback: true }),
     });
 
     const { speakText } = await import("@/lib/speech-client");
@@ -212,7 +249,7 @@ describe("speakText", () => {
       language: { code: "de", name: "German", locale: "de-DE" },
       gender: "female",
     });
-    expect(result).toBe("none");
+    expect(result).toBe("browser");
   });
 });
 
@@ -222,4 +259,34 @@ describe("playWav", () => {
     const result = await playWav("data:audio/wav;base64,fake");
     expect(result).toBe(true);
   });
+});
+
+describe("production audio regressions", () => {
+ it("passes a complete audio data URL to Audio.src", async () => {
+  const audio = mockAudio();
+  (globalThis as any).Audio = function () { return audio; };
+  global.fetch = vi.fn().mockResolvedValue({ ok: true, headers: { get: () => "audio/mpeg" }, blob: async () => new Blob(["audio"]) });
+  const { speakText } = await import("@/lib/speech-client");
+  expect(await speakText({ text: "Hallo", language: "de" })).toBe("magpie");
+  expect(audio.src).toBe("data:audio/mpeg;base64,ZmFrZQ==");
+ });
+ it("does not restart speech after stop while a server request is pending", async () => {
+  let resolve!: (value: unknown) => void;
+  global.fetch = vi.fn(() => new Promise(r => { resolve = r; })) as any;
+  const audio = mockAudio();
+  (globalThis as any).Audio = function () { return audio; };
+  const { speakText, stopPlayback } = await import("@/lib/speech-client");
+  const pending = speakText({ text: "Hallo", language: "de" });
+  stopPlayback();
+  resolve({ ok: true, headers: { get: () => "audio/mpeg" }, blob: async () => new Blob(["audio"]) });
+  expect(await pending).toBe("none");
+  expect(audio.play).not.toHaveBeenCalled();
+ });
+ it("uses device fallback after online HTTP failure", async () => {
+  windowRef.speechSynthesis.voices = [{ name: "German", lang: "de-DE" }];
+  global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503 });
+  const { speakText, stopPlayback } = await import("@/lib/speech-client");
+  expect(await speakText({ text: "Hallo", language: "de" })).toBe("browser");
+  stopPlayback();
+ });
 });

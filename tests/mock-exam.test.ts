@@ -6,15 +6,31 @@ import { normalizeCefrEvaluation } from "@/types/mock-exam";
 import type { MockExamLevel, MockExamPaper } from "@/types/mock-exam";
 
 const LEVELS = ["A1", "A2", "B1", "B2"] as const;
+// These languages have full fallback banks for every level.
+const FULL_BANK_LANGUAGES = ["de", "fr", "es"];
+// These languages have fallback papers for A1, A2, and B2 (but not B1).
+const PARTIAL_BANK_LANGUAGES = ["it", "pt", "ja", "ar"];
+const PARTIAL_LEVELS = ["A1", "A2", "B2"];
 
 describe("local mock exam bank", () => {
-  it("builds a valid MockExamPaper for every language, board, and level", () => {
+  it("builds a valid MockExamPaper for every language that has a paper at that level", () => {
     for (const code of MOCK_EXAM_LANGUAGES) {
       const board = resolveExamBoard(code, "");
       for (const level of LEVELS) {
         const paper = getFallbackMockExam(code, board.value, level);
+        const hasPaper =
+          FULL_BANK_LANGUAGES.includes(code) ||
+          (PARTIAL_BANK_LANGUAGES.includes(code) && PARTIAL_LEVELS.includes(level));
+        if (!hasPaper) {
+          expect(paper).toBeNull();
+          continue;
+        }
         const check = parseMockExamPaper(paper);
         expect(check.ok, check.ok ? "" : `${code} ${board.value} ${level}: ${check.errors.join("; ")}`).toBe(true);
+        if (check.ok) {
+          expect(check.paper.level).toBe(level);
+          expect(check.paper.durationMinutes).toBeGreaterThan(0);
+        }
       }
     }
   });
@@ -60,8 +76,10 @@ describe("local mock exam bank", () => {
   it("handles missing speaking topic fallback", () => {
     // The resolveExamBoard and getFallbackMockExam should handle missing topics
     const paper = getFallbackMockExam("de", "goethe", "B1");
-    expect(paper).toBeDefined();
-    expect(paper.sections.speaking.part2.topic).toBeDefined();
+    expect(paper).not.toBeNull();
+    if (paper) {
+      expect(paper.sections.speaking.part2.topic).toBeDefined();
+    }
   });
 
   it("filters stray question items from AI output", () => {
@@ -119,6 +137,8 @@ describe("local mock exam bank", () => {
 
   it("scores objective sections and applies the 60 percent pass mark", () => {
     const paper = getFallbackMockExam("de", "goethe", "B1");
+    expect(paper).not.toBeNull();
+    if (!paper) return;
     const perfectReading = {
       readingMc: Object.fromEntries(paper.sections.reading.questions.map((q) => [q.id, q.correctIndex])),
       gapAnswers: Object.fromEntries(paper.sections.reading.gapFill.blanks.map((b) => [b.blankNumber, b.correctIndex])),

@@ -4,6 +4,7 @@ import { chatCompletion, extractJsonFromReply } from "@/lib/nvidia";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getLanguage } from "@/lib/languages";
 import { getLevelTestQuestions, shuffleQuestions } from "@/lib/level-test-bank";
+import { hasInvalidGermanDuAnswer } from "@/lib/level-test-validation";
 import type { PlacementQuestion } from "@/lib/level-test-bank";
 
 export const runtime = "nodejs";
@@ -48,9 +49,11 @@ export async function POST(request: Request) {
     const body = await readJson(request);
     if (!body.ok) return apiError(400, "invalid_json", "The request was not valid JSON.");
 
+    if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) return apiError(400, "invalid_request", "The request must be a JSON object.");
     const data = body.data as { languageCode?: string; nativeLanguage?: string };
-    const languageCode = (data.languageCode ?? "de").toLowerCase().slice(0, 2);
-    const languageName = LANGUAGE_NAMES[languageCode] ?? "German";
+    const languageCode = typeof data.languageCode === "string" ? data.languageCode.toLowerCase() : "";
+    const languageName = LANGUAGE_NAMES[languageCode] ?? "";
+    if (!languageCode || !languageName) return apiError(400, "missing_language", "languageCode is required.");
     const nativeLanguageCode = typeof data.nativeLanguage === "string" ? data.nativeLanguage : "en";
     const nativeLanguage = getLanguage(nativeLanguageCode)?.name ?? nativeLanguageCode;
 
@@ -67,6 +70,8 @@ Rules:
 - Questions must be in ${languageName} (the question text and options should be in ${languageName})
 - The learner's native language is ${nativeLanguage}
 - Write the topic label and any grammar explanations in ${nativeLanguage}
+- Each question has exactly 4 distinct options and exactly one unambiguously correct answer
+- Check subject-verb agreement in the completed sentence (e.g. German du requires musst/kannst/darfst/sollst, not muss/kann/darf/soll)
 - Each question has exactly 4 options
 - answerIndex is the 0-based index of the correct answer
 - Topics should be specific grammar/vocabulary areas
@@ -87,12 +92,18 @@ Rules:
         const bankQuestions = getLevelTestQuestions(languageCode);
         const bankQuestionTexts = new Set(bankQuestions.map((q) => q.question.trim().toLowerCase()));
         if (Array.isArray(parsed.questions)) {
+          const seen = new Set<string>();
           const valid = parsed.questions.filter(validateAiQuestion).filter((q) => {
+            if (new Set(q.options.map((option) => option.trim().toLowerCase())).size !== 4) return false;
+            if (languageCode === "de" && hasInvalidGermanDuAnswer(q)) return false;
+            const key = q.question.trim().toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
             // Reject questions that duplicate a bank question
             if (bankQuestionTexts.has(q.question.trim().toLowerCase())) return false;
             return true;
           });
-          if (valid.length >= 5) {
+          if (valid.length >= 10) {
             questions = valid.slice(0, 10).map((q, i) => ({
               id: i + 1,
               level: q.level,
@@ -137,11 +148,11 @@ Rules:
     console.error(error);
     // Last resort fallback
     try {
-      const { languageCode } = await request.json().catch(() => ({ languageCode: "de" }));
-      const bankQuestions = getLevelTestQuestions(languageCode ?? "de");
+      const { languageCode } = await request.json().catch(() => ({ languageCode: "" }));
+      const bankQuestions = getLevelTestQuestions(languageCode);
       const shuffled = shuffleQuestions(bankQuestions);
       return NextResponse.json({
-        languageCode: languageCode ?? "de",
+        languageCode: languageCode || "",
         total: shuffled.length,
         questions: shuffled.map((q) => ({
           id: q.id,

@@ -18,7 +18,7 @@ export async function POST(request: Request) {
       return apiError(403, "bad_origin", "This app does not accept requests from that page.");
     }
     const body = await readJson(request);
-    if (!body.ok) return apiError(400, "invalid_json", "The request was not valid JSON.");
+    if (!body.ok || !body.data || typeof body.data !== "object" || Array.isArray(body.data)) return apiError(400, "invalid_json", "Provide a JSON object.");
 
     const data = body.data as {
       pageText?: string;
@@ -29,6 +29,7 @@ export async function POST(request: Request) {
       nativeLanguage?: string;
     };
 
+    if (data.pageText !== undefined && typeof data.pageText !== "string") return apiError(400, "invalid_text", "Page text must be a string.");
     const pageText = (data.pageText ?? "").trim();
     if (!pageText) return apiError(400, "missing_text", "Provide extracted page text.");
 

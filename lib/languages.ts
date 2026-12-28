@@ -7,7 +7,7 @@ export const LANGUAGES: Language[] = [
   { code: "en", name: "English", nativeName: "English", locale: "en-US", magpieLocale: "en-US" },
   { code: "es", name: "Spanish", nativeName: "Español", locale: "es-ES", magpieLocale: "es-US", theme: { primary: "#F59E0B", primaryText: "#111111", secondary: "#DC2626", accentSoft: "#FEF3C7", borderAccent: "#D97706" }, heroSample: { wrongPhrase: "Ayer yo ir al cine.", correctPhrase: "Ayer fui al cine y me gustó mucho." } },
   { code: "fr", name: "French", nativeName: "Français", locale: "fr-FR", magpieLocale: "fr-FR", theme: { primary: "#2563EB", primaryText: "#FFFFFF", secondary: "#EF4444", accentSoft: "#DBEAFE", borderAccent: "#3B82F6" }, heroSample: { wrongPhrase: "Hier j'ai allé au cinéma.", correctPhrase: "Hier, je suis allé au cinéma." } },
-  { code: "it", name: "Italian", nativeName: "Italiano", locale: "it-IT", magpieLocale: "it-IT", theme: { primary: "#16A34A", primaryText: "#FFFFFF", secondary: "#DC2626", accentSoft: "#DCFCE7", borderAccent: "#22C55E" }, heroSample: { wrongPhrase: "Ieri ho andato al cinema.", correctPhrase: "Ieri sono andato al cinema." } },
+  { code: "it", name: "Italian", nativeName: "Italiano", locale: "it-IT", magpieLocale: "it-IT", theme: { primary: "#16A34A", primaryText: "#111111", secondary: "#DC2626", accentSoft: "#DCFCE7", borderAccent: "#22C55E" }, heroSample: { wrongPhrase: "Ieri ho andato al cinema.", correctPhrase: "Ieri sono andato al cinema." } },
   { code: "pt", name: "Portuguese", nativeName: "Português", locale: "pt-BR", magpieLocale: "pt-BR", theme: { primary: "#15803D", primaryText: "#FFFFFF", secondary: "#DC2626", accentSoft: "#DCFCE7", borderAccent: "#16A34A" }, heroSample: { wrongPhrase: "Ontem eu ir ao cinema.", correctPhrase: "Ontem eu fui ao cinema." } },
   { code: "nl", name: "Dutch", nativeName: "Nederlands", locale: "nl-NL", magpieLocale: null },
   { code: "sv", name: "Swedish", nativeName: "Svenska", locale: "sv-SE", magpieLocale: null },
@@ -25,7 +25,7 @@ export const LANGUAGES: Language[] = [
   { code: "ru", name: "Russian", nativeName: "Русский", locale: "ru-RU", magpieLocale: null },
   { code: "uk", name: "Ukrainian", nativeName: "Українська", locale: "uk-UA", magpieLocale: null },
   { code: "hr", name: "Croatian", nativeName: "Hrvatski", locale: "hr-HR", magpieLocale: null },
-  { code: "ar", name: "Arabic", nativeName: "العربية", locale: "ar-SA", magpieLocale: "ar-XA", theme: { primary: "#059669", primaryText: "#FFFFFF", secondary: "#DC2626", accentSoft: "#D1FAE5", borderAccent: "#10B981" }, heroSample: { wrongPhrase: "أمس أنا ذهب إلى السينما", correctPhrase: "ذهبتُ إلى السينما أمس.", dir: "rtl" } },
+  { code: "ar", name: "Arabic", nativeName: "العربية", locale: "ar-SA", magpieLocale: "ar-XA", theme: { primary: "#059669", primaryText: "#111111", secondary: "#DC2626", accentSoft: "#D1FAE5", borderAccent: "#10B981" }, heroSample: { wrongPhrase: "أمس أنا ذهب إلى السينما", correctPhrase: "ذهبتُ إلى السينما أمس.", dir: "rtl" } },
   { code: "he", name: "Hebrew", nativeName: "עברית", locale: "he-IL", magpieLocale: null },
   { code: "fa", name: "Persian", nativeName: "فارسی", locale: "fa-IR", magpieLocale: null },
   { code: "hi", name: "Hindi", nativeName: "हिन्दी", locale: "hi-IN", magpieLocale: "hi-IN" },
@@ -416,7 +416,7 @@ export const TARGET_LANGUAGES: Record<string, TargetLanguageConfig> = {
       "Passato prossimo with essere / avere",
       "Congiuntivo triggers",
     ],
-    theme: { primary: "#16A34A", primaryText: "#FFFFFF", secondary: "#DC2626", accentSoft: "#DCFCE7", borderAccent: "#22C55E" },
+    theme: { primary: "#16A34A", primaryText: "#111111", secondary: "#DC2626", accentSoft: "#DCFCE7", borderAccent: "#22C55E" },
   },
   pt: {
     code: "pt",
@@ -516,7 +516,7 @@ export const TARGET_LANGUAGES: Record<string, TargetLanguageConfig> = {
       "Past vs present verb patterns",
       "Broken plurals & possessive suffixes",
     ],
-    theme: { primary: "#059669", primaryText: "#FFFFFF", secondary: "#DC2626", accentSoft: "#D1FAE5", borderAccent: "#10B981" },
+    theme: { primary: "#059669", primaryText: "#111111", secondary: "#DC2626", accentSoft: "#D1FAE5", borderAccent: "#10B981" },
   },
 };
 
@@ -524,7 +524,7 @@ export const TARGET_LANGUAGES: Record<string, TargetLanguageConfig> = {
 export const PRIMARY_LANGUAGES = ["de", "fr", "es", "it", "pt", "ja", "ar"];
 
 export function getTargetLanguageConfig(code: string | null | undefined): TargetLanguageConfig {
-  const normalized = (code ?? "de").toLowerCase();
+  const normalized = (code ?? "").toLowerCase();
   if (TARGET_LANGUAGES[normalized]) return TARGET_LANGUAGES[normalized];
   const preset = getLanguage(normalized);
   const skillLabels = getSkillLabels(normalized);
@@ -559,7 +559,7 @@ export function getTargetLanguageConfig(code: string | null | undefined): Target
 }
 
 export function getLanguageFlag(code: string | null | undefined): string {
-  const normalized = (code ?? "de").toLowerCase();
+  const normalized = (code ?? "").toLowerCase();
   if (TARGET_LANGUAGES[normalized]) return TARGET_LANGUAGES[normalized].flag;
   return COUNTRY_FLAGS[normalized] ?? "🌐";
 }

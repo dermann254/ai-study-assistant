@@ -16,5 +16,16 @@ desktop.ini
 study materials
 data/**
 !data/library.json
+!data/audio-manifest.json
 .cache
 next-swc.win32-x64-msvc.node
+
+# Isolated local production verification
+.next-verification/
+
+# Local tooling metadata and verification-only files
+.freebuff/
+AGENTS.md
+test.wav
+
+.next-*/

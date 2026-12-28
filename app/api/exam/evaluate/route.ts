@@ -127,10 +127,12 @@ export async function POST(request: Request) {
     if (!originAllowed(request)) return apiError(403, "bad_origin", "This app does not accept requests from that page.");
     const body = await readJson(request);
     if (!body.ok) return apiError(400, "invalid_json", "The request was not valid JSON.");
-    const data = body.data as EvaluateRequest;
+    if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) return apiError(400, "invalid_request", "The request must be a JSON object.");
+  const data = body.data as EvaluateRequest;
     const level = normalizeMockLevel(data.level);
-    const languageCode = (data.languageCode ?? "de").toString().toLowerCase();
-    const languageName = (data.languageName ?? "German").toString();
+    const languageCode = (data.languageCode ?? "").toString().toLowerCase();
+    const languageName = (data.languageName ?? "").toString();
+    if (!languageCode || !languageName) return apiError(400, "missing_language", "languageCode and languageName are required.");
     const nativeLanguageCode = (data.nativeLanguage ?? "en").toString().toLowerCase();
     const nativeLanguage = getLanguage(nativeLanguageCode)?.name ?? nativeLanguageCode;
 

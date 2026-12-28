@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Mic, Play, Square } from "lucide-react";
 import { useLanguageContext } from "@/lib/language-context";
-import { speakText } from "@/lib/speech-client";
+import { speakText, isRecognitionSupported, createRecognizer, type Recognizer } from "@/lib/speech-client";
 
 interface Props {
   text: string;
@@ -23,55 +23,54 @@ export function ShadowingStudio({ text, language }: Props) {
   const lang = language ?? ctx.resolveLanguage();
   const [speed, setSpeed] = useState<1 | 0.75>(1);
   const [recording, setRecording] = useState(false);
-  const [transcribing, setTranscribing] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
+  const recognizerRef = useRef<Recognizer | null>(null);
+  const browserTranscriptRef = useRef("");
+
+  const supportsBrowserSR = isRecognitionSupported();
 
   async function play() {
     await speakText({ text, language: lang, gender: ctx.voiceGender, rate: speed });
   }
 
-  async function startRecording() {
+  function startRecording() {
     setError(null);
     setTranscript("");
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
-      chunksRef.current = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunksRef.current.push(event.data);
-      };
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        setTranscribing(true);
-        try {
-          const form = new FormData();
-          form.append("audio", blob, "shadow.webm");
-          form.append("language", lang.code);
-          const res = await fetch("/api/stt", { method: "POST", body: form });
-          const json = await res.json();
-          if (!res.ok) throw new Error(json?.error ?? "Transcription failed.");
-          setTranscript(String(json.text ?? ""));
-        } catch (e) {
-          setError(e instanceof Error ? e.message : "Transcription failed.");
-        } finally {
-          setTranscribing(false);
-        }
-      };
-      recorder.start();
-      recorderRef.current = recorder;
-      setRecording(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Microphone permission was denied.");
+    browserTranscriptRef.current = "";
+
+    if (!supportsBrowserSR) {
+      setError("Voice input is not available in this browser. Type instead.");
+      return;
     }
+
+    const recognizer = createRecognizer(lang.locale ?? lang.code, {
+      onInterim: (t) => {
+        browserTranscriptRef.current = t;
+      },
+      onFinal: (t) => {
+        browserTranscriptRef.current = t;
+      },
+      onNotice: (message) => {
+        setError(message);
+      },
+      onEnd: () => {
+        recognizerRef.current = null;
+        setRecording(false);
+        setTranscript(browserTranscriptRef.current.trim());
+      },
+    });
+    if (!recognizer) {
+      setError("Voice input is not available in this browser. Type instead.");
+      return;
+    }
+    recognizerRef.current = recognizer;
+    setRecording(true);
+    recognizer.start();
   }
 
   function stopRecording() {
-    recorderRef.current?.stop();
-    setRecording(false);
+    recognizerRef.current?.stop();
   }
 
   const expectedWords = normalizeWords(text);
@@ -79,7 +78,7 @@ export function ShadowingStudio({ text, language }: Props) {
   const spokenSet = new Set(spokenWords);
 
   return (
-    <div className="mt-3 rounded-xl border-2 border-ink bg-canvas p-3">
+    <div className="mt-3 rounded-xl border-2 border-white/10 bg-black/50 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-xs font-bold uppercase">Shadowing</p>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSpeed(1)} aria-pressed={speed === 1}>1.0x</button>
@@ -97,20 +96,19 @@ export function ShadowingStudio({ text, language }: Props) {
           </button>
         )}
       </div>
-      {transcribing ? <p className="mt-2 text-xs text-ink-soft">Transcribing…</p> : null}
-      {error ? <p className="mt-2 text-xs text-coral-deep">{error}</p> : null}
+      {error ? <p className="mt-2 text-xs text-red-400">{error}</p> : null}
       {transcript ? (
         <div className="mt-3">
           <p className="text-xs font-bold">Target</p>
           <p className="mt-1 text-sm leading-relaxed">
             {expectedWords.map((word, i) => (
-              <span key={i} className={spokenSet.has(word) ? "text-mint-deep font-bold" : "text-coral-deep"}>
+              <span key={i} className={spokenSet.has(word) ? "text-emerald-400 font-bold" : "text-red-400"}>
                 {word}{" "}
               </span>
             ))}
           </p>
           <p className="mt-2 text-xs font-bold">You said</p>
-          <p className="mt-1 text-sm leading-relaxed text-ink-soft">{transcript}</p>
+          <p className="mt-1 text-sm leading-relaxed text-white/60">{transcript}</p>
         </div>
       ) : null}
     </div>

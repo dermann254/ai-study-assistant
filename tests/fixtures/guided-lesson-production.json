@@ -1,0 +1,123 @@
+{
+  "title": "Everyday German Conversation",
+  "language": "de",
+  "level": "A1",
+  "stages": [
+    {
+      "id": 1,
+      "title": "Greetings and Introductions",
+      "content": "Learn how to greet people, introduce yourself, and say goodbye in German.",
+      "phrases": [
+        "Hallo!",
+        "Guten Morgen!",
+        "Guten Tag!",
+        "Guten Abend!",
+        "Gute Nacht!",
+        "Ich heiße...",
+        "Wie geht es dir?",
+        "Mir geht es gut, danke.",
+        "Und dir?",
+        "Tschüss!",
+        "Auf Wiedersehen!",
+        "Bis später!"
+      ],
+      "grammar": "Personal pronouns ich and du; verb sein (to be) in present tense.",
+      "formal": true,
+      "casual": true,
+      "note": "Use 'du' with friends and family; use 'Sie' with strangers and elders.",
+      "drills": [
+        "Match German greetings to times of day.",
+        "Practice introducing yourself to a partner."
+      ],
+      "scenario": "You meet a new neighbor in the hallway.",
+      "expected": "You can greet someone and introduce yourself by name."
+    },
+    {
+      "id": 2,
+      "title": "Asking Simple Questions",
+      "content": "Learn how to ask basic questions about origin, language, and well-being using W-questions.",
+      "phrases": [
+        "Woher kommst du?",
+        "Ich komme aus...",
+        "Sprichst du Deutsch?",
+        "Wo wohnst du?",
+        "Ich wohne in...",
+        "Wie alt bist du?",
+        "Ich bin ... Jahre alt.",
+        "Was machst du?",
+        "Ich lerne Deutsch.",
+        "Verstanden?",
+        "Nicht verstanden.",
+        "Können Sie mir helfen?"
+      ],
+      "grammar": "Question words woher, wo, wie, was; verb kommen and wohnen; regular verb conjugation.",
+      "formal": true,
+      "casual": true,
+      "note": "Use 'können Sie' for polite requests with strangers.",
+      "drills": [
+        "Convert statements into questions.",
+        "Role-play asking and answering about origin."
+      ],
+      "scenario": "A tourist asks you where you are from and if you speak German.",
+      "expected": "You can answer where you are from, where you live, and whether you speak German."
+    },
+    {
+      "id": 3,
+      "title": "Numbers, Time, and Shopping",
+      "content": "Learn numbers 1-100, how to tell time, and basic phrases for buying items in a shop.",
+      "phrases": [
+        "Eins, zwei, drei...",
+        "Wie viel kostet das?",
+        "Das kostet ... Euro.",
+        "Ich hätte gerne...",
+        "Die Rechnung, bitte.",
+        "Bargeld oder Karte?",
+        "Wie spät ist es?",
+        "Es ist ... Uhr.",
+        "Heute",
+        "Morgen",
+        "Gestern",
+        "Der Montag, der Dienstag..."
+      ],
+      "grammar": "Cardinal numbers; telling time with Uhr; accusative case for direct objects (einen Kaffee).",
+      "formal": true,
+      "casual": false,
+      "note": "German uses a 24-hour clock in formal contexts; say 'vierzehn Uhr' for 2 PM.",
+      "drills": [
+        "Practice counting by tens up to 100.",
+        "Simulate buying a coffee and paying with cash or card."
+      ],
+      "scenario": "You are at a bakery and want to buy two rolls and pay.",
+      "expected": "You can state the time, ask for prices, and order items in a shop."
+    },
+    {
+      "id": 4,
+      "title": "Daily Routine and Simple Plans",
+      "content": "Talk about everyday activities, days of the week, and make simple arrangements to meet.",
+      "phrases": [
+        "Ich stehe auf.",
+        "Ich frühstücke.",
+        "Ich gehe zur Arbeit / zur Schule.",
+        "Ich lerne Deutsch.",
+        "Ich gehe schlafen.",
+        "Am Montag...",
+        "Am Wochenende...",
+        "Wann treffen wir uns?",
+        "Um ... Uhr.",
+        "Wo treffen wir uns?",
+        "Treffpunkt",
+        "Bis dann!"
+      ],
+      "gramma": "Separable verbs (aufstehen, ausgehen); preposition am + dative for days; word order in main clauses.",
+      "formal": true,
+      "casual": true,
+      "note": "Separable verbs split in present tense: ich stehe auf.",
+      "drills": [
+        "Order daily activities chronologically.",
+        "Schedule a meeting with a classmate using day and time."
+      ],
+      "scenario": "You and a classmate plan to study together on Saturday afternoon.",
+      "expected": "You can describe your daily routine and propose a time and place to meet."
+    }
+  ]
+}

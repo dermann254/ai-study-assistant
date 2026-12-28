@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useLanguageContext } from "@/lib/language-context";
 import { VoiceToggle } from "@/components/VoiceToggle";
-import { speakText, stopPlayback, unlockAudio } from "@/lib/speech-client";
+import { playWav, readAudioDataUrl, speakText, stopPlayback, unlockAudio } from "@/lib/speech-client";
 import {
   countWords,
   heuristicEvaluation,
@@ -35,6 +35,8 @@ import {
   type MockExamLevel,
   type MockExamPaper,
 } from "@/types/mock-exam";
+
+import { examDeadline, examSecondsRemaining } from "@/lib/exam-timer";
 
 type Phase = "setup" | "exam" | "scoring" | "report";
 
@@ -110,12 +112,12 @@ function OptionButton({
       aria-pressed={selected}
       onClick={onClick}
       className={`flex min-h-[48px] w-full items-start gap-3 rounded-[0.25rem] border-2 px-3 py-2.5 text-left text-sm transition-colors ${
-        selected ? "border-ink bg-[var(--brand-primary)] font-bold text-[var(--brand-primary-text)] shadow-hard-sm" : "border-ink/25 bg-surface text-ink hover:border-ink"
+        selected ? "border-white/10 bg-[var(--accent)] font-bold text-[var(--brand-primary-text)] shadow-hard-sm" : "border-white/10/25 bg-white/5 text-white hover:border-white/10"
       }`}
     >
       <span
         className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-[0.7rem] font-bold ${
-          selected ? "border-ink bg-ink text-[var(--brand-primary)]" : "border-ink/40 text-ink-soft"
+          selected ? "border-white/10 bg-white/5 backdrop-blur-lg text-[var(--accent-text)]" : "border-white/10/40 text-white/60"
         }`}
         aria-hidden="true"
       >
@@ -140,9 +142,9 @@ function QuestionCard({
   onSelect: (optionIndex: number) => void;
 }) {
   return (
-    <div className="rounded-[0.25rem] border-2 border-ink bg-canvas p-4">
-      <p className="text-sm font-bold leading-snug text-ink">
-        <span className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink bg-ink text-[0.7rem] font-bold text-[var(--brand-primary)]">
+    <div className="rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4">
+      <p className="text-sm font-bold leading-snug text-white">
+        <span className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white/10 bg-white/5 backdrop-blur-lg text-[0.7rem] font-bold text-[var(--accent-text)]">
           {index + 1}
         </span>
         {question}
@@ -201,19 +203,25 @@ export function MockExamClient() {
   const [listeningResult, setListeningResult] = useState<ObjectiveScore | null>(null);
   const [evaluation, setEvaluation] = useState<{ writing: CefrEvaluation; speaking: CefrEvaluation; source: "ai" | "mixed" | "heuristic" } | null>(null);
 
+  const examDeadlineRef = useRef<number | null>(null);
   const submitGuardRef = useRef(false);
   const queryAppliedRef = useRef(false);
+  const listeningAbortRef = useRef<AbortController | null>(null);
 
   // Reset board and paper when the active target language changes.
   useEffect(() => {
     const first = language.targetConfig.exams[0];
-    setBoard(first?.value ?? "goethe");
-    setLevel(first?.levels.includes("B1") ? "B1" : ((first?.levels[0] as MockExamLevel) ?? "B1"));
-    setPaper(null);
-    setPhase("setup");
-    setError("");
-    setTimerRunning(false);
+    listeningAbortRef.current?.abort();
+    listeningAbortRef.current = null;
     stopPlayback();
+    queueMicrotask(() => {
+      setBoard(first?.value ?? "goethe");
+      setLevel(first?.levels.includes("B1") ? "B1" : ((first?.levels[0] as MockExamLevel) ?? "B1"));
+      setPaper(null);
+      setPhase("setup");
+      setError("");
+      setTimerRunning(false);
+    });
   }, [language.languageCode, language.targetConfig]);
 
   // Accept ?board=...&level=... links from the exam overview page.
@@ -224,12 +232,14 @@ export function MockExamClient() {
       const params = new URLSearchParams(window.location.search);
       const requestedBoard = params.get("board");
       const requestedLevel = (params.get("level") ?? "").toUpperCase();
-      if (requestedBoard && language.targetConfig.exams.some((item) => item.value === requestedBoard)) {
-        setBoard(requestedBoard);
-      }
-      if (LEVEL_OPTIONS.includes(requestedLevel as MockExamLevel)) {
-        setLevel(requestedLevel as MockExamLevel);
-      }
+      queueMicrotask(() => {
+        if (requestedBoard && language.targetConfig.exams.some((item) => item.value === requestedBoard)) {
+          setBoard(requestedBoard);
+        }
+        if (LEVEL_OPTIONS.includes(requestedLevel as MockExamLevel)) {
+          setLevel(requestedLevel as MockExamLevel);
+        }
+      });
     } catch {
       // ignore
     }
@@ -238,6 +248,8 @@ export function MockExamClient() {
 
   useEffect(() => {
     return () => {
+      listeningAbortRef.current?.abort();
+      listeningAbortRef.current = null;
       stopPlayback();
     };
   }, []);
@@ -258,37 +270,93 @@ export function MockExamClient() {
     }
   }
 
+  const [loadingStatus, setLoadingStatus] = useState<string>("");
+  const HISTORY_PREFIX = "generated_exam_history_";
+  const [examHistory, setExamHistory] = useState<Record<string, string[]>>(() => {
+    try {
+      const merged: Record<string, string[]> = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith(HISTORY_PREFIX)) continue;
+        const languageCode = key.slice(HISTORY_PREFIX.length);
+        const stored = localStorage.getItem(key);
+        if (!stored) continue;
+        const parsed: unknown = JSON.parse(stored);
+        const add = (lang: string, titles: unknown) => {
+          if (!Array.isArray(titles)) return;
+          if (!merged[lang]) merged[lang] = [];
+          for (const title of titles) {
+            if (typeof title === "string" && !merged[lang].includes(title)) merged[lang].push(title);
+          }
+        };
+        if (Array.isArray(parsed)) {
+          add(languageCode, parsed);
+        } else if (parsed && typeof parsed === "object") {
+          // Legacy format: the whole history object was stored under one language key.
+          for (const [lang, titles] of Object.entries(parsed as Record<string, unknown>)) add(lang, titles);
+        }
+      }
+      return merged;
+    } catch {
+      return {};
+    }
+  });
+
+  function saveExamHistory(history: Record<string, string[]>, languageCode: string, title: string) {
+    const items = history[languageCode] || [];
+    const updated = [title, ...items.filter((t) => t !== title)].slice(0, 25);
+    const newHistory = { ...history, [languageCode]: updated };
+    try {
+      localStorage.setItem(`${HISTORY_PREFIX}${languageCode}`, JSON.stringify(updated));
+    } catch {
+      // ignore storage errors
+    }
+    setExamHistory(newHistory);
+  }
+
   async function generateExam() {
     setLoading(true);
     setError("");
     setPaper(null);
+    setLoadingStatus("");
+    const lang = language.resolveLanguage();
+    const languageCode = lang.code;
+    const languageName = lang.name;
+    const excludedTopics = (examHistory[languageCode] || []).slice();
     try {
-      const res = await fetch("/api/exam/mock", {
+      setLoadingStatus("Drafting " + languageName + " Reading & Grammar...");
+      const res = await fetch("/api/mock-exam/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ board, level, language: language.resolveLanguage() }),
+        body: JSON.stringify({ languageCode, languageName, examBoard: board, level, excludedTopics }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json?.error?.message ?? "Could not generate the exam.");
+      if (!res.ok) throw new Error(json?.error ?? "Could not generate the exam.");
       const check = parseMockExamPaper(json);
       if (!check.ok) {
         throw new Error("The exam generator returned an incomplete paper. Try again or pick another board.");
       }
+      const newTitle = check.paper.sections.reading.passageTitle || check.paper.title || "Mock Exam";
+      saveExamHistory(examHistory, languageCode, newTitle);
       setPaper(check.paper);
+      setLoadingStatus("Composing " + languageName + " Listening & Speaking...");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not generate the exam.");
     } finally {
       setLoading(false);
+      setLoadingStatus("");
     }
   }
 
-  function sectionTimeSeconds(index: number): number {
-    if (!paper) return 0;
-    return Math.floor((paper.durationMinutes * 60) / 4);
+
+  function cancelListeningRequest() {
+    listeningAbortRef.current?.abort();
+    listeningAbortRef.current = null;
   }
 
   function startExam() {
     if (!paper) return;
+    cancelListeningRequest();
     stopPlayback();
     submitGuardRef.current = false;
     setReadingMc({});
@@ -298,7 +366,8 @@ export function MockExamClient() {
     setSpeakingTranscript("");
     setManualBullets(paper.sections.writing.bulletPoints.map(() => false));
     setSection(0);
-    setTimeLeft(sectionTimeSeconds(0));
+    examDeadlineRef.current = examDeadline(paper.durationMinutes, Date.now());
+    setTimeLeft(examSecondsRemaining(examDeadlineRef.current, Date.now()));
     setPlaysLeft(paper.sections.listening.maxPlays);
     setAudioPlaying(false);
     setCachedAudioUrl(null);
@@ -313,21 +382,17 @@ export function MockExamClient() {
 
   useEffect(() => {
     if (phase !== "exam" || !timerRunning) return;
-    const id = window.setInterval(() => setTimeLeft((value) => Math.max(0, value - 1)), 1000);
+    const id = window.setInterval(() => {
+      if (examDeadlineRef.current !== null) setTimeLeft(examSecondsRemaining(examDeadlineRef.current, Date.now()));
+    }, 1000);
     return () => window.clearInterval(id);
   }, [phase, timerRunning]);
-
-  useEffect(() => {
-    if (phase === "exam" && timerRunning && timeLeft <= 0) {
-      void submitExam();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, timerRunning, timeLeft]);
 
   async function submitExam() {
     if (!paper || submitGuardRef.current) return;
     submitGuardRef.current = true;
     setTimerRunning(false);
+    cancelListeningRequest();
     stopPlayback();
     setAudioPlaying(false);
     setPhase("scoring");
@@ -410,15 +475,23 @@ export function MockExamClient() {
     void fetch("/api/activity", { method: "POST" });
   }
 
+  useEffect(() => {
+    if (phase === "exam" && timerRunning && timeLeft <= 0) {
+      void submitExam();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, timerRunning, timeLeft]);
+
   function changeSection(next: number) {
     if (!paper) return;
     const bounded = Math.max(0, Math.min(3, next));
     if (bounded !== 1) {
+      cancelListeningRequest();
       stopPlayback();
       setAudioPlaying(false);
     }
     setSection(bounded);
-    setTimeLeft(sectionTimeSeconds(bounded));
+    // Section navigation must not grant extra time or restart the exam clock.
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -428,21 +501,21 @@ export function MockExamClient() {
     setAudioPlaying(true);
     setPlaysLeft((value) => Math.max(0, value - 1));
 
-    // Check if we have cached audio from a previous play
+    // Replay the cached audio from the first play.
     if (cachedAudioUrl) {
-      const audioEl = new Audio(cachedAudioUrl);
-      audioEl.onended = () => setAudioPlaying(false);
-      audioEl.onerror = () => setAudioPlaying(false);
-      audioEl.play().catch(() => setAudioPlaying(false));
+      await playWav(cachedAudioUrl, { onEnd: () => setAudioPlaying(false) });
       return;
     }
 
-    // Build dialogue turns from the paper if available
-    const dialogue = paper.sections.listening.dialogue;
-    let textForTts = paper.sections.listening.transcript; // fallback to full transcript
+    const listening = paper.sections.listening;
+    const dialogue = listening.dialogue;
 
+    // Multi-speaker: ask /api/tts to join the dialogue turns.
     if (Array.isArray(dialogue) && dialogue.length >= 2) {
-      // Multi-speaker: use /api/tts with dialogue turns
+      cancelListeningRequest();
+      const controller = new AbortController();
+      listeningAbortRef.current = controller;
+      let dataUrl: string | null = null;
       try {
         const response = await fetch("/api/tts", {
           method: "POST",
@@ -450,51 +523,44 @@ export function MockExamClient() {
           body: JSON.stringify({
             text: "",
             language: paper.languageCode,
-            gender: "female", // host voice
-            dialogue: dialogue.map((t) => ({
-              speaker: t.speaker,
-              role: t.role, // "host" or "guest"
-              text: t.text,
-              locale: (t as { locale?: string }).locale || paper.languageCode,
-            })),
+            gender: "female",
+            dialogue: dialogue.map((t) => ({ speaker: t.speaker, role: t.role, text: t.text })),
           }),
+          signal: controller.signal,
         });
-        if (response.ok) {
-          const data = await response.json();
-          if (!data.fallback && typeof data.audio === "string" && data.audio) {
-            // Play the multi-speaker MP3 audio
-            const audioUrl = `data:audio/mpeg;base64,${data.audio}`;
-            setCachedAudioUrl(audioUrl); // cache for instant replay
-            const audioEl = new Audio(audioUrl);
-            audioEl.onended = () => setAudioPlaying(false);
-            audioEl.onerror = () => setAudioPlaying(false);
-            audioEl.play().catch(() => setAudioPlaying(false));
-            return;
-          }
-        }
+        if (controller.signal.aborted) return;
+        dataUrl = await readAudioDataUrl(response);
       } catch (err) {
+        if (controller.signal.aborted) return;
         console.error("[mock-exam] Dialogue TTS fetch failed:", err);
+      } finally {
+        if (listeningAbortRef.current === controller) listeningAbortRef.current = null;
       }
-      // Fall back to single transcript if dialogue synthesis fails
-      textForTts = paper.sections.listening.transcript;
+      if (controller.signal.aborted) return;
+      if (dataUrl) {
+        setCachedAudioUrl(dataUrl);
+        await playWav(dataUrl, { onEnd: () => setAudioPlaying(false) });
+        return;
+      }
     }
 
-    // Single-speaker: use existing speakText helper
-    const used = await speakText({
-      text: textForTts,
+    // Single-speaker or dialogue failure: speak the transcript.
+    await speakText({
+      text: listening.transcript,
       language: language.resolveLanguage(),
       gender: language.voiceGender,
       onEnd: () => setAudioPlaying(false),
     });
-    if (used === "none") setAudioPlaying(false);
   }
 
   function stopListeningAudio() {
+    cancelListeningRequest();
     stopPlayback();
     setAudioPlaying(false);
   }
 
   function newExam() {
+    cancelListeningRequest();
     stopPlayback();
     setPhase("setup");
     setPaper(null);
@@ -517,18 +583,18 @@ export function MockExamClient() {
     return (
       <>
         <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
-          <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-ink p-5 text-surface shadow-hard sm:p-8 lg:p-12">
-            <div className="inline-flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--brand-primary)]">
-              <span className="h-1.5 w-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
+          <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-white/10 p-5 text-white/60 shadow-hard sm:p-8 lg:p-12">
+            <div className="inline-flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--accent-text)]">
+              <span className="h-1.5 w-1.5 bg-[var(--accent)]" aria-hidden="true" />
               Mock Exam Simulator · {config.flag} {config.name}
             </div>
             <h1 className="mt-4 max-w-3xl font-display text-3xl uppercase leading-[0.95] tracking-tight sm:text-5xl">
-              A full exam. <span className="text-[var(--brand-primary)]">Reading, listening, writing, speaking.</span>
+              A full exam. <span className="text-[var(--accent-text)]">Reading, listening, writing, speaking.</span>
             </h1>
             <div className="mt-4">
               <VoiceToggle />
             </div>
-            <p className="mt-4 max-w-2xl text-base leading-relaxed text-surface/80">
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-white/60/80">
               Pick your board and level. The generator writes a complete paper with a real reading passage, a listening
               recording, a writing task and a speaking room. Finish all four sections to get an Examiner Report out of 100.
             </p>
@@ -536,16 +602,16 @@ export function MockExamClient() {
 
           <section className="mt-10 card p-5 sm:p-6" aria-labelledby="exam-setup-heading">
             <p className="eyebrow">Step 1 · Choose your paper</p>
-            <h2 id="exam-setup-heading" className="mt-2 font-display text-2xl uppercase tracking-tight text-ink">
+            <h2 id="exam-setup-heading" className="mt-2 font-display text-2xl uppercase tracking-tight text-white">
               {config.name} {level} · {activeBoard?.label ?? board}
             </h2>
             <div className="mt-5 grid gap-4 sm:grid-cols-3">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Exam board</p>
+                <p className="text-xs font-bold uppercase tracking-[0.08em] text-white/60">Exam board</p>
                 <select
                   value={board}
                   onChange={(event) => selectBoard(event.target.value)}
-                  className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-3 py-2.5 text-sm font-bold text-ink"
+                  className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-white/50 bg-transparent px-3 py-2.5 text-sm font-bold text-white"
                 >
                   {boards.map((item) => (
                     <option key={item.value} value={item.value}>{item.label}</option>
@@ -553,7 +619,7 @@ export function MockExamClient() {
                 </select>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">CEFR level</p>
+                <p className="text-xs font-bold uppercase tracking-[0.08em] text-white/60">CEFR level</p>
                 <select
                   value={level}
                   onChange={(event) => {
@@ -561,7 +627,7 @@ export function MockExamClient() {
                     setPaper(null);
                     setError("");
                   }}
-                  className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-3 py-2.5 text-sm font-bold text-ink"
+                  className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-white/50 bg-transparent px-3 py-2.5 text-sm font-bold text-white"
                 >
                   {effectiveLevels.map((item) => (
                     <option key={item} value={item}>{item}</option>
@@ -576,12 +642,12 @@ export function MockExamClient() {
                   className="btn btn-primary min-h-[46px] w-full disabled:opacity-60"
                 >
                   {loading ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                  {loading ? "Building your exam…" : paper ? "Generate a new exam" : "Generate exam"}
+                  {loading ? (loadingStatus || "Building your exam…") : paper ? "Generate a new exam" : "Generate exam"}
                 </button>
               </div>
             </div>
             {error ? (
-              <p className="mt-4 rounded-[0.25rem] border-2 border-coral bg-coral/10 px-3.5 py-2.5 text-sm font-medium text-coral-deep" role="alert">
+              <p className="mt-4 rounded-[0.25rem] border-2 border-red-500 bg-red-500/10 px-3.5 py-2.5 text-sm font-medium text-white" role="alert">
                 {error}
               </p>
             ) : null}
@@ -592,10 +658,10 @@ export function MockExamClient() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="eyebrow">{paper.examBoard} · {paper.level} · {paper.languageCode.toUpperCase()}</p>
-                  <h2 className="mt-3 font-display text-2xl uppercase leading-none tracking-tight text-ink sm:text-3xl">
+                  <h2 className="mt-3 font-display text-2xl uppercase leading-none tracking-tight text-white sm:text-3xl">
                     {paper.title}
                   </h2>
-                  <p className="mt-2 text-sm text-ink-soft">
+                  <p className="mt-2 text-sm text-white/60">
                     {paper.durationMinutes} minutes · 4 sections · pass mark 60 / 100
                   </p>
                 </div>
@@ -604,37 +670,37 @@ export function MockExamClient() {
                 </button>
               </div>
               <ol className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <li className="rounded-[0.25rem] border-2 border-ink bg-canvas p-4 text-ink">
-                  <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-ink-soft">1 · {sectionLabels.reading}</p>
+                <li className="rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4 text-white">
+                  <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-white/60">1 · {sectionLabels.reading}</p>
                   <p className="mt-1 font-bold">{paper.sections.reading.passageTitle}</p>
-                  <p className="mt-1 text-xs text-ink-soft">
+                  <p className="mt-1 text-xs text-white/60">
                     {paper.sections.reading.questions.length} questions · {paper.sections.reading.gapFill.blanks.length} gaps
                   </p>
                 </li>
-                <li className="rounded-[0.25rem] border-2 border-ink bg-canvas p-4 text-ink">
-                  <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-ink-soft">2 · {sectionLabels.listening}</p>
+                <li className="rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4 text-white">
+                  <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-white/60">2 · {sectionLabels.listening}</p>
                   <p className="mt-1 font-bold">{paper.sections.listening.audioTitle}</p>
-                  <p className="mt-1 text-xs text-ink-soft">
+                  <p className="mt-1 text-xs text-white/60">
                     {paper.sections.listening.questions.length} questions · {paper.sections.listening.maxPlays} plays
                   </p>
                 </li>
-                <li className="rounded-[0.25rem] border-2 border-ink bg-canvas p-4 text-ink">
-                  <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-ink-soft">3 · {sectionLabels.writing}</p>
+                <li className="rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4 text-white">
+                  <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-white/60">3 · {sectionLabels.writing}</p>
                   <p className="mt-1 font-bold">{paper.sections.writing.taskTitle}</p>
-                  <p className="mt-1 text-xs text-ink-soft">
+                  <p className="mt-1 text-xs text-white/60">
                     {paper.sections.writing.minWords}–{paper.sections.writing.maxWords} words · {paper.sections.writing.bulletPoints.length} bullet points
                   </p>
                 </li>
-                <li className="rounded-[0.25rem] border-2 border-ink bg-canvas p-4 text-ink">
-                  <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-ink-soft">4 · {sectionLabels.speaking}</p>
+                <li className="rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4 text-white">
+                  <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-white/60">4 · {sectionLabels.speaking}</p>
                   <p className="mt-1 font-bold">{paper.sections.speaking.part2.topic}</p>
-                  <p className="mt-1 text-xs text-ink-soft">2 parts · recording · AI examiner</p>
+                  <p className="mt-1 text-xs text-white/60">2 parts · recording · AI examiner</p>
                 </li>
               </ol>
             </section>
           ) : (
-            <section className="mt-8 rounded-[0.5rem] border-2 border-dashed border-ink/40 bg-surface/60 p-6 text-sm leading-relaxed text-ink-soft">
-              Choose a board and level, then select <strong className="text-ink">Generate exam</strong>. The paper is validated
+            <section className="mt-8 rounded-[0.5rem] border-2 border-dashed border-white/10/40 bg-white/5 backdrop-blur-lg/60 p-6 text-sm leading-relaxed text-white/60">
+              Choose a board and level, then select <strong className="text-white">Generate exam</strong>. The paper is validated
               before it is shown, so it always contains a full passage, questions, audio transcript, writing task and speaking prompts.
             </section>
           )}
@@ -654,9 +720,9 @@ export function MockExamClient() {
       <>
         <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-10 sm:px-6 lg:px-10">
           <section className="card mx-auto max-w-2xl p-8 text-center">
-            <LoaderCircle className="mx-auto h-8 w-8 animate-spin text-ink" aria-hidden="true" />
-            <h1 className="mt-4 font-display text-2xl uppercase tracking-tight text-ink">Scoring your exam…</h1>
-            <p className="mt-2 text-sm text-ink-soft">
+            <LoaderCircle className="mx-auto h-8 w-8 animate-spin text-white" aria-hidden="true" />
+            <h1 className="mt-4 font-display text-2xl uppercase tracking-tight text-white">Scoring your exam…</h1>
+            <p className="mt-2 text-sm text-white/60">
               Marking reading and listening, then checking writing and speaking against the CEFR criteria.
             </p>
           </section>
@@ -702,10 +768,10 @@ export function MockExamClient() {
     <>
       <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
         {/* Exam header: title, stepper, countdown, finish */}
-        <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-ink p-4 text-surface shadow-hard sm:p-6">
+        <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-white/10 p-4 text-white/60 shadow-hard sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="inline-flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-[0.14em] text-[var(--brand-primary)]">
+              <p className="inline-flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-[0.14em] text-[var(--accent-text)]">
                 {paper.examBoard} · {paper.level} · {config.name}
               </p>
               <h1 className="mt-2.5 font-display text-xl uppercase leading-none tracking-tight sm:text-2xl">
@@ -715,7 +781,7 @@ export function MockExamClient() {
             <div className="flex flex-wrap items-center gap-2.5">
               <div
                 className={`flex items-center gap-2 rounded-[0.3rem] border-2 px-3 py-2 font-display text-xl leading-none tabular-nums ${
-                  timerLow ? "border-ink bg-coral text-surface" : "border-ink bg-[var(--brand-primary)] text-[var(--brand-primary-text)]"
+                  timerLow ? "border-white/10 bg-red-500 text-white/60" : "border-white/10 bg-[var(--accent)] text-[var(--brand-primary-text)]"
                 }`}
                 role="timer"
                 aria-label={`Time remaining ${fmtTime(timeLeft)}`}
@@ -741,8 +807,8 @@ export function MockExamClient() {
                   aria-current={active ? "step" : undefined}
                   className={`flex min-h-[46px] items-center gap-2 rounded-[0.25rem] border-2 px-3 py-2 text-left text-xs font-bold uppercase tracking-[0.06em] transition-colors ${
                     active
-                      ? "border-[var(--brand-border)] bg-[var(--brand-primary)] text-[var(--brand-primary-text)]"
-                      : "border-surface/30 text-surface/80 hover:border-[var(--brand-border)] hover:text-[var(--brand-primary)]"
+                      ? "border-[var(--brand-border)] bg-[var(--accent)] text-[var(--brand-primary-text)]"
+                      : "border-white/30 text-white/60/80 hover:border-[var(--brand-border)] hover:text-[var(--accent-text)]"
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -759,18 +825,18 @@ export function MockExamClient() {
             <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
               <article className="card p-5 sm:p-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
                 <p className="eyebrow">1 · {sectionLabels.reading} · passage</p>
-                <h2 className="mt-3 font-display text-2xl uppercase leading-none tracking-tight text-ink">{reading.passageTitle}</h2>
-                <p className="mt-4 whitespace-pre-line text-[0.95rem] leading-7 text-ink">{reading.passageText}</p>
-                <div className="mt-6 border-t-2 border-ink pt-5">
+                <h2 className="mt-3 font-display text-2xl uppercase leading-none tracking-tight text-white">{reading.passageTitle}</h2>
+                <p className="mt-4 whitespace-pre-line text-[0.95rem] leading-7 text-white">{reading.passageText}</p>
+                <div className="mt-6 border-t-2 border-white/10 pt-5">
                   <p className="eyebrow">Gap fill · {reading.gapFill.title}</p>
-                  <p className="mt-3 text-[0.95rem] leading-8 text-ink">
+                  <p className="mt-3 text-[0.95rem] leading-8 text-white">
                     {reading.gapFill.textWithBlanks.split(/(\[\d+\])/g).map((part, index) => {
                       const match = part.match(/^\[(\d+)\]$/);
                       if (match) {
                         return (
                           <span
                             key={index}
-                            className="mx-0.5 inline-flex items-center rounded-[0.2rem] border-2 border-ink bg-[var(--brand-primary)] px-1.5 py-0.5 align-middle text-xs font-bold text-[var(--brand-primary-text)]"
+                            className="mx-0.5 inline-flex items-center rounded-[0.2rem] border-2 border-white/10 bg-[var(--accent)] px-1.5 py-0.5 align-middle text-xs font-bold text-[var(--brand-primary-text)]"
                             aria-label={`Blank ${match[1]}`}
                           >
                             [{match[1]}]
@@ -780,7 +846,7 @@ export function MockExamClient() {
                       return <span key={index}>{part}</span>;
                     })}
                   </p>
-                  <p className="mt-3 text-xs text-ink-soft">
+                  <p className="mt-3 text-xs text-white/60">
                     Pick one option for each numbered blank in the right-hand panel.
                   </p>
                 </div>
@@ -789,7 +855,7 @@ export function MockExamClient() {
               <div className="space-y-5">
                 <section className="card p-5 sm:p-6" aria-label="Reading comprehension questions">
                   <p className="eyebrow">Part A · Comprehension</p>
-                  <h2 className="mt-2 font-display text-xl uppercase tracking-tight text-ink">
+                  <h2 className="mt-2 font-display text-xl uppercase tracking-tight text-white">
                     {reading.questions.length} questions on the passage
                   </h2>
                   <div className="mt-4 space-y-4">
@@ -808,13 +874,13 @@ export function MockExamClient() {
 
                 <section className="card p-5 sm:p-6" aria-label="Gap fill options">
                   <p className="eyebrow">Part B · {reading.gapFill.title}</p>
-                  <h2 className="mt-2 font-display text-xl uppercase tracking-tight text-ink">Choose the right word for each gap</h2>
+                  <h2 className="mt-2 font-display text-xl uppercase tracking-tight text-white">Choose the right word for each gap</h2>
                   <div className="mt-4 space-y-4">
                     {reading.gapFill.blanks.map((blank) => {
                       const selected = gapAnswers[blank.blankNumber];
                       return (
-                        <div key={blank.blankNumber} className="rounded-[0.25rem] border-2 border-ink bg-canvas p-4">
-                          <p className="text-sm font-bold text-ink">
+                        <div key={blank.blankNumber} className="rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4">
+                          <p className="text-sm font-bold text-white">
                             Blank [{blank.blankNumber}]
                           </p>
                           <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
@@ -828,11 +894,11 @@ export function MockExamClient() {
                                   onClick={() => setGapAnswers((prev) => ({ ...prev, [blank.blankNumber]: optionIndex }))}
                                   className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[0.25rem] border-2 px-3 py-2 text-sm transition-colors ${
                                     active
-                                      ? "border-ink bg-[var(--brand-primary)] font-bold text-[var(--brand-primary-text)] shadow-hard-sm"
-                                      : "border-ink/25 bg-surface text-ink hover:border-ink"
+                                      ? "border-white/10 bg-[var(--accent)] font-bold text-[var(--brand-primary-text)] shadow-hard-sm"
+                                      : "border-white/10/25 bg-white/5 text-white hover:border-white/10"
                                   }`}
                                 >
-                                  <span className="text-[0.65rem] font-bold text-ink-soft">{String.fromCharCode(65 + optionIndex)}</span>
+                                  <span className="text-[0.65rem] font-bold text-white/60">{String.fromCharCode(65 + optionIndex)}</span>
                                   {option}
                                 </button>
                               );
@@ -856,17 +922,17 @@ export function MockExamClient() {
                     <p className="eyebrow">2 · {sectionLabels.listening}</p>
                     <span
                       className={`rounded-[0.2rem] border-2 px-2.5 py-1 text-xs font-bold uppercase tracking-[0.06em] ${
-                        playsLeft === 0 ? "border-coral bg-coral/10 text-coral-deep" : "border-ink bg-[var(--brand-primary)] text-[var(--brand-primary-text)]"
+                        playsLeft === 0 ? "border-red-500 bg-red-500/10 text-white" : "border-white/10 bg-[var(--accent)] text-[var(--brand-primary-text)]"
                       }`}
                     >
                       Plays remaining: {playsLeft} of {listening.maxPlays}
                     {(listening.dialogue?.length ?? 0) >= 2 && (
-                      <span className="text-xs font-bold uppercase tracking-[0.06em] text-ink-soft ml-2">Multi‑speaker</span>
+                      <span className="text-xs font-bold uppercase tracking-[0.06em] text-white/60 ml-2">Multi‑speaker</span>
                     )}
                     </span>
                   </div>
-                  <h2 className="mt-3 font-display text-2xl uppercase leading-none tracking-tight text-ink">{listening.audioTitle}</h2>
-                  <p className="mt-2 text-sm text-ink-soft">
+                  <h2 className="mt-3 font-display text-2xl uppercase leading-none tracking-tight text-white">{listening.audioTitle}</h2>
+                  <p className="mt-2 text-sm text-white/60">
                     Listen to the recording. You can play it {listening.maxPlays} times, like in the real exam.
                   </p>
                   <div className="mt-5 flex flex-wrap items-center gap-2.5">
@@ -889,26 +955,26 @@ export function MockExamClient() {
                     </button>
                   </div>
                   {audioPlaying ? (
-                    <div className="mt-4 flex items-center gap-3 rounded-[0.25rem] border-2 border-ink bg-canvas p-3" role="status">
-                      <Volume2 className="h-5 w-5 shrink-0 animate-pulse text-ink" aria-hidden="true" />
+                    <div className="mt-4 flex items-center gap-3 rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-3" role="status">
+                      <Volume2 className="h-5 w-5 shrink-0 animate-pulse text-white" aria-hidden="true" />
                       <div className="flex h-4 flex-1 items-end gap-1" aria-hidden="true">
                         {[35, 70, 45, 90, 60, 80, 40, 75, 55, 95, 50, 65].map((height, index) => (
-                          <span key={index} className="w-1.5 flex-1 animate-pulse rounded-sm bg-ink" style={{ height: `${height}%`, animationDelay: `${index * 90}ms` }} />
+                          <span key={index} className="w-1.5 flex-1 animate-pulse rounded-sm bg-white/5 backdrop-blur-lg" style={{ height: `${height}%`, animationDelay: `${index * 90}ms` }} />
                         ))}
                       </div>
-                      <span className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Audio playing</span>
+                      <span className="text-xs font-bold uppercase tracking-[0.08em] text-white/60">Audio playing</span>
                     </div>
                   ) : null}
                   {playsLeft === 0 && !audioPlaying ? (
                     <div className="mt-4">
-                      <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Transcript (available after your last play)</p>
-                      <p className="mt-2 max-h-56 overflow-y-auto whitespace-pre-line rounded-[0.25rem] border-2 border-ink bg-surface p-3 text-sm leading-relaxed text-ink">
+                      <p className="text-xs font-bold uppercase tracking-[0.08em] text-white/60">Transcript (available after your last play)</p>
+                      <p className="mt-2 max-h-56 overflow-y-auto whitespace-pre-line rounded-[0.25rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-3 text-sm leading-relaxed text-white">
                         {listening.transcript}
                       </p>
                       <button
                         type="button"
                         onClick={() => setShowTranscript((value) => !value)}
-                        className="mt-2 text-xs font-bold uppercase tracking-[0.06em] text-ink-soft underline hover:text-ink"
+                        className="mt-2 text-xs font-bold uppercase tracking-[0.06em] text-white/60 underline hover:text-white"
                       >
                         {showTranscript ? "Hide transcript" : "Transcript shown above"}
                       </button>
@@ -916,9 +982,9 @@ export function MockExamClient() {
                   ) : null}
                 </section>
 
-                <div className="rounded-[0.25rem] border-2 border-ink bg-ink p-4 text-surface">
-                  <p className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--brand-primary)]">Exam tip</p>
-                  <p className="mt-2 text-sm leading-relaxed text-surface/80">
+                <div className="rounded-[0.25rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-4 text-white/60">
+                  <p className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--accent-text)]">Exam tip</p>
+                  <p className="mt-2 text-sm leading-relaxed text-white/60/80">
                     Read the questions first. On the first play, listen for the main idea. On the second play, check numbers,
                     times and names.
                   </p>
@@ -927,7 +993,7 @@ export function MockExamClient() {
 
               <section className="card p-5 sm:p-6 lg:col-span-7" aria-label="Listening questions">
                 <p className="eyebrow">Questions</p>
-                                  <h2 className="mt-2 font-display text-xl uppercase tracking-tight text-ink">
+                                  <h2 className="mt-2 font-display text-xl uppercase tracking-tight text-white">
                     Choose the correct answer for each question
                   </h2>
                 <div className="mt-4 space-y-4">
@@ -942,7 +1008,7 @@ export function MockExamClient() {
                     />
                   ))}
                 </div>
-                <p className="mt-4 text-xs text-ink-soft">
+                <p className="mt-4 text-xs text-white/60">
                   Answered {Object.keys(listeningAnswers).length} of {listening.questions.length}.
                 </p>
               </section>
@@ -955,16 +1021,16 @@ export function MockExamClient() {
               <div className="space-y-5 lg:col-span-5">
                 <section className="card p-5 sm:p-6">
                   <p className="eyebrow">3 · {sectionLabels.writing}</p>
-                  <h2 className="mt-3 font-display text-2xl uppercase leading-none tracking-tight text-ink">{writing.taskTitle}</h2>
-                  <p className="mt-3 text-[0.95rem] leading-relaxed text-ink">{writing.scenario}</p>
-                  <p className="mt-3 text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">
+                  <h2 className="mt-3 font-display text-2xl uppercase leading-none tracking-tight text-white">{writing.taskTitle}</h2>
+                  <p className="mt-3 text-[0.95rem] leading-relaxed text-white">{writing.scenario}</p>
+                  <p className="mt-3 text-xs font-bold uppercase tracking-[0.08em] text-white/60">
                     Target length: {writing.minWords}–{writing.maxWords} words
                   </p>
                 </section>
 
                 <section className="card p-5 sm:p-6" aria-label="Mandatory bullet points">
                   <p className="eyebrow">Mandatory bullet points</p>
-                  <p className="mt-2 text-sm text-ink-soft">Tick each point when your text covers it. The checklist also detects key words automatically.</p>
+                  <p className="mt-2 text-sm text-white/60">Tick each point when your text covers it. The checklist also detects key words automatically.</p>
                   <ul className="mt-3 space-y-2">
                     {writing.bulletPoints.map((bullet, index) => {
                       const covered = bulletStates[index];
@@ -981,12 +1047,12 @@ export function MockExamClient() {
                               })
                             }
                             className={`flex min-h-[44px] w-full items-start gap-2.5 rounded-[0.25rem] border-2 px-3 py-2 text-left text-sm transition-colors ${
-                              covered ? "border-mint-deep bg-mint/20 text-ink" : "border-ink/30 bg-surface text-ink hover:border-ink"
+                              covered ? "border-green-500 bg-green-500/20 text-white" : "border-white/10/30 bg-white/5 text-white hover:border-white/10"
                             }`}
                           >
                             <span
                               className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[0.15rem] border-2 ${
-                                covered ? "border-mint-deep bg-mint text-ink" : "border-ink/40 text-transparent"
+                                covered ? "border-green-500 bg-green-500 text-white" : "border-white/10/40 text-transparent"
                               }`}
                               aria-hidden="true"
                             >
@@ -1006,7 +1072,7 @@ export function MockExamClient() {
                   <p className="eyebrow">Your text</p>
                   <span
                     className={`rounded-[0.2rem] border-2 px-2.5 py-1 text-xs font-bold tabular-nums ${
-                      inRange ? "border-mint-deep bg-mint text-ink" : words > writing.maxWords ? "border-coral bg-coral/15 text-coral-deep" : "border-ink bg-canvas text-ink"
+                      inRange ? "border-green-500 bg-green-500 text-white" : words > writing.maxWords ? "border-red-500 bg-red-500/15 text-white" : "border-white/10 bg-black/50 text-white"
                     }`}
                     role="status"
                     aria-live="polite"
@@ -1021,9 +1087,9 @@ export function MockExamClient() {
                   onChange={(event) => setWritingText(event.target.value)}
                   rows={14}
                   placeholder={`Write your text in ${config.name} here…`}
-                  className="mt-4 w-full rounded-[0.25rem] border-2 border-ink bg-surface px-4 py-3 text-[0.95rem] leading-7 text-ink focus:outline-none focus:ring-4 focus:ring-sun"
+                  className="mt-4 w-full rounded-[0.25rem] border-2 border-white/10 bg-white/5 px-4 py-3 text-[0.95rem] leading-7 text-white focus:outline-none focus:ring-4 focus:ring-sun"
                 />
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-white/60">
                   <span>
                     {words === 0
                       ? "Start writing. Cover every bullet point in full sentences."
@@ -1038,7 +1104,7 @@ export function MockExamClient() {
                   </span>
                 </div>
                 {words > 0 && writingText.trim().split(/\n\s*\n/).length === 1 ? (
-                  <p className="mt-2 text-xs text-ink-soft">Tip: add paragraphs (an empty line) for greeting, main part and closing.</p>
+                  <p className="mt-2 text-xs text-white/60">Tip: add paragraphs (an empty line) for greeting, main part and closing.</p>
                 ) : null}
               </section>
             </div>
@@ -1050,9 +1116,9 @@ export function MockExamClient() {
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="eyebrow">4 · {sectionLabels.speaking}</p>
-                  <h2 className="mt-2 font-display text-2xl uppercase tracking-tight text-ink">Speaking exam room</h2>
+                  <h2 className="mt-2 font-display text-2xl uppercase tracking-tight text-white">Speaking exam room</h2>
                 </div>
-                <Link href="/sprechen" className="btn btn-secondary btn-sm min-h-[40px]">
+                <Link href="/speaking" className="btn btn-secondary btn-sm min-h-[40px]">
                   Open speaking practice
                 </Link>
               </div>

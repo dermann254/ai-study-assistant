@@ -1,7 +1,7 @@
 import { DeleteObjectsCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { BUCKET, s3 } from "@/lib/s3";
 import { UPLOAD_TMP_MAX_AGE_MS, uploadTmpPrefix } from "@/lib/upload-chunks";
-import { getDb, dbSelect } from "@/lib/db";
+import { dbSelect } from "@/lib/db";
 
 /** DeleteObjects accepts at most 1000 keys per request. */
 const DELETE_BATCH = 1000;
@@ -80,17 +80,18 @@ export async function cleanupStaleUploadChunks(
 /** Load registered file names from user_materials for all users.
  * Returns a map: user_id -> Set of file_names.
  */
-async function getDbUsersWithMaterials(): Promise<Map<string, Set<string>>> {
+async function getDbUsersWithMaterials(): Promise<Map<string, Set<string>> | null> {
   const result = new Map<string, Set<string>>();
   try {
-    const rows = await dbSelect("user_materials", "user_id, file_name");
+    const rows = await dbSelect("user_materials", "user_id, key, file_name");
     for (const row of rows) {
       const uid = String(row.user_id);
       if (!result.has(uid)) result.set(uid, new Set());
-      result.get(uid)!.add(String(row.file_name));
+      result.get(uid)!.add(String(row.key || row.file_name));
     }
   } catch (e) {
     console.error("[upload] failed to read user_materials:", e instanceof Error ? e.message : e);
+    return null;
   }
   return result;
 }
@@ -101,7 +102,8 @@ async function getDbUsersWithMaterials(): Promise<Map<string, Set<string>>> {
 function isFinalKeyRegistered(userId: string, key: string, registered: Map<string, Set<string>>): boolean {
   const fileName = key.split("/").pop();
   const userFiles = registered.get(userId);
-  return userFiles ? userFiles.has(fileName) : false;
+  if (!fileName || !userFiles) return false;
+  return userFiles.has(key) || userFiles.has(fileName);
 }
 
 /** Delete orphaned final upload files (those that exist in R2 but have no
@@ -122,9 +124,9 @@ export async function cleanupOrphanedFinalUploads(
     // Load registered file names for this user from the database.
     const registered = new Set();
     try {
-      const rows = await dbSelect("user_materials", "file_name", "user_id", userId);
+      const rows = await dbSelect("user_materials", "key, file_name", "user_id", userId);
       for (const row of rows) {
-        registered.add(String(row.file_name));
+        registered.add(String(row.key || row.file_name));
       }
     } catch (e) {
       console.error(
@@ -132,9 +134,11 @@ export async function cleanupOrphanedFinalUploads(
         userId,
         e instanceof Error ? e.message : e,
       );
+      // A failed registry read is not evidence that every upload is orphaned.
+      return 0;
     }
 
-    const prefix = uploadTmpPrefix(userId);
+    const prefix = `${USER_UPLOADS_PREFIX}${userId}/`;
     let continuationToken: string | undefined;
 
     for (let page = 0; page < MAX_LIST_PAGES; page += 1) {
@@ -156,7 +160,7 @@ export async function cleanupOrphanedFinalUploads(
         if (!item.LastModified || item.LastModified.getTime() >= cutoff) continue;
         // If the file_name is not registered, it is orphaned.
         const fileName = item.Key.split("/").pop();
-        if (!registered.has(fileName)) {
+        if (!registered.has(item.Key) && !registered.has(fileName)) {
           staleKeys.push(item.Key);
         }
       }
@@ -208,13 +212,16 @@ export async function cleanupAllStaleUploadChunks(
       const items = listed.Contents ?? [];
       scanned += items.length;
       for (const item of items) {
-        // Skip temporary chunks; only consider final objects.
-        if (!item.Key || item.Key.includes(TMP_MARKER)) continue;
+        if (!item.Key || !item.Key.startsWith(USER_UPLOADS_PREFIX)) continue;
         // Skip if the object is newer than the cutoff.
         if (!item.LastModified || item.LastModified.getTime() >= cutoff) continue;
         // Check if this final object is registered in user_materials.
-        const userId = item.Key.split("/")[1];
-        if (!isFinalKeyRegistered(userId, item.Key, registered)) {
+        const segments = item.Key.split("/");
+        const userId = segments[1];
+        if (!userId) continue;
+        const isTemporary = segments[2] === "_tmp";
+        // Fail closed for final books when the database is unavailable.
+        if (isTemporary || (registered !== null && !isFinalKeyRegistered(userId, item.Key, registered))) {
           // Orphaned final file – mark for deletion.
           staleKeys.push(item.Key);
         }

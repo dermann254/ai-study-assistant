@@ -22,9 +22,10 @@ export async function POST(request: Request) {
     const body = await readJson(request);
     if (!body.ok) return apiError(400, "invalid_json", "The request was not valid JSON.");
     const data = body.data as { languageCode?: string; topic?: string; level?: string; nativeLanguage?: string };
-    const languageCode = (data.languageCode ?? "de").toString().toLowerCase();
+    const languageCode = (data.languageCode ?? "").toString().toLowerCase();
     const nativeLanguageCode = (data.nativeLanguage ?? "en").toString().toLowerCase();
     const nativeLanguage = getLanguage(nativeLanguageCode)?.name ?? nativeLanguageCode;
+    if (!languageCode) return apiError(400, "missing_language", "languageCode is required.");
     const config = getTargetLanguageConfig(languageCode);
     const topic = text(data.topic, 120);
     if (topic.length < 2) return apiError(400, "missing_topic", "Type a grammar topic first.");

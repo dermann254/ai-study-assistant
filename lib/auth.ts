@@ -22,7 +22,7 @@ function rowToUser(row: any): AuthUser {
     id: String(row.id),
     email: row.email ? String(row.email) : null,
     displayName: String(row.display_name ?? ""),
-    targetLanguage: String(row.target_language ?? "de"),
+    targetLanguage: String(row.target_language ?? ""),
     nativeLanguage: String(row.native_language ?? "en"),
     cefrLevel: String(row.cefr_level ?? "A2"),
     bio: row.bio ? String(row.bio) : null,

@@ -3,6 +3,7 @@ import { ProviderError, isAiConfigured } from "@/lib/ai";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { makeSpeechResponse } from "@/lib/speech";
 import { runTutorTurn } from "@/lib/tutor";
+import { hasGermanLeak } from "@/lib/german-leak-guard";
 import type { TurnResponse } from "@/lib/types";
 import { TurnRequestSchema, firstIssue } from "@/lib/validation";
 
@@ -40,6 +41,10 @@ export async function POST(request: Request) {
   let turn;
   try {
     turn = await runTutorTurn(context, context.opening ? undefined : text);
+    // Anti-leak guard: non-German responses must not contain German words
+    if (context.language.code !== "de" && hasGermanLeak(turn as unknown as Record<string, unknown>)) {
+      turn = await runTutorTurn(context, context.opening ? undefined : text + "\n\nCRITICAL: Reply only in the target language. No German words.");
+    }
   } catch (error) {
     if (error instanceof ProviderError) {
       if (error.status === 401 || error.status === 403) {

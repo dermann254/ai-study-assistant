@@ -51,7 +51,7 @@ export default function GradeConverterPage() {
   const nMax = cfg.nMax;
   const nMinNum = Number(nMin);
   const gradeNum = Number(grade);
-  const valid = Number.isFinite(gradeNum) && gradeNum >= 0 && gradeNum <= nMax && Number.isFinite(nMinNum) && nMinNum > 0 && nMinNum < nMax;
+  const valid = grade.trim() !== "" && nMin.trim() !== "" && Number.isFinite(gradeNum) && gradeNum >= 0 && gradeNum <= nMax && Number.isFinite(nMinNum) && nMinNum > 0 && nMinNum < nMax;
 
   // Determine destination conversion
   let resultValue = "";
@@ -134,25 +134,25 @@ export default function GradeConverterPage() {
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
-        <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-ink p-5 text-surface shadow-hard sm:p-8 lg:p-12">
-          <div className="inline-flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--brand-primary)]">
+        <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-[var(--border-panel)] p-5 text-[var(--text-primary)] shadow-hard sm:p-8 lg:p-12">
+          <div className="inline-flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--accent-text)]">
             <span className="h-1.5 w-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
             Grade converter · {targetConfig.flag} {targetConfig.name} · {targetConfig.currency}
           </div>
           <h1 className="mt-4 max-w-4xl font-display text-3xl uppercase leading-[0.95] tracking-tight sm:text-5xl">
-            Convert a grade to <span className="text-[var(--brand-primary)]">{country.name}</span>.
+            Convert a grade to <span className="text-[var(--accent-text)]">{country.name}</span>.
           </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-surface/80">{country.grade.description}</p>
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-[var(--text-secondary)]">{country.grade.description}</p>
         </section>
 
-        <section className="mt-10 card rounded-[0.5rem] p-5 text-ink sm:p-6">
+        <section className="mt-10 card rounded-[0.5rem] p-5 text-[var(--text-primary)] sm:p-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Destination country</p>
+              <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">Destination country</p>
               <select
                 value={country.code}
                 onChange={(e) => setCountryCode(e.target.value)}
-                className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-4 py-3 text-sm font-bold text-ink"
+                className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-white/50 bg-transparent px-4 py-3 text-sm font-bold text-[var(--text-primary)]"
               >
                 {countries.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -162,11 +162,11 @@ export default function GradeConverterPage() {
               </select>
             </div>
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Home transcript scale</p>
+              <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">Home transcript scale</p>
               <select
                 value={scale}
                 onChange={(e) => setScale(e.target.value as TranscriptScale)}
-                className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-4 py-3 text-sm font-bold text-ink"
+                className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-white/50 bg-transparent px-4 py-3 text-sm font-bold text-[var(--text-primary)]"
               >
                 {Object.entries(SCALE_CONFIG).map(([key, cfg]) => (
                   <option key={key} value={key}>
@@ -176,7 +176,7 @@ export default function GradeConverterPage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft" htmlFor="grade">
+              <label className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]" htmlFor="grade">
                 Your grade (0 – {nMax})
               </label>
               <input
@@ -185,11 +185,11 @@ export default function GradeConverterPage() {
                 inputMode="decimal"
                 value={grade}
                 onChange={(e) => setGrade(e.target.value)}
-                className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-4 py-3 text-sm font-bold text-ink"
+                className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-white/50 bg-transparent px-4 py-3 text-sm font-bold text-[var(--text-primary)]"
               />
             </div>
             <div>
-              <label className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft" htmlFor="nmin">
+              <label className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]" htmlFor="nmin">
                 Minimum pass mark (N_min)
               </label>
               <input
@@ -198,7 +198,7 @@ export default function GradeConverterPage() {
                 inputMode="decimal"
                 value={nMin}
                 onChange={(e) => setNMin(e.target.value)}
-                className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-surface/50 bg-transparent px-4 py-3 text-sm font-bold text-ink"
+                className="mt-1 min-h-[46px] w-full rounded-[0.25rem] border-2 border-white/50 bg-transparent px-4 py-3 text-sm font-bold text-[var(--text-primary)]"
               />
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {cfg.quickPills.map((pill) => (
@@ -206,7 +206,7 @@ export default function GradeConverterPage() {
                     key={pill}
                     type="button"
                     onClick={() => setNMin(String(pill))}
-                    className="rounded-[0.2rem] border border-ink/30 bg-canvas px-2 py-0.5 text-xs font-bold text-ink hover:bg-[var(--brand-primary)]/40"
+                    className="rounded-[0.2rem] border border-white/30 bg-[var(--bg-base)] px-2 py-0.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--brand-accent-soft)] hover:text-[var(--brand-soft-text)]"
                   >
                     {pill}
                   </button>
@@ -216,37 +216,37 @@ export default function GradeConverterPage() {
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-4">
-            <div className="flex-1 rounded-[0.25rem] border-2 border-ink bg-canvas p-4">
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">{country.grade.scaleName}</p>
+            <div className="flex-1 rounded-[0.25rem] border-2 border-[var(--border-panel)] bg-[var(--bg-base)] p-4">
+              <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">{country.grade.scaleName}</p>
               {valid ? (
                 <>
-                  <p className={`mt-1 text-3xl font-bold ${passed ? "text-mint-deep" : "text-coral-deep"}`}>
+                  <p className={`mt-1 text-3xl font-bold ${passed ? "text-emerald-400" : "text-red-400"}`}>
                     {resultValue}
-                    <span className="ml-2 text-xs font-bold uppercase text-ink-soft">{passed ? "Pass" : "Below pass"}</span>
+                    <span className="ml-2 text-xs font-bold uppercase text-[var(--text-secondary)]">{passed ? "Pass" : "Below pass"}</span>
                   </p>
-                  {resultDetail ? <p className="mt-1 text-xs text-ink-soft">{resultDetail}</p> : null}
+                  {resultDetail ? <p className="mt-1 text-xs text-[var(--text-secondary)]">{resultDetail}</p> : null}
                   {pradikatLabel ? (
                     <div className="mt-3 rounded-[0.25rem] border-2 border-[var(--brand-border)] bg-[var(--brand-primary)]/10 p-3">
-                      <p className="text-sm font-bold text-ink">{pradikatLabel}</p>
-                      <p className="mt-1 text-xs text-ink-soft">{pradikatInsight}</p>
+                      <p className="text-sm font-bold text-[var(--text-primary)]">{pradikatLabel}</p>
+                      <p className="mt-1 text-xs text-[var(--text-secondary)]">{pradikatInsight}</p>
                     </div>
                   ) : null}
                 </>
               ) : (
-                <p className="mt-1 text-sm text-ink-soft">Enter a valid grade between 0 and {nMax} with a pass mark between 0 and {nMax}.</p>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">Enter a valid grade between 0 and {nMax} with a pass mark between 0 and {nMax}.</p>
               )}
             </div>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-ink-soft">
+            <p className="text-xs text-[var(--text-secondary)]">
               Modified Bavarian formula: Grade = 1 + 3 × (N_max − N_d) / (N_max − N_min). N_min = {nMinNum}, N_max = {nMax}.
             </p>
             <SaveToolButton storageKey={`grade-${country.code}`} data={{ country: country.code, scale, grade, nMin, resultValue }} />
           </div>
         </section>
 
-        <section className="mt-6 card rounded-[0.5rem] p-5 text-ink sm:p-6">
+        <section className="mt-6 card rounded-[0.5rem] p-5 text-[var(--text-primary)] sm:p-6">
           <p className="eyebrow">Scale guide</p>
           <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
             {[
@@ -258,9 +258,9 @@ export default function GradeConverterPage() {
               ["Japan", "S / A / B / C · 4.0 GPA"],
               ["UAE / Saudi / Egypt / Global", "4.0 GPA + percentage"],
             ].map(([label, detail]) => (
-              <div key={label} className="rounded-[0.25rem] border-2 border-ink bg-canvas p-3">
-                <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink">{label}</p>
-                <p className="mt-1 text-xs text-ink-soft">{detail}</p>
+              <div key={label} className="rounded-[0.25rem] border-2 border-[var(--border-panel)] bg-[var(--bg-base)] p-3">
+                <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-primary)]">{label}</p>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">{detail}</p>
               </div>
             ))}
           </div>

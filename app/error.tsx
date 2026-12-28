@@ -15,8 +15,8 @@ export default function Error({
 
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 p-6 text-center">
-      <h2 className="font-display text-2xl uppercase text-ink">Something went wrong</h2>
-      <p className="max-w-md text-sm text-ink-soft">
+      <h2 className="font-display text-2xl uppercase text-[var(--text-primary)]">Something went wrong</h2>
+      <p className="max-w-md text-sm text-[var(--text-secondary)]">
         {error.message || "An unexpected error occurred."}
       </p>
       <button type="button" className="btn btn-primary btn-sm" onClick={reset}>

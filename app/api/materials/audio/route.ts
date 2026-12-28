@@ -17,8 +17,8 @@ export async function GET(request: Request) {
       return NextResponse.json(listing);
     }
 
-    const index = Number.parseInt(trackParam, 10);
-    if (!Number.isFinite(index) || index < 0) {
+    const index = Number(trackParam);
+    if (!/^\d+$/.test(trackParam) || !Number.isSafeInteger(index) || index < 0) {
       return apiError(400, "bad_track", "Track index must be a positive number.");
     }
     const file = getAudioTrackFile(id, index);

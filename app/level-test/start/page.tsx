@@ -125,7 +125,7 @@ export default function LevelTestStart() {
       <>
         <SiteHeader />
         <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
-          <p className="text-sm text-ink-soft">Loading questions…</p>
+          <p className="text-sm text-[var(--text-secondary)]">Loading questions…</p>
         </main>
       </>
     );
@@ -136,8 +136,8 @@ export default function LevelTestStart() {
       <>
         <SiteHeader />
         <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
-          <p className="text-sm text-ink-soft">No level test questions for {targetConfig.name} yet.</p>
-          <p className="mt-2 text-ink-soft">Level test questions are available for German, French, Spanish, Italian, Portuguese, Japanese, and Arabic. Switch the target language to try again.</p>
+          <p className="text-sm text-[var(--text-secondary)]">No level test questions for {targetConfig.name} yet.</p>
+          <p className="mt-2 text-[var(--text-secondary)]">Level test questions are available for German, French, Spanish, Italian, Portuguese, Japanese, and Arabic. Switch the target language to try again.</p>
         </main>
       </>
     );
@@ -148,38 +148,38 @@ export default function LevelTestStart() {
       <>
         <SiteHeader />
         <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
-          <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-ink p-5 text-surface shadow-hard sm:p-8 lg:p-12">
-            <div className="flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--brand-primary)] inline-flex">
+          <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-[var(--border-panel)] p-5 text-[var(--text-secondary)] shadow-hard sm:p-8 lg:p-12">
+            <div className="flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--accent-text)] inline-flex">
               <span className="h-1.5 w-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
               Level test result
             </div>
             <h1 className="mt-4 max-w-3xl font-display text-3xl uppercase leading-[0.95] tracking-tight sm:text-5xl">
               Your {languageName} level:
-              <span className="text-[var(--brand-primary)]"> {result.level} · {levelLabel(result.level)}</span>
+              <span className="text-[var(--accent-text)]"> {result.level} · {levelLabel(result.level)}</span>
             </h1>
-            <p className="mt-4 text-base leading-relaxed text-surface/80">
+            <p className="mt-4 text-base leading-relaxed text-white/60">
               You scored <strong>{result.score} of {questions.length}</strong>. Your weakest topic is{" "}
               <strong>{result.weak}</strong>.
             </p>
           </section>
 
           <section className="mt-10 card border-t-[10px] p-5 sm:p-6">
-            <h2 className="font-display text-2xl uppercase tracking-tight text-surface">Review your answers</h2>
+            <h2 className="font-display text-2xl uppercase tracking-tight text-[var(--text-secondary)]">Review your answers</h2>
             <div className="mt-6 space-y-4">
-              {questions.map((q) => {
+              {questions.map((q, index) => {
                 const userIdx = answers[q.id];
                 const correct = userIdx === q.answerIndex;
                 return (
                   <div key={q.id} className="rounded-[0.25rem] border-2 p-3 sm:p-4">
-                    <p className="text-sm font-bold text-ink-soft">{q.id}. {q.question}</p>
-                    <div className="mt-2 text-sm text-ink">
+                    <p className="text-sm font-bold text-[var(--text-secondary)]">{index + 1}. {q.question}</p>
+                    <div className="mt-2 text-sm text-[var(--text-primary)]">
                       Your answer:&nbsp;
-                      <span className={`font-bold ${correct ? "text-green" : "text-coral"}`}>
+                      <span className={`font-bold ${correct ? "text-green" : "text-red-500"}`}>
                         {q.options[userIdx ?? -1] ?? "—"}
                       </span>{" "}
                       {correct ? "" : `(correct: ${q.options[q.answerIndex]})`}
                     </div>
-                    <p className="mt-1 text-xs text-ink-soft/80">
+                    <p className="mt-1 text-xs text-white/60">
                       {q.level} · {q.topic}
                     </p>
                   </div>
@@ -189,8 +189,8 @@ export default function LevelTestStart() {
           </section>
 
           <section className="mt-10 card border-t-[10px] p-5 sm:p-6">
-            <h2 className="font-display text-2xl uppercase tracking-tight text-surface">Next step</h2>
-            <p className="mt-2 text-base text-ink-soft">
+            <h2 className="font-display text-2xl uppercase tracking-tight text-[var(--text-secondary)]">Next step</h2>
+            <p className="mt-2 text-base text-[var(--text-secondary)]">
               Start a lesson at your level to practice {result.weak.toLowerCase()}.
             </p>
             <div className="mt-6 flex gap-3">
@@ -215,25 +215,25 @@ export default function LevelTestStart() {
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
-        <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-ink p-5 text-surface shadow-hard sm:p-8 lg:p-12">
-          <div className="flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--brand-primary)] inline-flex">
+        <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-[var(--border-panel)] p-5 text-[var(--text-secondary)] shadow-hard sm:p-8 lg:p-12">
+          <div className="flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--accent-text)] inline-flex">
             <span className="h-1.5 w-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
             Level test · {targetConfig.flag} {languageName}
           </div>
           <h1 className="mt-4 max-w-3xl font-display text-3xl uppercase leading-[0.95] tracking-tight sm:text-5xl">
-            Find your {languageName} <span className="text-[var(--brand-primary)]">level in 10 questions</span>.
+            Find your {languageName} <span className="text-[var(--accent-text)]">level in 10 questions</span>.
           </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-surface/80">
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-white/60">
             Answer ten grammar and vocabulary questions from A1 to B2. Get your estimated CEFR level,
             your weakest topic, and a one-click jump to a matching lesson.
           </p>
         </section>
 
         <form onSubmit={(e) => { e.preventDefault(); handleSubmit(); }} className="mt-10 space-y-6">
-          <div className="flex items-center justify-between text-[0.68rem] font-bold uppercase tracking-[0.12em] text-surface">
-            <span>Question 1 of {questions.length}</span>
+          <div className="flex items-center justify-between text-[0.68rem] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+            <span>Answered {Object.keys(answers).length} of {questions.length}</span>
           </div>
-          <div className="h-1 w-full rounded-full border-2 border-surface/30 bg-ink/10">
+          <div className="h-1 w-full rounded-full border-2 border-white/30 bg-white/10">
             <div
               className="h-full rounded-full border-2 border-[var(--brand-border)] bg-[var(--brand-primary)]"
               style={{ width: `${((Object.keys(answers).length / questions.length) * 100).toFixed(0)}%` }}
@@ -241,15 +241,15 @@ export default function LevelTestStart() {
           </div>
 
           <div className="space-y-8">
-            {questions.map((q) => (
+            {questions.map((q, index) => (
               <section key={q.id} className="card p-5 sm:p-6 rounded-[0.5rem]">
                 <div className="flex items-center justify-between mb-4">
-                  <span className="text-xs font-bold uppercase tracking-[0.1em] text-ink-soft">
-                    {q.id} of {questions.length} · {q.level}
+                  <span className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--text-secondary)]">
+                    {index + 1} of {questions.length} · {q.level}
                   </span>
-                  <span className="text-xs font-bold uppercase tracking-[0.1em] text-surface">{q.topic}</span>
+                  <span className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--text-secondary)]">{q.topic}</span>
                 </div>
-                <p className="mb-4 text-base font-semibold text-ink">{q.question}</p>
+                <p className="mb-4 text-base font-semibold text-[var(--text-primary)]">{q.question}</p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {q.options.map((opt, i) => {
                     const selected = answers[q.id] === i;
@@ -260,15 +260,15 @@ export default function LevelTestStart() {
                         onClick={() => handleAnswer(q.id, i)}
                         className={`flex items-center gap-2 rounded-[0.25rem] border-2 px-4 py-3 text-left text-sm font-bold transition-colors ${
                           selected
-                            ? "border-[var(--brand-border)] bg-[var(--brand-primary)]/10 text-ink"
-                            : "border-surface/50 text-ink-soft hover:border-surface"
+                            ? "border-[var(--brand-border)] bg-[var(--brand-primary)]/10 text-[var(--text-primary)]"
+                            : "border-white/50 text-[var(--text-secondary)] hover:border-[var(--border-panel)]"
                         }`}
                       >
                         <span
                           className={`shrink-0 h-5 w-5 rounded-full border-2 flex items-center justify-center text-[10px] font-bold ${
                             selected
                               ? "border-[var(--brand-border)] bg-[var(--brand-primary)] text-[var(--brand-primary-text)]"
-                              : "border-surface/50 text-ink-soft"
+                              : "border-white/50 text-[var(--text-secondary)]"
                           }`}
                           aria-hidden="true"
                         >
@@ -304,7 +304,7 @@ export default function LevelTestStart() {
           </div>
 
           {!allAnswered() && (
-            <p className="mt-4 text-sm text-coral">
+            <p className="mt-4 text-sm text-red-500">
               Please answer all questions before submitting.
             </p>
           )}

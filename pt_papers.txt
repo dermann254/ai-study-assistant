@@ -1,0 +1,136 @@
+/* ------------------------------- PORTUGUESE A1 ------------------------------- */
+const PT_A1: RawPaper = {
+  passageTitle: "Um dia em Lisboa",
+  passageText:
+    "Ana e estudante em Lisboa. Todas as manhas sai de casa as oito. Vai para a universidade de autocarro. Ao meio-dia almoca no cafe com os amigos. De tarde vai para a biblioteca estudar. A noite cozinha peixe para a familia. As nove vai para a cama.",
+  readingQuestions: [
+    ["Onde estuda Ana?", ["em Lisboa", "no Porto", "no Algarve", "em Coimbra"], 0, "O texto diz que Ana e estudante em Lisboa."],
+    ["A que horas sai de casa?", ["oito", "sete", "nove", "seis"], 0, "Ana sai as oito."],
+    ["O que faz Ana de tarde?", ["vai para a biblioteca estudar", "vai ao cinema", "faz desporto", "trabalha"], 0, "De tarde vai para a biblioteca estudar."],
+    ["O que cozinha Ana a noite?", ["peixe", "carne", "sopa", "massa"], 0, "A noite cozinha peixe para a familia."],
+  ],
+  gapTitle: "Um dia tipico",
+  gapText:
+    "Ana [1] as oito. Vai para a universidade [2] autocarro. Ao meio-dia almoca [3] cafe. De tarde vai para a [4] biblioteca. A noite cozinha [5] peixe.",
+  blanks: [
+    [["sai", "dorme", "acorda"], 0, "Ana sai de casa."],
+    [["de", "em", "por"], 0, "Vai de autocarro."],
+    [["no", "na", "ao"], 0, "Almoca no cafe."],
+    [["a", "o", "em"], 0, "Vai para a biblioteca."],
+    [["o", "a", "um"], 0, "Cozinha o peixe."],
+  ],
+  audioTitle: "Horario escolar",
+  transcript:
+    "Professor: Turma, hoje estudamos historia. Alunos: Tudo bem professor. Professor: Abrimos os livros na pagina vinte. Alunos: Encontrado! Professor: Leiam o primeiro paragrafo. Aluno: Professor, nao entendo esta palavra. Professor: Significa feliz. Alunos: Obrigado professor.",
+  listeningQuestions: [
+    ["A que horas comeca a aula?", ["oito", "oito e trinta", "nove", "nove e trinta"], 1, "O professor diz sao oito e trinta."],
+    ["O que faz o aluno?", ["estuda", "come", "dorme", "joga"], 0, "O aluno estuda."],
+    ["Onde se encontra a turma?", ["na escola", "em casa", "no parque", "no escritorio"], 0, "Na escola."],
+    ["Que horas sao?", ["sao oito", "sao nove", "sao sete", "sao dez"], 0, "Sao oito."],
+  ],
+  writingTitle: "Email a um amigo",
+  writingScenario: "O teu amigo Ana quer saber como passaste o dia. Escreve um email (40-60 palavras).",
+  bulletPoints: ["Cumprimenta o amigo", "Descreve a manha", "Descreve a tarde", "Encerra o email"],
+  minWords: 40,
+  maxWords: 60,
+  sampleModelAnswer:
+    "Querido Ana, hoje fui para a universidade. De manha estudei portugues. De tarde joguei futebol. A noite vi um filme. Escreve-me depressa! Ate breve, Joao",
+  part1Title: "Part 1: Planear em conjunto - Um passeio na cidade",
+  part1Scenario: "Tu e o teu parceiro planeiam um passeio dominical. Juntos organizam o percurso.",
+  discussionPoints: ["Quando se encontram", "Onde vao", "O que ver", "Tomar cafe"],
+  part2Title: "Part 2: Apresentar um tema - A minha cidade",
+  part2Topic: "A minha cidade",
+  slidesOrPrompts: ["O que gostas na tua cidade?", "Quais sao os problemas?", "O que melhorarias?", "Qual e a tua opiniao final?"],
+  usefulPhrases: ["Na minha opiniao", "Penso que", "Concordo", "Nao concordo"],
+};
+
+/* ------------------------------- PORTUGUESE A2 ------------------------------- */
+const PT_A2: RawPaper = {
+  passageTitle: "Um fim de semana no Porto",
+  passageText:
+    "No sabado passado Ana e Joao foram ao Porto de comboio. Visitaram a torre dos Clerigos e subiram ao topo. No domingo de manha passearam no centro historico e viram a ponte Luiz I. De tarde comeram um pastel de nata na ribeira. Voltaram a casa a noite, cansados mas felizes.",
+  readingQuestions: [
+    ["Onde foram Ana e Joao no sabado passado?", ["ao Porto", "a Lisboa", "ao Algarve", "a Coimbra"], 0, "O texto descreve um fim de semana no Porto."],
+    ["O que visitaram de manha?", ["a torre dos Clerigos e o topo", "os museus", "o Palacio da Bolsa", "as muralhas"], 0, "Visitaram a torre dos Clerigos e subiram ao topo."],
+    ["O que viram no domingo de manha?", ["ponte Luiz I", "a torre", "as muralhas", "os museus"], 1, "Passearam no centro historico e viram a ponte Luiz I."],
+    ["Onde comeram o pastel?", ["na ribeira", "na torre", "na ponte", "na estacao"], 0, "De tarde comeram um pastel de nata na ribeira."],
+  ],
+  gapTitle: "Um fim de semana no Porto",
+  gapText:
+    "No sabado Ana e Joao [1] ao Porto de comboio. Visitaram a torre dos Clerigos e [2] subiram ao topo. No domingo [3] passearam no centro historico [4] a ponte Luiz I. De tarde [5] um pastel de nata na ribeira.",
+  blanks: [
+    [["foram", "iam", "irao"], 0, "Pretérito perfeito: Ana e Joao foram."],
+    [["depois", "e", "mas"], 0, "Usa-se e para ligar as ações."],
+    [["de", "em", "a"], 0, "Usa-se de para o tempo."],
+    [["viram", "viram", "viram"], 0, "Viram e o pretérito perfeito de ver."],
+    [["comeram", "beberam", "viram"], 0, "Comeram e o pretérito perfeito de comer."],
+  ],
+  audioTitle: "Viagem de comboio",
+  transcript:
+    "Revisor: Bom dia, bilhete por favor. Passageiro: Aqui esta o meu bilhete. Revisor: Obrigado, boa viagem. Passageiro: A que horas parte o comboio? Revisor: As sete e meia. Passageiro: Perfeito, obrigado. Revisor: De nada, boa viagem.",
+  listeningQuestions: [
+    ["Quem compra o bilhete?", ["o revisor", "o passageiro", "o controlador", "o condutor"], 1, "O passageiro compra o bilhete."],
+    ["O que diz o revisor?", ["Bilhete por favor", "Onde vai?", "Quanto custa?", "Obrigado"], 0, "Bilhete por favor."],
+    ["A que horas parte o comboio?", ["sete", "oito", "nove", "dez"], 0, "O comboio parte as sete."],
+    ["Como se sente o passageiro?", ["cansados", "felizes", "tristes", "irritados"], 1, "O passageiro esta feliz."],
+  ],
+  writingTitle: "Email a um amigo",
+  writingScenario: "Descreve um fim de semana recente com o teu amigo (60-80 palavras).",
+  bulletPoints: ["Quando e onde foste", "O que visitaste", "O que comeste", "Como te sentiste"],
+  minWords: 60,
+  maxWords: 80,
+  sampleModelAnswer:
+    "Querido amigo, fim de semana passado fui ao Porto com a Ana. Visitei a torre dos Clerigos e a ribeira. Vi a ponte Luiz I. Comi uma francesinha deliciosa. No domingo passeamos pelo centro historico. Voltei para casa cansado mas muito feliz. Escreve-me em breve!",
+  part1Title: "Part 1: Planear em conjunto - Uma saida a cidade",
+  part1Scenario: "Tu e o teu parceiro planeiam uma saida dominical fora da cidade. Planeiam juntos o percurso.",
+  discussionPoints: ["Destino e transportes", "Comida e orcamento", "Horario e tempo", "O que levar"],
+  part2Title: "Part 2: Apresentar um tema - As viagens",
+  part2Topic: "As viagens",
+  slidesOrPrompts: ["Onde foste no ano passado?", "Preferes mar ou montanha?", "Qual e o teu destino ideal?", "Porque viajas?"],
+  usefulPhrases: ["Gosto de", "Prefiro", "Penso que", "Concordo"],
+};
+
+/* ------------------------------- PORTUGUESE B2 ------------------------------- */
+const PT_B2: RawPaper = {
+  passageTitle: "A cidade sustentavel de amanha",
+  passageText:
+    "Nos ultimos anos as cidades portuguesas investiram pesadamente em projetos de sustentabilidade ambiental. As novas ciclovias foram criadas para reduzir a poluicao acustica e o acesso de automoveis foi limitado no centro historico. Os edificios publicos agora utilizam energias renovaveis e os cidadaos sao encorajados a separar o lixo. No entanto, os comerciantes temem que a reducao do acesso de automoveis possa diminuir o volume de negocios. A cidade deve equilibrar o interesse ambiental com as necessidades economicas para garantir um futuro muito sustentavel para todos os residentes locais.",
+  readingQuestions: [
+    ["O que fizeram as cidades portuguesas nos ultimos anos?", ["investiram em sustentabilidade", "construiram autoestradas", "aumentaram impostos", "removeram parques"], 0, "As cidades investiram em sustentabilidade ambiental."],
+    ["Para que servem as novas ciclovias?", ["reduzir a poluicao", "aumentar o trafego", "estacionar carros", "mover pedestres"], 0, "Para reduzir a poluicao acustica e o acesso auto."],
+    ["Qual e a preocupacao dos comerciantes?", ["reducao de negocios", "aumento de custos", "falta de clientes", "mudanca de horarios"], 0, "Os comerciantes temem que a reducao do acesso auto possa diminuir o volume de negocios."],
+    ["O que deve equilibrar a cidade?", ["interesse ambiental com necessidades economicas", "crescimento com tradicao", "povo com instituicoes", "urbano com rural"], 0, "O ambiente com as necessidades economicas."],
+  ],
+  gapTitle: "Cidade do futuro",
+  gapText:
+    "As cidades modernas [1] a investir em projetos sustentaveis. As ciclovias [2] para reduzir a poluicao. Os edificios publicos [3] energias renovaveis. Os cidadaos [4] a separar o lixo. No entanto, os comerciantes [5] que as restricoes possam prejudicar o negocio.",
+  blanks: [
+    [["estao", "foram", "sao"], 0, "Verbo estar conjugado no presente."],
+    [["foram criadas", "sao", "foram criadas"], 0, "Voz passiva com ser no participio passado."],
+    [["utilizam", "usam", "utilizam"], 0, "Verbo na terceira pessoa do plural."],
+    [["encorajados", "pedem", "pagam"], 0, "Participio passado com auxiliar ser."],
+    [["temem", "esperam", "garantem"], 0, "Verbo no presente do indicativo."],
+  ],
+  audioTitle: "Discussao politica",
+  transcript:
+    "Moderador: O tema de hoje e a sustentabilidade urbana. Especialista: As cidades devem mudar o modelo de transporte. Moderador: Concorda com ele? Especialista: Certamente, e indispensavel para o futuro.",
+  listeningQuestions: [
+    ["Qual e o tema da discussao?", ["sustentabilidade urbana", "economia", "politica externa", "cultura"], 0, "O tema e a sustentabilidade urbana."],
+    ["O que deve fazer o especialista?", ["mudar modelo", "manter estado", "aumentar impostos", "remover leis"], 0, "As cidades devem mudar o modelo."],
+    ["Quem fala apos o especialista?", ["moderador", "publico", "politico", "estudante"], 0, "O moderador pede confirmacao."],
+    ["Que palavra-chave usa o especialista?", ["indispensavel", "opcional", "superfluo", "dificil"], 0, "O especialista usa a palavra indispensavel."],
+  ],
+  writingTitle: "Ensaio sobre sustentabilidade",
+  writingScenario: "Escreve um ensaio (120-150 palavras) sobre os prós e contras das cidades sustentaveis.",
+  bulletPoints: ["Vantagens ambientais", "Desvantagens economicas", "Solucoes possiveis", "Conclusao final"],
+  minWords: 120,
+  maxWords: 150,
+    sampleModelAnswer: "As cidades sustentaveis oferecem muitas vantagens para o ambiente e para os cidadaos. As pistas ciclabiles reduzem significativamente a poluicao acustica e atmosferica. No entanto, os comerciantes preocupam-se com a reducao do acesso de automoveis e o aumento dos custos para as empresas. E importante encontrar um equilibrio entre os interesses ambientais e economicos. O dialogo entre administracao e comunidade e fundamental para garantir um futuro sustentavel para todos os residentes hoje.",
+  part1Title: "Part 1: Planear em conjunto - Um projeto municipal",
+  part1Scenario: "Tu e o teu parceiro discutem um projeto de renovacao urbana. Acordam os pontos principais.",
+  discussionPoints: ["Objetivos do projeto", "Orcamento estimado", "Prazos", "Envolvimento da populacao"],
+  part2Title: "Part 2: Apresentar um tema - O futuro das cidades",
+  part2Topic: "O futuro das cidades",
+  slidesOrPrompts: ["Problemas atuais", "Solucoes tecnologicas", "Papel da populacao", "Previsoes a 10 anos"],
+  usefulPhrases: ["E fundamental", "Alem disso", "No entanto", "Em conclusao"],
+};

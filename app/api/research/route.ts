@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { isAiConfigured } from "@/lib/ai";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getNvidiaConfig } from "@/lib/ai";
+import { hasGermanLeak } from "@/lib/german-leak-guard";
+
+import { alignWritingRange, defaultWritingTarget, writingTarget } from "@/lib/writing-practice";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -71,7 +74,9 @@ export async function POST(request: Request) {
   const kind = (data.kind ?? "reading").toString();
   const taskType = (data.taskType ?? "All").toString();
   const sourceText = (data.sourceText ?? "").toString().slice(0, 1800);
-  const langName = data.language?.name ?? "German";
+  const langName = data.language?.name ?? "";
+  const langCode = data.language?.code ?? "";
+  if (!langCode || !langName) return apiError(400, "missing_language", "language.code and language.name are required.");
 
   const cfg = getNvidiaConfig();
 
@@ -100,11 +105,17 @@ export async function POST(request: Request) {
     dialogue: "Create a realistic dialogue. Put it in 'text' and 3 follow-up questions in exercises.",
   };
 
+  const wordTarget = defaultWritingTarget(level);
+  const writingContract = kind === "writing"
+    ? `Require ${wordTarget.min}–${wordTarget.max} words (inclusive). State this exact numeric range in the task text and its English translation. Use the same range in the grading rubric; do not substitute another exam word limit.`
+    : "";
+
   const prompt = `You are an expert ${langName} language teacher and exam writer.
 
 Generate an authentic ${langName} ${kind} exercise for CEFR level ${level} about "${topic}".
 CEFR calibration: ${cefr}
 ${kindInstructions[kind] ?? kindInstructions.reading}
+${writingContract}
 
 Use real-world situations (news, contracts, doctor visits, job interviews, train announcements, bureaucratic letters), not generic filler.
 NEVER use generic stories. Use authentic materials from real ${langName} sources or the provided textbook excerpt.
@@ -211,5 +222,61 @@ Keep it challenging and level-appropriate.`;
   } catch {
     return apiError(502, "research_failed", "The research reply was not readable.", true);
   }
-  return NextResponse.json(dataOut);
+    // Anti-leak guard: non-German responses must not contain German words
+    if (langCode !== "de" && dataOut && hasGermanLeak(dataOut as unknown as Record<string, unknown>)) {
+      const retryPrompt = prompt + "\n\nCRITICAL: Write ALL content ONLY in " + langName + ". Do NOT use any German words, German names, German cities, or German cultural references.";
+      try {
+        const cfg2 = getNvidiaConfig();
+        const retryRes = await fetch(`${cfg2.baseUrl}/chat/completions`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${cfg2.apiKey}`,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            model: cfg2.model,
+            messages: [{ role: "user", content: retryPrompt }],
+            temperature: 0.7,
+            top_p: 0.95,
+            max_tokens: 1200,
+            stream: false,
+            reasoning_effort: "none",
+            response_format: { type: "json_object" },
+          }),
+          signal: AbortSignal.timeout(45_000),
+          cache: "no-store",
+        });
+        if (retryRes.ok) {
+          const retryPayload = await retryRes.json();
+          const retryChoices = (retryPayload as { choices?: unknown })?.choices;
+          const retryFirst = Array.isArray(retryChoices) ? (retryChoices[0] as Record<string, unknown> | undefined) : undefined;
+          const retryMessage = retryFirst?.message as { content?: unknown } | undefined;
+          let retryContent = "";
+          if (typeof retryMessage?.content === "string") retryContent = retryMessage.content;
+          else if (Array.isArray(retryMessage?.content)) {
+            retryContent = retryMessage.content.map((p) => (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string" ? (p as { text: string }).text : "")).join("");
+          }
+          const fence = retryContent.match(/```(?:json)?\s*([\s\S]*?)```/i);
+          if (fence) retryContent = fence[1];
+          const firstBrace = retryContent.indexOf("{");
+          const lastBrace = retryContent.lastIndexOf("}");
+          if (firstBrace >= 0 && lastBrace > firstBrace) {
+            const retryParsed = JSON.parse(retryContent.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
+            if (!hasGermanLeak(retryParsed)) {
+              dataOut = retryParsed as unknown as ResearchResult;
+            }
+          }
+        }
+      } catch {
+        // Keep original dataOut if retry fails
+      }
+    }
+    if (kind === "writing" && dataOut) {
+      // Generated task wording is authoritative, including older/model-selected ranges.
+      const target = writingTarget(dataOut.text, wordTarget);
+      dataOut.translation = alignWritingRange(dataOut.translation ?? "", target);
+      dataOut.rubric = `${alignWritingRange(dataOut.rubric ?? "", target)} Word-count criterion: ${target.min}–${target.max} words (inclusive); use this range when assessing length.`.trim();
+    }
+    return NextResponse.json(dataOut);
 }

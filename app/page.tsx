@@ -13,10 +13,10 @@ export const dynamic = "force-dynamic";
 
 const WAVE_BARS = [14, 26, 18, 34, 22, 40, 16, 28, 20];
 
-function getHeroSample(languageCode: string): { wrongPhrase: string; correctPhrase: string; dir?: "ltr" | "rtl" } {
+function getHeroSample(languageCode: string): { wrongPhrase: string; correctPhrase: string; dir?: "ltr" | "rtl" } | null {
   const preset = getLanguage(languageCode);
   if (preset?.heroSample) return preset.heroSample;
-  return { wrongPhrase: "Gestern ich gehen ins Kino.", correctPhrase: "Gestern bin ich ins Kino gegangen." };
+  return null;
 }
 
 export default function HomePage() {
@@ -24,167 +24,183 @@ export default function HomePage() {
   const language = { voiceGender, setVoiceGender };
   const resolved = resolveLanguage();
   const sample = getHeroSample(resolved.code === "other" ? languageCode : resolved.code);
-  const example = sample.wrongPhrase;
-  const corrected = sample.correctPhrase;
-  const sampleDir = sample.dir ?? "ltr";
+  const example = sample?.wrongPhrase ?? "Say it again.";
+  const corrected = sample?.correctPhrase ?? "Say it correctly.";
+  const sampleDir = sample?.dir ?? "ltr";
 
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10 lg:pt-10">
-        <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-ink p-5 text-surface shadow-hard sm:p-8 lg:p-12">
-          <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
+      <main className="relative mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10 lg:pt-10">
+        {/* Hero Section */}
+        <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-zinc-900/80 via-zinc-950/90 to-black p-6 text-white shadow-2xl backdrop-blur-xl sm:p-10 lg:p-14">
+          {/* Animated background orbs */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            <div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-[var(--accent)]/10 blur-3xl animate-pulse" style={{ animationDuration: "4s" }} />
+            <div className="absolute -bottom-20 -right-20 h-96 w-96 rounded-full bg-[var(--accent)]/5 blur-3xl animate-pulse" style={{ animationDuration: "6s", animationDelay: "1s" }} />
+            <div className="absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/5 blur-3xl" />
+          </div>
+
+          <div className="relative grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
             <div className="lg:col-span-7">
-              <p className="inline-flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--brand-primary)]">
-                <span className="h-1.5 w-1.5 bg-[var(--brand-primary)]" aria-hidden="true" /> Voice-first language tutor
+              <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-[var(--accent-text)] backdrop-blur-sm">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent)]" aria-hidden="true" />
+                Voice-first language tutor
               </p>
-              <h1 className="mt-5 font-display text-[2.7rem] uppercase leading-[0.9] tracking-[-0.02em] text-surface sm:text-6xl xl:text-7xl">
+              <h1 className="mt-6 font-display text-4xl font-bold leading-[0.95] tracking-tight sm:text-6xl xl:text-7xl">
                 Say it.
                 <br />
-                Mess it up.
+                <span className="bg-gradient-to-r from-white via-white to-[var(--accent)] bg-clip-text text-transparent">
+                  Mess it up.
+                </span>
                 <br />
                 <span className="mt-2 inline-block -rotate-1 bg-[var(--brand-primary)] px-2 pb-1 text-[var(--brand-primary-text)]">Say it again.</span>
               </h1>
-              <p className="mt-6 max-w-xl text-base leading-relaxed text-surface/80 sm:text-lg">
+              <p className="mt-6 max-w-xl text-base leading-relaxed text-white/70 sm:text-lg">
                 Talk naturally with a tutor that jokes about the mistake, never about you. It waits through your pauses, fixes what you said, and brings every fix back at the right time.
               </p>
-              <div className="mt-7 flex flex-wrap gap-2.5">
-                <a href="#setup" className="btn btn-primary min-h-[48px]">
+              <div className="mt-8 flex flex-wrap gap-3">
+                <a href="#setup" className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl bg-[var(--accent)] px-6 py-3 text-sm font-bold uppercase tracking-wider text-[var(--brand-primary-text)] shadow-lg shadow-[var(--accent)]/25 transition-all duration-200 hover:scale-105 hover:shadow-xl hover:shadow-[var(--accent)]/30 active:scale-95">
                   Set up practice
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
                 </a>
-                <a href="#skills" className="btn btn-secondary min-h-[48px]">
+                <a href="#skills" className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl border border-white/20 bg-white/5 px-6 py-3 text-sm font-bold uppercase tracking-wider text-white backdrop-blur-sm transition-all duration-200 hover:bg-white/10 hover:border-white/30 active:scale-95">
                   Pick a skill
                 </a>
               </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <a href="/mock-exam" className="rounded-full border border-surface/50 px-3 py-1.5 text-[0.68rem] font-bold uppercase tracking-[0.08em] text-surface hover:bg-surface/10">🎯 Exam Prep (DELE / Goethe)</a>
-                <a href="/roadmap" className="rounded-full border border-surface/50 px-3 py-1.5 text-[0.68rem] font-bold uppercase tracking-[0.08em] text-surface hover:bg-surface/10">✈️ Moving Abroad</a>
-                <a href="/session?mode=free" className="rounded-full border border-surface/50 px-3 py-1.5 text-[0.68rem] font-bold uppercase tracking-[0.08em] text-surface hover:bg-surface/10">🗣️ Everyday Speaking</a>
+              <div className="mt-6 flex flex-wrap gap-2">
+                <a href="/mock-exam" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white/80 backdrop-blur-sm transition-all hover:bg-white/10 hover:text-white">🎯 Exam Prep</a>
+                <a href="/roadmap" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white/80 backdrop-blur-sm transition-all hover:bg-white/10 hover:text-white">✈️ Moving Abroad</a>
+                <a href="/session?mode=free" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white/80 backdrop-blur-sm transition-all hover:bg-white/10 hover:text-white">🗣️ Everyday Speaking</a>
               </div>
-              <ul className="mt-7 flex flex-wrap gap-2 text-[0.68rem] font-bold uppercase tracking-[0.08em] text-surface">
-                <li className="border border-surface/50 px-2.5 py-1.5">Waits for your pauses</li>
-                <li className="border border-surface/50 px-2.5 py-1.5">Any task, any topic</li>
-                <li className="border border-surface/50 px-2.5 py-1.5">Fixes that come back</li>
-              </ul>
+              <div className="mt-8 flex flex-wrap gap-2">
+                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-white/60 backdrop-blur-sm">Waits for your pauses</span>
+                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-white/60 backdrop-blur-sm">Any task, any topic</span>
+                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-white/60 backdrop-blur-sm">Fixes that come back</span>
+              </div>
             </div>
 
-            <aside className="hero-stage lg:col-span-5" aria-label="A sample correction from a tutor session">
-              <div className="echo-card echo-back" aria-hidden="true">
-                <span className="font-display text-base uppercase tracking-tight text-ink">Say it again.</span>
+            <aside className="lg:col-span-5" aria-label="A sample correction from a tutor session">
+              <div className="relative rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur-2xl shadow-2xl">
+                <div className="absolute -top-3 -right-3 rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-bold text-[var(--brand-primary-text)] shadow-lg">
+                  Sample win
+                </div>
+                <div className="space-y-4">
+                  <div className="rounded-2xl bg-white/5 p-4 backdrop-blur-sm">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-white/40">You said</p>
+                    <p className="mt-2 text-base leading-relaxed text-white/80" dir={sampleDir}>{example}</p>
+                  </div>
+                  <div className="flex items-center justify-center">
+                    <div className="h-8 w-px bg-gradient-to-b from-white/20 to-transparent" />
+                  </div>
+                  <div className="rounded-2xl border border-[var(--accent)]/20 bg-[var(--accent)]/5 p-4 backdrop-blur-sm">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">Say instead</p>
+                    <p className="mt-2 font-display text-xl font-bold leading-snug text-white" dir={sampleDir}>{corrected}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-2">
+                    <HearItButton />
+                    <span className="rounded-full bg-[var(--accent)]/20 px-3 py-1 text-xs font-semibold text-[var(--accent-text)]">Saved for review</span>
+                  </div>
+                  <div className="flex items-center gap-2 pt-2 border-t border-white/10">
+                    <span className="text-xs font-medium text-white/40">Voice:</span>
+                    <button
+                      type="button"
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${voiceGender === "female" ? "bg-[var(--accent)] text-[var(--brand-primary-text)] shadow-lg shadow-[var(--accent)]/20" : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"}`}
+                      onClick={() => setVoiceGender("female")}
+                    >
+                      ♀ Female
+                    </button>
+                    <button
+                      type="button"
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${voiceGender === "male" ? "bg-[var(--accent)] text-[var(--brand-primary-text)] shadow-lg shadow-[var(--accent)]/20" : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"}`}
+                      onClick={() => setVoiceGender("male")}
+                    >
+                      ♂ Male
+                    </button>
+                    <JaVoiceStyleToggle />
+                  </div>
+                </div>
               </div>
-              <div className="echo-card echo-mid" aria-hidden="true">
-                <span className="flex items-end gap-1.5">
-                  {WAVE_BARS.map((height, index) => (
-                    <span key={index} className="w-2 bg-ink" style={{ height }} />
-                  ))}
-                </span>
-              </div>
-              <figure className="echo-card echo-front">
-                <figcaption className="mini-label">A small win from a chat</figcaption>
-                <p className="mini-label mt-5">You said</p>
-                <p className="said mt-1 text-base" dir={sampleDir}>{example}</p>
-                <div className="mt-4 border-t-2 border-dashed border-ink/30 pt-4">
-                  <p className="mini-label">Say</p>
-                  <p className="mt-1 font-display text-xl leading-snug sm:text-2xl">
-                    <span className="mark" dir={sampleDir}>{corrected}</span>
-                  </p>
-                </div>
-                <div className="mt-5 flex flex-wrap items-center gap-2">
-                  <HearItButton />
-                  <span className="tag bg-[var(--brand-primary)] text-[var(--brand-primary-text)]">Saved for review</span>
-                </div>
-                <div className="mt-3 flex items-center gap-2">
-                  <span className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-ink-soft">Voice:</span>
-                  <button
-                    type="button"
-                    className={`rounded-[0.2rem] border border-ink px-2 py-1 text-[0.65rem] font-bold uppercase tracking-[0.08em] ${voiceGender === "female" ? "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]" : "text-ink-soft hover:text-ink"}`}
-                    onClick={() => setVoiceGender("female")}
-                  >
-                    ♀ Female
-                  </button>
-                  <button
-                    type="button"
-                    className={`rounded-[0.2rem] border border-ink px-2 py-1 text-[0.65rem] font-bold uppercase tracking-[0.08em] ${voiceGender === "male" ? "bg-[var(--brand-primary)] text-[var(--brand-primary-text)]" : "text-ink-soft hover:text-ink"}`}
-                    onClick={() => setVoiceGender("male")}
-                  >
-                    ♂ Male
-                  </button>
-                  <JaVoiceStyleToggle />
-                </div>
-              </figure>
             </aside>
           </div>
         </section>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-[0.3rem] border-2 border-ink bg-ink px-4 py-2.5 text-[0.68rem] font-bold uppercase tracking-[0.16em] text-[var(--brand-primary)] sm:px-5">
-          <span>Speak</span>
-          <span aria-hidden="true">✦</span>
-          <span>Get corrected</span>
-          <span aria-hidden="true">✦</span>
-          <span>Hear the fix</span>
-          <span aria-hidden="true">✦</span>
-          <span>Say it again</span>
+        {/* Wave animation strip */}
+        <div className="mt-6 flex items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-sm">
+          {WAVE_BARS.map((height, index) => (
+            <div
+              key={index}
+              className="w-1.5 rounded-full bg-[var(--accent)] opacity-60 transition-all"
+              style={{ height: `${height}px` }}
+            />
+          ))}
+          <span className="ml-4 text-xs font-medium uppercase tracking-widest text-white/40">Speak · Fix · Repeat</span>
         </div>
 
         <CefrReadinessCard />
-        <div id="setup" className="mt-8 scroll-mt-28 sm:mt-12">
+        <div id="setup" className="mt-10 scroll-mt-28 sm:mt-14">
           <StartForm />
         </div>
 
-        <section id="skills" className="mt-12 scroll-mt-28 sm:mt-16" aria-labelledby="skills-heading">
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-ink pb-4">
+        <section id="skills" className="mt-14 scroll-mt-28 sm:mt-20" aria-labelledby="skills-heading">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">
             <div>
-              <p className="eyebrow">Four ways to train</p>
-              <h2 id="skills-heading" className="mt-3 font-display text-3xl uppercase leading-none tracking-tight sm:text-5xl">
+              <p className="text-xs font-semibold uppercase tracking-widest text-[var(--accent-text)]">Four ways to train</p>
+              <h2 id="skills-heading" className="mt-2 font-display text-3xl font-bold leading-none tracking-tight sm:text-5xl">
                 Practice a skill
               </h2>
             </div>
-            <p className="max-w-xs text-sm font-medium leading-relaxed text-ink-soft">
+            <p className="max-w-xs text-sm leading-relaxed text-white/50">
               Four focused modes. Pick one and get straight to work.
             </p>
           </div>
           <SkillLinks />
         </section>
 
-        <section className="mt-12 scroll-mt-28 sm:mt-16" aria-labelledby="tools-heading">
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-ink pb-4">
+        <section className="mt-14 scroll-mt-28 sm:mt-20" aria-labelledby="tools-heading">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">
             <div>
-              <p className="eyebrow">Exam prep, roadmap & country tools</p>
-              <h2 id="tools-heading" className="mt-3 font-display text-3xl uppercase leading-none tracking-tight sm:text-5xl">
+              <p className="text-xs font-semibold uppercase tracking-widest text-[var(--accent-text)]">Exam prep, roadmap & country tools</p>
+              <h2 id="tools-heading" className="mt-2 font-display text-3xl font-bold leading-none tracking-tight sm:text-5xl">
                 Go deeper
               </h2>
             </div>
-            <p className="max-w-xs text-sm font-medium leading-relaxed text-ink-soft">
+            <p className="max-w-xs text-sm leading-relaxed text-white/50">
               Level test, mock exams, cheat sheets, and life & career tools.
             </p>
           </div>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <a href="/level-test" className="card group min-w-0 border-t-[6px] p-5 transition-transform hover:-translate-y-1">
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">10-min level test</p>
-              <h3 className="mt-2 font-display text-xl uppercase tracking-tight">Find your level</h3>
-              <p className="mt-2 text-sm text-ink-soft">Find your CEFR level & weak spots.</p>
-            </a>
-            <a href="/mock-exam" className="card group min-w-0 border-t-[6px] p-5 transition-transform hover:-translate-y-1">
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Official mock exams</p>
-              <h3 className="mt-2 font-display text-xl uppercase tracking-tight">Timed simulator</h3>
-              <p className="mt-2 text-sm text-ink-soft">Timed exam simulator (DELE / Goethe / DELF / JLPT).</p>
-            </a>
-            <a href="/cheat-sheets" className="card group min-w-0 border-t-[6px] p-5 transition-transform hover:-translate-y-1">
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Cheat sheets</p>
-              <h3 className="mt-2 font-display text-xl uppercase tracking-tight">Quick tables</h3>
-              <p className="mt-2 text-sm text-ink-soft">8+ quick grammar & connector tables.</p>
-            </a>
-            <a href="/tools" className="card group min-w-0 border-t-[6px] p-5 transition-transform hover:-translate-y-1">
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Country tools</p>
-              <h3 className="mt-2 font-display text-xl uppercase tracking-tight">Life & career</h3>
-              <p className="mt-2 text-sm text-ink-soft">CV Builder, Visa Budget & Net Salary.</p>
-            </a>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { href: "/level-test", label: "10-min level test", title: "Find your level", desc: "Find your CEFR level & weak spots." },
+              { href: "/mock-exam", label: "Official mock exams", title: "Timed simulator", desc: "Timed exam simulator (DELE / Goethe / DELF / JLPT)." },
+              { href: "/cheat-sheets", label: "Cheat sheets", title: "Quick tables", desc: "8+ quick grammar & connector tables." },
+              { href: "/tools", label: "Country tools", title: "Life & career", desc: "CV Builder, Visa Budget & Net Salary." },
+            ].map((card, i) => (
+              <a
+                key={card.href}
+                href={card.href}
+                className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl transition-all duration-300 hover:scale-[1.02] hover:border-[var(--accent)]/30 hover:bg-white/10 hover:shadow-lg hover:shadow-[var(--accent)]/5"
+                style={{ animationDelay: `${i * 0.1}s` }}
+              >
+                <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-[var(--accent)]/5 blur-2xl transition-all group-hover:bg-[var(--accent)]/10" />
+                <p className="text-xs font-semibold uppercase tracking-wider text-white/40">{card.label}</p>
+                <h3 className="mt-3 font-display text-xl font-bold tracking-tight text-white">{card.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-white/50">{card.desc}</p>
+                <div className="mt-4 flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)] opacity-0 transition-all group-hover:opacity-100">
+                  Explore
+                  <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                </div>
+              </a>
+            ))}
           </div>
         </section>
 
-        <footer className="mt-14 flex flex-wrap items-center justify-between gap-3 border-t-2 border-ink pt-5 text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ink-soft">
-          <span>Say It Again · Voice-first language tutor</span>
-          <span>Speak · Fix · Repeat</span>
+        <footer className="mt-20 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-white/30">
+          <span className="font-medium">Say It Again · Voice-first language tutor</span>
+          <span className="flex items-center gap-2">
+            <span className="h-1 w-1 rounded-full bg-[var(--accent)]" />
+            Speak · Fix · Repeat
+          </span>
         </footer>
       </main>
     </>

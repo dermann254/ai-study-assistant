@@ -1,0 +1,140 @@
+/* ------------------------------- ITALIAN A1 ------------------------------- */
+const IT_A1: RawPaper = {
+  passageTitle: "Una giornata a Roma",
+  passageText:
+    "Marco è uno studente a Roma. Ogni mattina esce di casa alle sette e trenta. Prende l'autobus numero 64 per andare all'università. A mezzogiorno pranza al bar con gli amici. Nel pomeriggio va in biblioteca a studiare. La sera cucina la pasta per la famiglia. Alla nove va a letto.",
+  readingQuestions: [
+    ["Dove studia Marco?", ["a Roma", "a Milano", "a Napoli", "a Firenze"], 0, "Il testo dice che Marco è studente a Roma."],
+    ["Che ore sono quando Marco esce di casa?", ["sette e trenta", "otto", "sei e trenta", "le otto"], 0, "Marco esce alle sette e trenta."],
+    ["Cosa fa Marco nel pomeriggio?", ["va in biblioteca a studiare", "va al cinema", "fa sport", "lavora"], 0, "Nel pomeriggio va in biblioteca a studiare."],
+    ["Cosa cucina Marco la sera?", ["la pasta", "il riso", "il pesce", "la carne"], 0, "La sera cucina la pasta per la famiglia."],
+  ],
+  gapTitle: "Una giornata tipo",
+  gapText:
+    "Marco [1] alle sette e trenta. Prende l'autobus [2] numero 64. A mezzogiorno pranza [3] bar. Nel pomeriggio va [4] biblioteca. La sera cucina [5] pasta.",
+  blanks: [
+[["sveglia", "esce", "dorme"], 0, "Marco si sveglia e inizia la giornata."],
+[["numero", "lettera", "nome"], 0, "Si usa il numero per l'autobus."],
+[["al", "ai", "alla"], 0, "Si usa 'al' con maschile."],
+[["al", "in", "a"], 0, "Si va in biblioteca."],
+[["la", "le", "li"], 0, "Si cucina la pasta."],
+  ],
+  audioTitle: "Orario scolastico",
+  transcript:
+    "Insegnante: Classe, oggi studiamo la storia. Studenti: Va bene professore. Insegnante: Apriamo i libri a pagina venti. Studenti: Trovato! Insegnante: Leggete il primo paragrafo. Studente: Professore, non capisco questa parola. Insegnante: Significa felice. Studenti: Grazie professore.",
+  listeningQuestions: [
+    ["A che ora inizia la lezione?", ["otto", "otto e trenta", "nove", "nove e trenta"], 1, "L'insegnante dice sono le otto e trenta."],
+    ["Che cosa fa lo studente?", ["studia", "mangia", "dorme", "gioca"], 0, "Lo studente studia."],
+    ["Dove si trova la classe?", ["in scuola", "in casa", "in parco", "in ufficio"], 0, "In scuola."],
+    ["Che ora è?", ["sono le otto", "sono le nove", "sono le sette", "sono le dieci"], 0, "Sono le otto."],
+  ],
+  writingTitle: "Email a un amico",
+  writingScenario: "Il tuo amico Marco vuole sapere come hai trascorso la giornata. Scrivi un'email (40-60 parole).",
+  bulletPoints: ["Saluta l'amico", "Descrivi la mattina", "Descrivi il pomeriggio", "Chiudi l'email"],
+  minWords: 40,
+  maxWords: 60,
+  sampleModelAnswer:
+    "Caro Marco, oggi sono stato all'università. La mattina ho studiato italiano. Il pomeriggio ho giocato a calcio. La sera ho guardato un film. Scrivimi presto! A presto, Luca",
+  part1Title: "Part 1: Pianificare insieme — Una passeggiata in città",
+  part1Scenario: "Tu e il tuo partner pianificate una passeggiata domenicale. Insieme organizzate il percorso.",
+  discussionPoints: ["Quando incontrarsi", "Dove andare", "Cosa vedere", "Prendere il tè"],
+  part2Title: "Part 2: Presentare un argomento — La mia città",
+  part2Topic: "La mia città",
+  slidesOrPrompts: ["Cosa ti piace della tua città?", "Quali sono i problemi?", "Cosa migliorerebbe?", "Qual è la tua opinione finale?"],
+  usefulPhrases: ["Secondo me", "Penso che", "Concordo", "Non sono d'accordo"],
+};
+
+/* ------------------------------- ITALIAN A2 ------------------------------- */
+const IT_A2: RawPaper = {
+  passageTitle: "Un weekend a Firenze",
+  passageText:
+    "Sabato scorso Marco e Anna sono andati a Firenze in treno. Hanno visitato il Duomo e sono saliti sulla cupola. Domenica mattina hanno passeggiato nel centro storico e hanno visto il Ponte Vecchio. Nel pomeriggio hanno mangiato un gelato in piazza della Signoria. Sono tornati a casa la sera, stanchi ma felici.",
+  readingQuestions: [
+    ["Dove sono andati Marco e Anna domenica scorsa?", ["a Firenze", "a Venezia", "a Milano", "a Roma"], 0, "Il testo descrive un weekend a Firenze."],
+    ["Cosa hanno visitato al mattino?", ["il Duomo e la cupola", "i musei", "il Palazzo Vecchio", "le mura"], 0, "Hanno visitato il Duomo e sono saliti sulla cupola."],
+    ["Cosa hanno visto domenica mattina?", ["Ponte Vecchio", "il Duomo", "le mura", "i musei"], 1, "Hanno passeggiato nel centro storico e visto il Ponte Vecchio."],
+    ["Dove hanno mangiato il gelato?", ["piazza della Signoria", "il Duomo", "il Ponte Vecchio", "via dei Mercanti"], 0, "Nel pomeriggio hanno mangiato un gelato in piazza della Signoria."],
+  ],
+  gapTitle: "Un weekend a Firenze",
+  gapText:
+    "Sabato Marco e Anna [1] a Firenze in treno. Hanno visitato il Duomo e [2] salito sulla cupola. Domenica [3] hanno passeggiato nel centro storico [4] il Ponte Vecchio. Nel pomeriggio [5] un gelato in piazza della Signoria.",
+  blanks: [
+[["andati", "andava", "andrò"], 0, "Passato prossimo: Marco e Anna sono andati."],
+[["è", "è stato", "erano"], 0, "Si usa 'è stato' con il soggetto singolare."],
+[["che", "qui", "quando"], 0, "Si usa 'quando' per il tempo."],
+[["poi", "ma", "perché"], 0, "Si usa 'poi' per l'ordine degli eventi."],
+[["bevendo", "mangiando", "guardando"], 0, "Si usa il gerundio dopo 'mangiare'."],
+  ],
+  audioTitle: "Viaggio in treno",
+  transcript:
+    "Bigliettaio: Buongiorno, biglietto per favore. Viaggiatore: Ecco il mio biglietto. Bigliettaio: Grazie, buon viaggio. Viaggiatore: A che ora parte il treno? Bigliettaio: Alle sette e trenta. Viaggiatore: Perfetto, grazie mille. Bigliettaio: Prego, buon viaggio.",
+  listeningQuestions: [
+    ["Chi compra il biglietto?", ["il bigliettaio", "il viaggiatore", "il controllore", "il conducente"], 1, "Il viaggiatore compra il biglietto."],
+    ["Cosa dice il bigliettaio?", ["Biglietto per favore", "Dove vai?", "Quanto costa?", "Grazie"], 0, "Biglietto per favore."],
+    ["A che ora parte il treno?", ["le sette", "le otto", "le nove", "le dieci"], 0, "Il treno parte alle sette."],
+    ["Come si sente il viaggiatore?", ["stanchi", "felici", "tristi", "arrabbiati"], 1, "Il viaggiatore è felice."],
+  ],
+  writingTitle: "Email a un amico",
+  writingScenario: "Descrivi un weekend recente con il tuo amico (60-80 parole).",
+  bulletPoints: ["Quando e dove sei andato", "Cosa hai visitato", "Cosa hai mangiato", "Come ti sei sentito"],
+  minWords: 60,
+  maxWords: 80,
+  sampleModelAnswer:
+    "Caro amico, lo scorso weekend sono stato a Firenze con Anna. Abbiamo visitato il Duomo e siamo saliti sulla cupola. Domenica mattina abbiamo passeggiato nel centro storico e abbiamo visto il Ponte Vecchio. Nel pomeriggio abbiamo mangiato un gelato in piazza della Signoria. Siamo tornati a casa la sera, stanchi ma molto felici. Scrivimi presto!",
+  part1Title: "Part 1: Pianificare insieme — Una gita fuori porta",
+  part1Scenario: "Tu e il tuo partner organize una gita domenicale fuori città. Pianificate insieme il percorso.",
+  discussionPoints: ["Meta e trasporti", "Cibo e budget", "Orario e tempo", "Cosa portare"],
+  part2Title: "Part 2: Presentare un argomento — I viaggi",
+  part2Topic: "I viaggi",
+  slidesOrPrompts: ["Dove sei stato l'anno scorso?", "Preferisci mare o montagna?", "Qual è la tua meta ideale?", "Perché viaggi?"],
+  usefulPhrases: ["Mi piace", "Preferisco", "Penso che", "Sono d'accordo"],
+};
+
+/* ------------------------------- ITALIAN B2 ------------------------------- */
+const IT_B2: RawPaper = {
+  passageTitle: "La città sostenibile di domani",
+  passageText:
+    "Negli ultimi anni le città italiane hanno investito heavily in progetti di sostenibilità ambientale. Le nuove piste ciclabili sono state realizzate per ridurre l'inquinamento acustico e l'accesso delle auto è stato limitato nel centro storico. I edifici pubblici ora utilizzano energie rinnovabili e i cittadini sono incoraggiati a separare i rifiuti. Tuttavia, i commercianti preoccupano che la riduzione dell'accesso delle auto possa ridurre il fatturato. La città deve bilanciare l'interesse ambientale con le esigenze economiche per garantire un futuro sostenibile per tutti i residenti.",
+  readingQuestions: [
+    ["Cosa hanno fatto le città italiane negli ultimi anni?", ["investito in sostenibilità", "costruito autostrade", "aumentato le tasse", "rimosso i parchi"], 0, "Le città hanno investito in sostenibilità ambientale."],
+    ["A cosa servono le nuove piste ciclabili?", ["ridurre l'inquinamento", "aumentare il traffico", "parcheggiare le auto", "spostare i pedoni"], 0, "Per ridurre l'inquinamento acustico e l'accesso delle auto."],
+    ["Qual è la preoccupazione dei commercianti?", ["riduzione del fatturato", "aumento delle tasse", "chiusura dei negozi", "trasferimento"], 0, "I commercianti preoccupano per la riduzione del fatturato."],
+    ["Cosa devono bilanciare le città?", ["interesse ambientale ed economico", "traffico e pedoni", "tasse e servizi", "edifici e strade"], 0, "Bilanciare interesse ambientale con esigenze economiche."],
+  ],
+  gapTitle: "Completare il testo",
+  gapText:
+    "Le città italiane hanno investito [1] sostenibilità ambientale. Le nuove piste ciclabili sono [2] realizzate per ridurre l'inquinamento. I edifici pubblici ora utilizzano energie [3]. I cittadini sono incoraggiati a separare i [4]. I commercianti preoccupano che la riduzione dell'accesso delle auto possa ridurre il [5].",
+  blanks: [
+    [["in", "di", "per"], 0, "Si dice investire in sostenibilità."],
+    [["state", "stati", "essere"], 0, "Si usa il passato prossimo."],
+    [["rinnovabili", "fossili", "nucleari"], 0, "Energie rinnovabili."],
+    [["rifiuti", "carta", "plastica"], 0, "Separare i rifiuti."],
+    [["fatturato", "guadagno", "profitto"], 0, "Ridurre il fatturato."],
+  ],
+  audioTitle: "Intervista sul turismo sostenibile",
+  transcript:
+    "Giornalista: Buongiorno, dottor Rossi. In che modo la sua città sta affrontando il cambiamento climatico? Dottor Rossi: Stiamo investendo in piste ciclabili e trasporto pubblico elettrico. Abbiamo anche installato pannelli solari sugli edifici comunali. Giornalista: I cittadini sono soddisfatti? Dottor Rossi: Sì, ma i commercianti hanno preoccupazioni per l'accesso alle auto. Giornalista: Come bilanciate questi interessi? Dottor Rossi: Dialogando con tutte le parti coinvolte e cercando soluzioni innovative.",
+  listeningQuestions: [
+    ["Cosa sta facendo la città per il cambiamento climatico?", ["investendo in piste ciclabili e trasporto pubblico elettrico", "costruendo autostrade", "aumentando le tasse", "chiudendo i negozi"], 0, "Piste ciclabili e trasporto pubblico elettrico."],
+    ["Dove sono installati i pannelli solari?", ["sugli edifici comunali", "sulle case private", "sulle scuole", "sui negozi"], 0, "Sugli edifici comunali."],
+    ["Chi ha preoccupazioni?", ["i commercianti", "i cittadini", "gli studenti", "i turisti"], 0, "I commercianti."],
+    ["Come si bilanciano gli interessi?", ["dialogando con tutte le parti", "imponendo tasse", "chiudendo il centro", "trasferendo i negozi"], 0, "Dialogando con tutte le parti."],
+  ],
+  writingTitle: "Scrivere un articolo",
+  writingScenario: "Scrivi un articolo per il giornale della città sul progetto di sostenibilità ambientale. Descrivi cosa è stato fatto e le reazioni della comunità.",
+  bulletPoints: [
+    "Descrivi le iniziative di sostenibilità della città",
+    "Menziona le reazioni dei cittadini e dei commercianti",
+    "Proponi soluzioni per bilanciare gli interessi",
+  ],
+  minWords: 120,
+  maxWords: 180,
+  sampleModelAnswer: "La città ha investito in progetti di sostenibilità ambientale. Le nuove piste ciclabili riducono l'inquinamento acustico e atmosferico. I cittadini apprezzano le iniziative ecologiche. Tuttavia, i commercianti preoccupano per la riduzione dell'accesso delle auto e il possibile calo del fatturato. È importante bilanciare gli interessi ambientali con le esigenze economiche. Il dialogo tra amministrazione e comunità è fondamentale. In questo modo si può garantire un futuro sostenibile per tutti i residenti e visitatori della città.",
+  part1Title: "Parte 1: Domande personali",
+  part1Scenario: "Rispondi alle domande dell'esaminatore sulla tua città e l'ambiente.",
+  discussionPoints: ["Vivi in una città grande o piccola?", "Cosa pensi dell'inquinamento?", "Usi la bicicletta?"],
+  part2Title: "Parte 2: Presentazione",
+  part2Topic: "Descrivi un progetto ambientale nella tua città",
+  slidesOrPrompts: ["Progetto", "Vantaggi", "Sfide"],
+  usefulPhrases: ["Secondo me", "Inoltre", "Tuttavia", "In conclusione"],
+};

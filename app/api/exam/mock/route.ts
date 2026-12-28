@@ -3,7 +3,7 @@ import { isAiConfigured } from "@/lib/ai";
 import { extractJsonFromReply, nvidiaJsonCompletion } from "@/lib/nvidia";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { getLanguage, getTargetLanguageConfig } from "@/lib/languages";
-import { getFallbackMockExam, normalizeMockLevel, resolveExamBoard } from "@/lib/mock-exam-fallback";
+import { getFallbackMockExam, normalizeMockLevel, resolveExamBoard, DURATION } from "@/lib/mock-exam-fallback";
 import { parseMockExamPaper, type MockExamPaper } from "@/types/mock-exam";
 
 export const runtime = "nodejs";
@@ -246,14 +246,16 @@ export async function POST(request: Request) {
     }
     const body = await readJson(request);
     if (!body.ok) return apiError(400, "invalid_json", "The request was not valid JSON.");
-    const data = body.data as {
+    if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) return apiError(400, "invalid_request", "The request must be a JSON object.");
+  const data = body.data as {
       board?: string;
       level?: string;
       language?: { code?: string; name?: string; locale?: string | null } | string;
       nativeLanguage?: string;
     };
     const languageInput = typeof data.language === "string" ? { code: data.language } : data.language ?? {};
-    const requestedCode = (languageInput.code ?? "de").toString().toLowerCase();
+    const requestedCode = (languageInput.code ?? "").toString().toLowerCase();
+    if (!requestedCode) return apiError(400, "missing_language", "language.code is required.");
     const config = getTargetLanguageConfig(requestedCode);
     const languageCode = config.code;
     const languageName = languageInput.name || config.name;
@@ -263,7 +265,7 @@ export async function POST(request: Request) {
     const board = resolveExamBoard(languageCode, data.board);
     const id = `mock-${languageCode}-${board.value}-${level}`;
     const title = `${board.label} ${level} Mock Exam`;
-    const durationMinutes = getFallbackMockExam(languageCode, board.value, level).durationMinutes;
+    const durationMinutes = getFallbackMockExam(languageCode, board.value, level)?.durationMinutes ?? DURATION[level];
 
     const fallback = getFallbackMockExam(languageCode, board.value, level);
 
@@ -286,6 +288,9 @@ export async function POST(request: Request) {
       }
     }
 
+    if (!fallback) {
+      return apiError(400, "unsupported_language", `No local exam content available for ${languageCode} at level ${level}. Use AI generation instead.`);
+    }
     const check = parseMockExamPaper(fallback);
     if (!check.ok) {
       console.error("[exam/mock] fallback exam failed validation:", check.errors);

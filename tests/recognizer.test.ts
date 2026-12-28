@@ -158,7 +158,7 @@ describe("createRecognizer pause handling", () => {
     first.end();
     vi.advanceTimersByTime(LISTEN_RESTART_DELAY_MS * 5);
     expect(FakeRecognition.instances).toHaveLength(1);
-    expect(events.notices).toEqual(["This browser's built-in voice input is unavailable here. Type instead."]);
+    expect(events.notices).toEqual(["This browser's voice service is unreachable (it may be blocked by a firewall or VPN). Type instead, or try Edge or Safari."]);
     expect(events.final).toEqual([]);
     expect(events.ended).toBe(1);
   });

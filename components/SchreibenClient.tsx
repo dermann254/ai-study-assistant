@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, PenLine } from "lucide-react";
 import { useLanguageContext } from "@/lib/language-context";
+import { defaultWritingTarget, writingLengthFeedback, writingTarget } from "@/lib/writing-practice";
 import type { Tease } from "@/lib/types";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
@@ -17,17 +18,6 @@ const SPECIAL_CHARS: Record<string, string[]> = {
   English: [],
   other: [],
 };
-
-const WORD_TARGETS: Record<string, { min: number; max: number }> = {
-  A1: { min: 30, max: 50 },
-  A2: { min: 30, max: 50 },
-  B1: { min: 80, max: 150 },
-  B2: { min: 180, max: 250 },
-  C1: { min: 180, max: 250 },
-  C2: { min: 200, max: 300 },
-};
-
-const REDEMittel_B1 = ["weil", "deshalb", "obwohl", "außerdem", "Sehr geehrte Damen und Herren", "Mit freundlichen Grüßen"];
 
 interface PromptData {
   title: string;
@@ -60,8 +50,6 @@ export function SchreibenClient() {
   const [tease, setTease] = useState<Tease>(contextTease);
 
   const [showEnglish, setShowEnglish] = useState(true);
-  const [showRedemittel, setShowRedemittel] = useState(false);
-  const [timerEnabled, ] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
   const [wordCount, setWordCount] = useState(0);
@@ -87,6 +75,14 @@ export function SchreibenClient() {
     setWordCount(words);
   }, [writing]);
 
+  // Auto-load prompt on mount and language/level/topic change
+  useEffect(() => {
+    queueMicrotask(() => {
+      void loadPrompt();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [languageRef.code, level, topic]);
+
   // Timer logic
   useEffect(() => {
     if (timerRunning && timerSeconds > 0) {
@@ -105,8 +101,8 @@ export function SchreibenClient() {
     };
   }, [timerRunning, timerSeconds]);
 
-  const target = WORD_TARGETS[level] ?? WORD_TARGETS.B1;
-  const isInTarget = wordCount >= target.min && wordCount <= target.max * 1.15;
+  const target = writingTarget(prompt?.text ?? "", defaultWritingTarget(level));
+  const isInTarget = wordCount >= target.min && wordCount <= target.max;
   const specialChars = SPECIAL_CHARS[languageRef.name] ?? SPECIAL_CHARS.other;
 
   function startTimer() {
@@ -143,6 +139,7 @@ export function SchreibenClient() {
     setLoadingPrompt(true);
     setNotice(null);
     setResult(null);
+    setPrompt(null);
     try {
       const res = await fetch("/api/research", {
         method: "POST",
@@ -156,7 +153,7 @@ export function SchreibenClient() {
       const text = json.text ?? "";
       const bullets = text.match(/[-•]\s*.+/g);
       if (bullets) {
-        bulletPoints.push(...bullets.map((b: string) => b.replace(/^[-•]\s*/, "").trim()).slice(0, 3));
+        bulletPoints.push(...bullets.map((b: string) => b.replace(/^[-•]\s*/, "").trim()).slice(0, 8));
       }
       setPrompt({
         title: json.title ?? "Writing task",
@@ -201,7 +198,7 @@ export function SchreibenClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           context,
-          text: `Grade my ${languageRef.name} writing for CEFR level ${level}. Task: ${prompt?.text ?? ""}${rubricText}${bulletText} My text: ${writing}`,
+          text: `Grade my ${languageRef.name} writing for CEFR level ${level}. Task: ${prompt?.text ?? ""}${rubricText}${bulletText} ${writingLengthFeedback(target, wordCount)} My text: ${writing}`,
         }),
       });
       const json = await res.json();
@@ -250,11 +247,11 @@ export function SchreibenClient() {
           <h1 className="font-display text-3xl uppercase leading-[0.95] tracking-tight sm:text-4xl">Write and get checked</h1>
         </div>
         <div className="flex items-center gap-2">
-          <label className="text-xs font-semibold text-ink-soft">Level</label>
+          <label className="text-xs font-semibold text-white/60">Level</label>
           <select
             value={level}
             onChange={(e) => setLevel(e.target.value)}
-            className="rounded-full border-[1.5px] border-ink bg-surface px-3 py-1.5 text-sm min-h-[44px]"
+            className="rounded-full border-[1.5px] border-white/10 bg-white/5 px-3 py-1.5 text-sm min-h-[44px]"
           >
             {LEVELS.map((l) => (
               <option key={l} value={l}>{l}</option>
@@ -272,8 +269,8 @@ export function SchreibenClient() {
             onClick={() => setTaskType(t)}
             className={`rounded-full border-[1.5px] px-3 py-1.5 text-xs font-semibold transition-colors min-h-[36px] ${
               taskType === t
-                ? "border-ink bg-ink text-surface shadow-hard-sm"
-                : "border-transparent text-ink-soft hover:border-ink hover:bg-surface hover:text-ink"
+                ? "border-white/10 bg-white/5 backdrop-blur-lg text-white shadow-hard-sm"
+                : "border-transparent text-white/60 hover:border-white/10 hover:bg-white/5 hover:text-white"
             }`}
           >
             {t}
@@ -282,12 +279,12 @@ export function SchreibenClient() {
       </div>
 
       <div className="card p-4 sm:p-5">
-        <label className="text-xs font-semibold text-ink-soft">Topic</label>
+        <label className="text-xs font-semibold text-white/60">Topic</label>
         <div className="mt-1 flex gap-2">
           <input
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
-            className="flex-1 rounded-xl border-[1.5px] border-ink bg-surface px-3 py-2 min-h-[44px] text-sm"
+            className="flex-1 rounded-xl border-[1.5px] border-white/10 bg-white/5 px-3 py-2 min-h-[44px] text-sm"
             placeholder="everyday life"
           />
           <button
@@ -301,7 +298,7 @@ export function SchreibenClient() {
         </div>
       </div>
 
-      {notice ? <p className="mt-3 text-sm text-coral-deep">{notice}</p> : null}
+      {notice ? <p className="mt-3 text-sm text-red-400">{notice}</p> : null}
 
       {prompt ? (
         <div className="mt-6 card p-4 sm:p-5">
@@ -310,47 +307,23 @@ export function SchreibenClient() {
           <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">{prompt.text}</p>
           {/* Show English toggle */}
           {(level === "A1" || level === "A2") && prompt.translation ? (
-            <p className="mt-1 text-xs text-ink-soft">{prompt.translation}</p>
+            <p className="mt-1 text-xs text-white/60">{prompt.translation}</p>
           ) : null}
           {(level === "B1" || level === "B2" || level === "C1") && prompt.translation ? (
             <button
               type="button"
               onClick={() => setShowEnglish((v) => !v)}
-              className="mt-1 text-xs text-ink-soft underline"
+              className="mt-1 text-xs text-white/60 underline"
             >
               {showEnglish ? "Hide English" : "Show English"}
             </button>
           ) : null}
           {showEnglish && (level === "B1" || level === "B2" || level === "C1") && prompt.translation ? (
-            <p className="mt-1 text-xs text-ink-soft">{prompt.translation}</p>
+            <p className="mt-1 text-xs text-white/60">{prompt.translation}</p>
           ) : null}
           {prompt.rubric ? (
-            <div className="mt-3 rounded-xl border border-ink/20 bg-canvas p-3 text-xs text-ink-soft">
-              <span className="font-semibold text-ink">Rubric:</span> {prompt.rubric}
-            </div>
-          ) : null}
-          {/* Redemittel helper bar for B1 (German connectors only) */}
-          {languageRef.code === "de" && (level === "B1" || level === "B2" || level === "C1") ? (
-            <div className="mt-3">
-              <button
-                type="button"
-                onClick={() => setShowRedemittel((v) => !v)}
-                className="text-xs font-semibold text-ink-soft underline"
-              >
-                {showRedemittel ? "Hide Redemittel" : "Show Redemittel / Connectors"}
-              </button>
-              {showRedemittel ? (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {REDEMittel_B1.map((r) => (
-                    <span
-                      key={r}
-                      className="rounded-full border border-ink/30 bg-canvas px-2.5 py-1 text-xs text-ink-soft"
-                    >
-                      {r}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
+            <div className="mt-3 rounded-xl border border-white/10/20 bg-black/50 p-3 text-xs text-white/60">
+              <span className="font-semibold text-white">Rubric:</span> {prompt.rubric}
             </div>
           ) : null}
         </div>
@@ -359,7 +332,7 @@ export function SchreibenClient() {
       {/* Writing workspace */}
       <div className="mt-6 card p-4 sm:p-5">
         <div className="mb-2 flex items-center justify-between">
-          <label className="text-xs font-semibold text-ink-soft" htmlFor="writing">
+          <label className="text-xs font-semibold text-white/60" htmlFor="writing">
             Your writing ({languageRef.name})
           </label>
           <div className="flex items-center gap-2">
@@ -369,20 +342,21 @@ export function SchreibenClient() {
               onClick={() => {
                 if (timerRunning) stopTimer();
                 else if (timerSeconds === 0) startTimer();
+                else setTimerRunning(true);
               }}
               className={`rounded-full border-[1.5px] px-3 py-1 text-xs font-semibold min-h-[32px] ${
-                timerEnabled ? "border-ink bg-ink text-surface" : "border-transparent text-ink-soft hover:border-ink"
+                timerRunning || timerSeconds > 0 ? "border-white/10 bg-white/5 backdrop-blur-lg text-white" : "border-transparent text-white/60 hover:border-white/10"
               }`}
             >
-              {timerRunning ? `⏱ ${formatTime(timerSeconds)}` : timerEnabled ? "Timer on" : "Timer off"}
+              {timerRunning ? `⏱ ${formatTime(timerSeconds)}` : timerSeconds > 0 ? `Resume ${formatTime(timerSeconds)}` : "Start timer"}
             </button>
-            {timerEnabled && !timerRunning && timerSeconds === 0 ? (
+            {!timerRunning && timerSeconds > 0 ? (
               <button
                 type="button"
                 onClick={startTimer}
                 className="btn min-h-[32px] btn-secondary btn-sm"
               >
-                Start
+                Restart
               </button>
             ) : null}
             {timerRunning ? (
@@ -405,7 +379,7 @@ export function SchreibenClient() {
                 key={ch}
                 type="button"
                 onClick={() => insertChar(ch)}
-                className="rounded-lg border-[1.5px] border-ink bg-surface px-2.5 py-1 text-sm font-bold min-h-[32px] hover:bg-canvas"
+                className="rounded-lg border-[1.5px] border-white/10 bg-white/5 px-2.5 py-1 text-sm font-bold min-h-[32px] hover:bg-black/50"
               >
                 {ch}
               </button>
@@ -419,7 +393,7 @@ export function SchreibenClient() {
           value={writing}
           onChange={(e) => setWriting(e.target.value)}
           rows={6}
-          className="w-full rounded-xl border-[1.5px] border-ink bg-surface px-3 py-2 min-h-[44px] text-sm"
+          className="w-full rounded-xl border-[1.5px] border-white/10 bg-white/5 px-3 py-2 min-h-[44px] text-sm"
           placeholder={`Write in ${languageRef.name}…`}
         />
 
@@ -427,15 +401,15 @@ export function SchreibenClient() {
         <div className="mt-2 flex items-center justify-between text-xs">
           <span
             className={`font-semibold ${
-              isInTarget ? "text-mint-deep" : "text-ink-soft"
+              isInTarget ? "text-emerald-400" : "text-white/60"
             }`}
           >
             {wordCount} / {target.min}–{target.max} words
           </span>
           {isInTarget ? (
-            <span className="text-mint-deep">✓ Within target range</span>
+            <span className="text-emerald-400">✓ Within target range</span>
           ) : (
-            <span className="text-ink-soft">
+            <span className="text-white/60">
               Target: {target.min}–{target.max} words
             </span>
           )}
@@ -456,17 +430,17 @@ export function SchreibenClient() {
           <div className="card p-4 sm:p-5">
             <p className="mini-label">Tutor</p>
             <p className="mt-1 text-sm leading-relaxed">{result.reply}</p>
-            {result.replyEnglish ? <p className="mt-1 text-xs text-ink-soft">{result.replyEnglish}</p> : null}
+            {result.replyEnglish ? <p className="mt-1 text-xs text-white/60">{result.replyEnglish}</p> : null}
           </div>
 
           {/* Bullet point checklist */}
           {result.bulletCheck.length > 0 ? (
             <div className="card p-4 sm:p-5">
-              <p className="mini-label">Task checklist</p>
+              <p className="mini-label">Task points (check these against your feedback)</p>
               <ul className="mt-2 space-y-1">
                 {result.bulletCheck.map((bp, i) => (
                   <li key={i} className="text-sm">
-                    <span className="text-mint-deep">✓</span> {bp}
+                    <span aria-hidden="true">•</span> {bp}
                   </li>
                 ))}
               </ul>
@@ -477,15 +451,15 @@ export function SchreibenClient() {
           {result.corrections.length > 0 ? (
             <div className="space-y-2">
               {result.corrections.map((c, i) => (
-                <div key={i} className="rounded-xl border-[1.5px] border-ink bg-surface p-3 text-sm">
-                  <p><span className="font-semibold text-coral-deep">You said:</span> {c.said}</p>
-                  <p><span className="font-semibold text-mint-deep">Better:</span> {c.fix}</p>
-                  <p className="text-xs text-ink-soft">{c.why}</p>
+                <div key={i} className="rounded-xl border-[1.5px] border-white/10 bg-white/5 backdrop-blur-lg p-3 text-sm">
+                  <p><span className="font-semibold text-red-400">You said:</span> {c.said}</p>
+                  <p><span className="font-semibold text-emerald-400">Better:</span> {c.fix}</p>
+                  <p className="text-xs text-white/60">{c.why}</p>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-sm text-ink-soft">No mistakes found. Great job!</p>
+            <p className="text-sm text-white/60">No mistakes found. Great job!</p>
           )}
 
           {/* Corrected version */}

@@ -8,6 +8,7 @@ const PDF_RUNTIME_FILES = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  distDir: process.env.NEXT_BUILD_DIR || ".next",
   async redirects() {
     return [
       {
@@ -15,17 +16,38 @@ const nextConfig: NextConfig = {
         destination: "/tools/net-salary",
         permanent: true,
       },
+      {
+        source: "/hoeren",
+        destination: "/listening",
+        permanent: true,
+      },
+      {
+        source: "/hören",
+        destination: "/listening",
+        permanent: true,
+      },
+      {
+        source: "/lesen",
+        destination: "/reading",
+        permanent: true,
+      },
+      {
+        source: "/schreiben",
+        destination: "/writing",
+        permanent: true,
+      },
+      {
+        source: "/sprechen",
+        destination: "/speaking",
+        permanent: true,
+      },
     ];
   },
   agentRules: false,
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   // Allow the embedded preview browser to load dev resources over both loopback hosts.
   allowedDevOrigins: ["127.0.0.1", "localhost"],
-  serverExternalPackages: ["@grpc/grpc-js", "@grpc/proto-loader", "pdf-parse", "@napi-rs/canvas", "tesseract.js", "tesseract.js-core"],
+  serverExternalPackages: ["pdf-parse", "@napi-rs/canvas", "tesseract.js", "tesseract.js-core"],
   outputFileTracingIncludes: {
-    "/api/stt": ["./lib/proto/**/*"],
     "/api/materials/guide": ["./node_modules/tesseract.js/**/*", "./node_modules/tesseract.js-core/**/*", ...PDF_RUNTIME_FILES],
     "/api/materials/audio": ["./data/audio-manifest.json", ...PDF_RUNTIME_FILES],
     "/api/materials/page-image": PDF_RUNTIME_FILES,

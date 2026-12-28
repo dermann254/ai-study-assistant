@@ -230,8 +230,8 @@ export function PdfCanvasViewer({ url, pageNumber, zoom, fitToWidth, onPageCount
     >
       <canvas ref={canvasRef} className={`shadow-hard ${error ? "hidden" : ""}`} />
       {error && (
-        <div className="flex min-h-[420px] w-full items-center justify-center bg-[#525659] p-6 text-center text-sm text-surface">
-          <div className="max-w-md rounded-xl border-2 border-ink bg-coral p-4 text-ink">
+        <div className="flex min-h-[420px] w-full items-center justify-center bg-[#525659] p-6 text-center text-sm text-white">
+          <div className="max-w-md rounded-xl border-2 border-white/10 bg-[#DC2626] p-4 text-white">
             <p className="font-bold">This PDF could not be opened.</p>
             <p className="mt-1 text-xs">{error}</p>
           </div>

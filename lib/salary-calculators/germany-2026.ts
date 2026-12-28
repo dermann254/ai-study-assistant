@@ -139,7 +139,7 @@ export function calculateGermany2026(input: Germany2026Input): Germany2026Result
   const blueCardShortage = 45934.20;
   const blueCardEligible = annualGross >= blueCardShortage;
   const blueCardThreshold = annualGross >= blueCardGeneral ? blueCardGeneral : blueCardShortage;
-  const blueCardGap = blueCardGeneral - annualGross;
+  const blueCardGap = Math.max(0, blueCardThreshold - annualGross);
 
   return {
     monthlyGross,
@@ -154,7 +154,7 @@ export function calculateGermany2026(input: Germany2026Input): Germany2026Result
     health,
     care,
     totalDeductions: totalMonthlyDeductions,
-    effectiveRate: (totalMonthlyDeductions / monthlyGross) * 100,
+    effectiveRate: monthlyGross > 0 ? (totalMonthlyDeductions / monthlyGross) * 100 : 0,
     blueCardEligible,
     blueCardThreshold,
     blueCardGap,

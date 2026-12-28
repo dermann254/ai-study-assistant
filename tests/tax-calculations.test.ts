@@ -23,7 +23,7 @@ describe("calculateFrance", () => {
     const result = calculateFrance(0, false, 0);
     expect(result.monthlyGross).toBe(0);
     expect(result.monthlyNet).toBe(0);
-    expect(result.effectiveRate).toBeNaN(); // 0/0
+    expect(result.effectiveRate).toBe(0);
   });
 
   it("handles very high income", () => {

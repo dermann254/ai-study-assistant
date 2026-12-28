@@ -36,9 +36,9 @@ export class ErrorBoundary extends Component<Props, State> {
         return this.props.fallback;
       }
       return (
-        <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-ink bg-surface p-6 text-center">
-          <p className="font-display text-lg uppercase text-ink">Something went wrong</p>
-          <p className="text-sm text-ink-soft">
+        <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-white/10 bg-white/5 backdrop-blur-lg p-6 text-center">
+          <p className="font-display text-lg uppercase text-white">Something went wrong</p>
+          <p className="text-sm text-white/60">
             {this.state.error?.message ?? "An unexpected error occurred."}
           </p>
           <button

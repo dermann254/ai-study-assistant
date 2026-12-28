@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isAiConfigured } from "@/lib/ai";
 import { apiError, originAllowed, readJson } from "@/lib/http";
 import { analyzeScene, roleplayTurn } from "@/lib/nvidia";
+import { hasGermanLeak } from "@/lib/german-leak-guard";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -10,6 +11,7 @@ interface RoleplayRequest {
   level?: string;
   image?: string;
   scenario?: string;
+  languageCode?: string;
   languageName?: string;
   nativeLanguage?: string;
   history?: Array<{ role: "user" | "assistant"; text: string }>;
@@ -29,8 +31,12 @@ export async function POST(request: Request) {
     return apiError(400, "invalid_json", "The request was not valid JSON.");
   }
   const data = body.data as RoleplayRequest;
+  const languageCode = (data.languageCode ?? "").toString().toLowerCase();
+  const languageName = (data.languageName ?? "").toString();
+  if (!languageCode || !languageName) {
+    return apiError(400, "missing_language", "languageCode and languageName are required.");
+  }
   const level = (data.level ?? "B1").toString();
-  const languageName = (data.languageName ?? "German").toString();
   const nativeLanguage = typeof data.nativeLanguage === "string" ? data.nativeLanguage : "English";
   const history = Array.isArray(data.history) ? data.history : [];
   const userText = typeof data.userText === "string" ? data.userText : "";
@@ -68,6 +74,10 @@ export async function POST(request: Request) {
   let turn;
   try {
     turn = await roleplayTurn({ level, scenario, languageName, nativeLanguage, history, userText });
+    // Anti-leak guard: non-German responses must not contain German words
+    if (languageCode !== "de" && hasGermanLeak(turn as unknown as Record<string, unknown>)) {
+      turn = await roleplayTurn({ level, scenario, languageName, nativeLanguage, history, userText: userText + "\n\nCRITICAL: Reply only in the target language. No German words." });
+    }
   } catch (error) {
     console.error("[roleplay] roleplay turn failed:", error);
     return apiError(502, "roleplay_failed", error instanceof Error ? error.message : "Roleplay failed.", true);

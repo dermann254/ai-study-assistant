@@ -16,9 +16,9 @@ const GERMAN_QUESTIONS: PlacementQuestion[] = [
   { id: 5, level: "B1", topic: "Konjunktiv II", question: "Wenn ich Zeit hätte, ____ ich nach Berlin fahren.", options: ["würde", "werde", "will", "möchte"], answerIndex: 0 },
   { id: 6, level: "B1", topic: "Relative pronouns", question: "Das ist der Mann, ____ ich gestern getroffen habe.", options: ["den", "dem", "der", "dessen"], answerIndex: 0 },
   { id: 7, level: "B2", topic: "Prepositions with genitive", question: "Trotz des Regens ____ wir spazieren gegangen.", options: ["sind", "waren", "ist", "hat"], answerIndex: 0 },
-  { id: 8, level: "B2", topic: "Subjunctive in dass-clause", question: "Ich empfehle dir, dass du ____ mehr Zeit nimmst.", options: ["nimmst", "nähme", "nahm", "nehmen"], answerIndex: 1 },
+  { id: 8, level: "B2", topic: "Konjunktiv II · advice", question: "An deiner Stelle ____ ich mir mehr Zeit nehmen.", options: ["würde", "wurde", "wird", "werde"], answerIndex: 0 },
   { id: 9, level: "A2", topic: "Opposites", question: "Das Gegenteil von teuer ist ____.", options: ["billig", "groß", "alt", "schnell"], answerIndex: 0 },
-  { id: 10, level: "B1", topic: "Perfect with seit", question: "Ich ____ seit zwei Stunden auf den Bus.", options: ["warte", "habe gewartet", "wartete", "warten"], answerIndex: 1 },
+  { id: 10, level: "B1", topic: "Present tense with seit", question: "Ich ____ seit zwei Stunden auf den Bus und stehe immer noch hier.", options: ["warte", "wartest", "wartet", "warten"], answerIndex: 0 },
 ];
 
 /* ---------- French (fr) ---------- */

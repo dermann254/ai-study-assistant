@@ -118,3 +118,17 @@ describe("level-test generate route", () => {
     expect(res.status).toBe(400);
   });
 });
+
+// Semantic guard regression: ten structurally valid questions must not bypass fallback.
+it("falls back when AI returns an unconjugated German du modal answer", async () => {
+  vi.mocked(isAiConfigured).mockReturnValue(true);
+  const questions = Array.from({ length: 10 }, (_, i) => ({ level: "A2", topic: "Modals", question: i === 0 ? "Du ___ heute nicht zur Arbeit kommen, du bist krank." : "Question " + i, options: i === 0 ? ["muss", "kann", "darf", "soll"] : ["a", "b", "c", "d"], answerIndex: 0 }));
+  vi.mocked(chatCompletion).mockResolvedValue(JSON.stringify({ questions }));
+  vi.mocked(extractJsonFromReply).mockReturnValue(JSON.stringify({ questions }));
+  const res = await POST(mockRequest({ languageCode: "de" }));
+  const body = await res.json();
+  expect(res.status).toBe(200);
+  expect(body.source).toBe("bank");
+  expect(body.total).toBe(10);
+  expect(body.questions.some((q: { question: string }) => q.question.includes("du bist krank"))).toBe(false);
+});

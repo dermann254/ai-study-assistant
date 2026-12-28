@@ -67,6 +67,8 @@ export default function LearnProgressPage() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
+      setLoading(true);
+      setError("");
       try {
         const [progressRes, libRes] = await Promise.all([
           fetch(`/api/progress?language=${encodeURIComponent(language.languageCode)}`, { cache: "no-store" }),
@@ -132,26 +134,26 @@ export default function LearnProgressPage() {
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
-        <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-ink p-5 text-surface shadow-hard sm:p-8 lg:p-12">
-          <div className="flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--brand-primary)] inline-flex">
+        <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-[var(--border-panel)] p-5 text-[var(--text-secondary)] shadow-hard sm:p-8 lg:p-12">
+          <div className="flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--accent-text)] inline-flex">
             <span className="h-1.5 w-1.5 bg-[var(--brand-primary)]" aria-hidden="true" /> Lesson progress
           </div>
           <h1 className="mt-4 max-w-3xl font-display text-3xl uppercase leading-[0.95] tracking-tight sm:text-5xl">
-            {language.targetConfig.name} <span className="text-[var(--brand-primary)]">{progress?.cefrLevel ?? "—"}</span>
+            {language.targetConfig.name} <span className="text-[var(--accent-text)]">{progress?.cefrLevel ?? "—"}</span>
           </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-surface/80">
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-white/60">
             Track completed chapters, see your badges, and keep your streak alive.
           </p>
         </section>
 
         {loading && (
-          <p className="mt-10 flex items-center gap-2 text-ink-soft">
+          <p className="mt-10 flex items-center gap-2 text-[var(--text-secondary)]">
             <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading lesson progress…
           </p>
         )}
 
         {error && (
-          <div className="mt-10 rounded-xl border-2 border-coral bg-coral/10 px-4 py-3 text-sm font-medium text-coral-deep">
+          <div className="mt-10 rounded-xl border-2 border-red-500 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400">
             {error}
           </div>
         )}
@@ -161,38 +163,38 @@ export default function LearnProgressPage() {
             <section className="mt-10 card p-5 sm:p-6 rounded-[0.5rem]">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <GraduationCap className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
+                  <GraduationCap className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Lesson completion</p>
-                    <p className="text-3xl font-bold text-ink">
+                    <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">Lesson completion</p>
+                    <p className="text-3xl font-bold text-[var(--text-primary)]">
                       {completed.length}
                       {totalChapters > 0 ? ` of ${totalChapters}` : ""} chapters
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <Flame className="h-5 w-5 text-coral-deep" aria-hidden="true" />
+                  <Flame className="h-5 w-5 text-red-400" aria-hidden="true" />
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-soft">Streak</p>
-                    <p className="text-3xl font-bold text-ink">{progress?.streakDays ?? 0} days</p>
+                    <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">Streak</p>
+                    <p className="text-3xl font-bold text-[var(--text-primary)]">{progress?.streakDays ?? 0} days</p>
                   </div>
                 </div>
               </div>
-              <div className="mt-4 h-2 w-full rounded-full border-2 border-surface/30 bg-ink/10">
+              <div className="mt-4 h-2 w-full rounded-full border-2 border-white/30 bg-white/10">
                 <div
                   className="h-full rounded-full border-2 border-[var(--brand-border)] bg-[var(--brand-primary)] transition-all duration-300"
                   style={{ width: `${percent}%` }}
                 />
               </div>
-              <p className="mt-2 text-xs text-ink-soft">{percent}% of available chapters complete</p>
+              <p className="mt-2 text-xs text-[var(--text-secondary)]">{percent}% of available chapters complete</p>
             </section>
 
             <section className="mt-10 card p-5 sm:p-6 rounded-[0.5rem]">
               <div className="flex items-center gap-2 mb-4">
-                <Flame className="h-5 w-5 text-coral-deep" aria-hidden="true" />
-                <h2 className="font-display text-2xl uppercase tracking-tight text-surface">Streak calendar</h2>
+                <Flame className="h-5 w-5 text-red-400" aria-hidden="true" />
+                <h2 className="font-display text-2xl uppercase tracking-tight text-[var(--text-secondary)]">Streak calendar</h2>
               </div>
-              <p className="mb-4 text-sm text-ink-soft">Last 28 days. Each highlighted day is an active study day.</p>
+              <p className="mb-4 text-sm text-[var(--text-secondary)]">Last 28 days. Each highlighted day is an active study day.</p>
               <div className="grid grid-cols-7 gap-2">
                 {calendarDays.map((day) => {
                   const isActive = activeDays.has(dayKey(day));
@@ -201,7 +203,7 @@ export default function LearnProgressPage() {
                     <div
                       key={dayKey(day)}
                       title={day.toLocaleDateString()}
-                      className={`flex aspect-square items-center justify-center rounded-[0.25rem] border-2 text-[0.6rem] font-bold ${isActive ? "border-coral bg-coral text-surface" : "border-surface/30 bg-canvas text-ink-soft"} ${isToday ? "ring-2 ring-sun" : ""}`}
+                      className={`flex aspect-square items-center justify-center rounded-[0.25rem] border-2 text-[0.6rem] font-bold ${isActive ? "border-red-500 bg-red-500 text-[var(--text-secondary)]" : "border-white/30 bg-[var(--bg-base)] text-[var(--text-secondary)]"} ${isToday ? "ring-2 ring-[var(--accent)]" : ""}`}
                     >
                       {day.getDate()}
                     </div>
@@ -212,11 +214,11 @@ export default function LearnProgressPage() {
 
             <section className="mt-10 card p-5 sm:p-6 rounded-[0.5rem]">
               <div className="flex items-center gap-2 mb-4">
-                <CheckCircle2 className="h-5 w-5 text-mint-deep" aria-hidden="true" />
-                <h2 className="font-display text-2xl uppercase tracking-tight text-surface">Completed chapters</h2>
+                <CheckCircle2 className="h-5 w-5 text-emerald-400" aria-hidden="true" />
+                <h2 className="font-display text-2xl uppercase tracking-tight text-[var(--text-secondary)]">Completed chapters</h2>
               </div>
               {completed.length === 0 ? (
-                <p className="text-sm text-ink-soft">
+                <p className="text-sm text-[var(--text-secondary)]">
                   No chapters completed yet. Start a lesson on the{" "}
                   <Link href="/learn" className="font-bold underline">
                     Learn page
@@ -225,10 +227,10 @@ export default function LearnProgressPage() {
               ) : (
                 <ul className="space-y-2">
                   {completed.map((chapter, i) => (
-                    <li key={i} className="flex items-center gap-3 rounded-xl border-2 border-ink bg-canvas p-3">
-                      <CheckCircle2 className="h-4 w-4 text-mint-deep shrink-0" aria-hidden="true" />
-                      <span className="text-sm font-semibold text-ink">{chapter}</span>
-                      <span className="ml-auto rounded-[0.2rem] border border-mint-deep bg-mint/20 px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-[0.08em] text-mint-deep">
+                    <li key={i} className="flex items-center gap-3 rounded-xl border-2 border-[var(--border-panel)] bg-[var(--bg-base)] p-3">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                      <span className="text-sm font-semibold text-[var(--text-primary)]">{chapter}</span>
+                      <span className="ml-auto rounded-[0.2rem] border border-emerald-600 bg-emerald-500/20 px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-[0.08em] text-emerald-400">
                         Completed
                       </span>
                     </li>

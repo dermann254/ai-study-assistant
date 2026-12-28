@@ -154,6 +154,7 @@ export function SprechenClient() {
         body: JSON.stringify({
           level,
           image: imgUrl,
+          languageCode: languageRef.code,
           languageName: languageRef.name,
           nativeLanguage,
           history: [],
@@ -183,16 +184,16 @@ export function SprechenClient() {
         <div className="card p-6 text-center sm:p-8">
           <p className="eyebrow">Session ended</p>
           <h1 className="mt-3 font-display text-3xl uppercase leading-[0.95] sm:text-4xl">Good work — you said it again.</h1>
-          <p className="mt-2 text-sm text-ink-soft">Review the mistakes from this conversation below.</p>
+          <p className="mt-2 text-sm text-white/60">Review the mistakes from this conversation below.</p>
           <div className="mt-6 space-y-3 text-left">
             {allCorrections.length === 0 ? (
-              <p className="text-sm text-ink-soft">No mistakes logged. Great job!</p>
+              <p className="text-sm text-white/60">No mistakes logged. Great job!</p>
             ) : (
               allCorrections.map((c, i) => (
-                <div key={i} className="rounded-xl border-[1.5px] border-ink bg-surface p-4">
-                  <p className="text-sm"><span className="font-semibold text-coral-deep">You said:</span> {c.said}</p>
-                  <p className="mt-1 text-sm"><span className="font-semibold text-mint-deep">Natural:</span> {c.fix}</p>
-                  <p className="mt-1 text-xs text-ink-soft">{c.why}</p>
+                <div key={i} className="rounded-xl border-[1.5px] border-white/10 bg-white/5 backdrop-blur-lg p-4">
+                  <p className="text-sm"><span className="font-semibold text-white">You said:</span> {c.said}</p>
+                  <p className="mt-1 text-sm"><span className="font-semibold text-emerald-400">Natural:</span> {c.fix}</p>
+                  <p className="mt-1 text-xs text-white/60">{c.why}</p>
                 </div>
               ))
             )}
@@ -224,6 +225,7 @@ export function SprechenClient() {
           level,
           scenario,
           image,
+          languageCode: languageRef.code,
           languageName: languageRef.name,
           nativeLanguage,
           history,
@@ -298,17 +300,17 @@ export function SprechenClient() {
 
   return (
     <div className="mx-auto w-full max-w-5xl">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink pb-4">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b-2 border-white/10 pb-4">
         <div>
           <p className="eyebrow">{skillLabels.speak} · Speaking</p>
           <h1 className="font-display text-3xl uppercase leading-[0.95] tracking-tight sm:text-4xl">Roleplay with a scene</h1>
         </div>
         <div className="flex items-center gap-2">
-          <label className="text-[0.68rem] font-bold uppercase tracking-[0.1em] text-ink-soft">Level</label>
+          <label className="text-[0.68rem] font-bold uppercase tracking-[0.1em] text-white/60">Level</label>
           <select
             value={level}
             onChange={(e) => setLevel(e.target.value)}
-            className="rounded-[0.3rem] border-2 border-ink bg-surface px-3 py-1.5 text-sm font-bold min-h-[44px]"
+            className="rounded-[0.3rem] border-2 border-white/10 bg-white/5 px-3 py-1.5 text-sm font-bold min-h-[44px]"
           >
             {LEVELS.map((l) => (
               <option key={l} value={l}>{l}</option>
@@ -328,7 +330,7 @@ export function SprechenClient() {
               <img
                 src={image}
                 alt="Scene"
-                className="w-full max-h-64 sm:max-h-80 object-contain rounded-[0.3rem] border-2 border-ink"
+                className="w-full max-h-64 sm:max-h-80 object-contain rounded-[0.3rem] border-2 border-white/10"
                 onError={(e) => {
                   const img = e.target as HTMLImageElement;
                   img.src = DEFAULT_IMAGE;
@@ -336,7 +338,7 @@ export function SprechenClient() {
               />
               {/* Upload button */}
               <label
-                className="absolute right-2 top-2 rounded-[0.3rem] border-2 border-ink bg-surface p-1.5 shadow-hard-sm"
+                className="absolute right-2 top-2 rounded-[0.3rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-1.5 shadow-hard-sm"
               >
                 <input
                   type="file"
@@ -353,7 +355,7 @@ export function SprechenClient() {
                   className="hidden"
                 />
                 <span
-                  className="flex cursor-pointer items-center gap-1.5 rounded-[0.25rem] border-2 border-ink bg-surface px-3 py-1.5 text-[0.68rem] font-bold uppercase tracking-[0.06em] hover:bg-[var(--brand-primary)]"
+                  className="flex cursor-pointer items-center gap-1.5 rounded-[0.25rem] border-2 border-white/10 bg-white/5 px-3 py-1.5 text-[0.68rem] font-bold uppercase tracking-[0.06em] hover:bg-[var(--accent)] hover:text-[var(--brand-primary-text)]"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -379,7 +381,7 @@ export function SprechenClient() {
                     onClick={() => handlePresetSelect(preset.id)}
                     title={preset.label}
                     aria-label={preset.label}
-                    className="flex items-center justify-center rounded-[0.25rem] border-2 border-ink bg-surface p-1.5 text-ink shadow-hard-sm transition-colors hover:bg-[var(--brand-primary)] min-h-[36px] min-w-[36px]"
+                    className="flex items-center justify-center rounded-[0.25rem] border-2 border-white/10 bg-white/5 p-1.5 text-[var(--text-primary)] shadow-hard-sm transition-colors hover:bg-[var(--accent)] hover:text-[var(--brand-primary-text)] min-h-[36px] min-w-[36px]"
                   >
                     {preset.icon}
                   </button>
@@ -388,14 +390,14 @@ export function SprechenClient() {
             </div>
 
             {scene ? (
-              <div className="mt-3 rounded-[0.3rem] border-2 border-ink bg-canvas p-4">
+              <div className="mt-3 rounded-[0.3rem] border-2 border-white/10 bg-black/50 p-4">
                 <p className="mini-label">Scene</p>
                 <p className="mt-1 text-sm">{scene}</p>
                 {characters.length > 0 ? (
-                  <p className="mt-2 text-xs text-ink-soft">Characters: {characters.join(", ")}</p>
+                  <p className="mt-2 text-xs text-white/60">Characters: {characters.join(", ")}</p>
                 ) : null}
                 {vocabulary.length > 0 ? (
-                  <p className="mt-1 text-xs text-ink-soft">Vocabulary: {vocabulary.join(", ")}</p>
+                  <p className="mt-1 text-xs text-white/60">Vocabulary: {vocabulary.join(", ")}</p>
                 ) : null}
                 {scenario ? (
                   <p className="mt-2 text-sm font-medium">{scenario}</p>
@@ -406,7 +408,7 @@ export function SprechenClient() {
 
           {notice ? (
             <p
-              className="rounded-[0.3rem] border-2 border-coral bg-coral/10 px-3.5 py-2.5 text-xs font-medium text-coral-deep"
+              className="rounded-[0.3rem] border-2 border-[#DC2626] bg-[#DC2626]/10 px-3.5 py-2.5 text-xs font-medium text-white"
               role="status"
             >
               {notice}
@@ -421,9 +423,9 @@ export function SprechenClient() {
         </div>
 
         <div className="card flex min-h-[30rem] flex-col overflow-hidden p-0 lg:col-span-7">
-          <div className="flex items-center justify-between gap-2 border-b-2 border-ink bg-ink px-4 py-3 text-surface">
+          <div className="flex items-center justify-between gap-2 border-b-2 border-white/10 bg-white/5 backdrop-blur-lg px-4 py-3 text-white">
             <p className="font-display text-sm uppercase tracking-tight">Roleplay chat</p>
-            <span className="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-[var(--brand-primary)]">Speak or type</span>
+            <span className="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-[var(--accent-text)]">Speak or type</span>
           </div>
           {/* Scrollable chat area */}
           <div
@@ -431,7 +433,7 @@ export function SprechenClient() {
             ref={chatEndRef}
           >
             {turns.length === 0 && !thinking && !listening ? (
-              <p className="text-sm leading-relaxed text-ink-soft">
+              <p className="text-sm leading-relaxed text-white/60">
                 Pick a scene or upload a picture. Then tap the mic or type a line to start the roleplay.
               </p>
             ) : null}
@@ -442,7 +444,7 @@ export function SprechenClient() {
                   <div className="flex items-start gap-2">
                     {/* Tutor badge */}
                     <span
-                      className="rounded bg-canvas/50 px-2.5 py-0.5 text-xs font-medium text-ink-soft"
+                      className="rounded bg-black/50/50 px-2.5 py-0.5 text-xs font-medium text-white/60"
                     >
                       {showEnglish ? "Tutor (EN)" : "Tutor"}
                     </span>
@@ -454,7 +456,7 @@ export function SprechenClient() {
                         : t.reply}
                     </p>
                     {t.replyEnglish && !showEnglish && (
-                      <p className="mt-1 text-xs text-ink-soft">🇬🇧 {t.replyEnglish}</p>
+                      <p className="mt-1 text-xs text-white/60">🇬🇧 {t.replyEnglish}</p>
                     )}
                   </div>
                 )}
@@ -463,7 +465,7 @@ export function SprechenClient() {
                 {t.user && t.user !== "" && (
                   <div className="flex items-start gap-2">
                     <p
-                      className="max-w-[85%] rounded-[0.3rem] border-2 border-ink bg-ink px-4 py-2 text-surface text-sm"
+                      className="max-w-[85%] rounded-[0.3rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg px-4 py-2 text-white text-sm"
                     >
                       {t.user}
                     </p>
@@ -476,11 +478,11 @@ export function SprechenClient() {
                     {t.corrections.map((c, ci) => (
                       <div
                         key={ci}
-                        className="rounded-lg border border-ink/20 bg-canvas p-2 text-xs"
+                        className="rounded-lg border border-white/10/20 bg-black/50 p-2 text-xs"
                       >
-                        <span className="font-semibold text-coral-deep">You said:</span> {c.said}
-                        <span className="font-semibold text-mint-deep"> →</span> {c.fix}
-                        <p className="text-ink-soft">{c.why}</p>
+                        <span className="font-semibold text-white">You said:</span> {c.said}
+                        <span className="font-semibold text-emerald-400"> →</span> {c.fix}
+                        <p className="text-white/60">{c.why}</p>
                       </div>
                     ))}
                   </div>
@@ -489,14 +491,14 @@ export function SprechenClient() {
             ))}
 
             {thinking ? (
-              <p className="text-sm text-ink-soft">Thinking…</p>
+              <p className="text-sm text-white/60">Thinking…</p>
             ) : null}
             {listening ? (
-              <p className="text-sm text-ink-soft">Listening… {interim}</p>
+              <p className="text-sm text-white/60">Listening… {interim}</p>
             ) : null}
           </div>
 
-          <div className="space-y-2.5 border-t-2 border-ink bg-canvas p-3">
+          <div className="space-y-2.5 border-t-2 border-white/10 bg-black/50 p-3">
           {/* Talk button + text input */}
           <div className="flex items-center gap-2">
             <button
@@ -508,7 +510,7 @@ export function SprechenClient() {
               {listening ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </button>
             {listening || !supportsVoice ? null : (
-              <span className="text-xs text-ink-soft">
+              <span className="text-xs text-white/60">
                 Tap Talk, speak mixed English/{languageRef.name}, then Stop.
               </span>
             )}
@@ -528,7 +530,7 @@ export function SprechenClient() {
             <input
               name="text"
               type="text"
-              className="flex-1 rounded-[0.3rem] border-2 border-ink bg-surface px-3 py-2 min-h-[44px] text-sm"
+              className="flex-1 rounded-[0.3rem] border-2 border-white/10 bg-white/5 px-3 py-2 min-h-[44px] text-sm"
               placeholder={`Type in ${languageRef.name} or English…`}
             />
             <button
