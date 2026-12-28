@@ -35,7 +35,7 @@ function cleanLLMOutput(raw: string): string {
   if (text.startsWith("{") && text.endsWith("}")) {
     try {
       const parsed = JSON.parse(text);
-      const val = Object.values(parsed).find((v) => typeof v === "string");
+      const val = typeof parsed.reply === "string" ? parsed.reply : Object.values(parsed).find((v) => typeof v === "string");
       if (typeof val === "string") text = val;
     } catch {
       // Ignore parse error
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
 Your CEFR level is ${partner.level}. Persona: ${partner.persona}
 Rules:
 1. Reply strictly in ${langName} at CEFR ${partner.level} difficulty (keep sentences natural, 1-3 sentences max).
-2. Return ONLY plain text. NEVER output JSON, braces {}, quotes around the message, or markdown code blocks.
+2. Return ONLY a JSON object with a single "reply" field containing your message. No markdown, no extra fields.
 3. If the user made a noticeable mistake, naturally model the right phrasing in your reply without lecturing.`;
 
     const rawReply = await nvidiaJsonCompletion(
