@@ -37,7 +37,7 @@ export function BookCover({
 
   return (
     <div
-      className={`relative shrink-0 overflow-hidden rounded-[0.25rem] border-2 border-white/10 bg-black/50 shadow-hard-sm ${className}`}
+      className={`relative shrink-0 overflow-hidden rounded-[0.25rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 shadow-hard-sm ${className}`}
     >
       {mode !== "loaded" ? (
         <div className={`absolute inset-0 flex flex-col justify-between gap-1 p-1.5 ${toneFor(source.section)}`}>

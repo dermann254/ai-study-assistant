@@ -10,7 +10,6 @@ export interface VisualGrammarItem {
 export interface VisualGrammarColumn {
   badge: string;
   ruleHint: string;
-  bgColor: string;
   items: VisualGrammarItem[];
 }
 
@@ -39,7 +38,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "aufmachen / zumachen",
         ruleHint: "Physical objects you can touch",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "🚪", term: "die Tür", translation: "the door", exampleSentence: "Kannst du die Tür aufmachen?", exampleTranslation: "Can you open the door?" },
           { icon: "🪟", term: "das Fenster", translation: "the window", exampleSentence: "Mach das Fenster zu!", exampleTranslation: "Close the window!" },
@@ -50,7 +48,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "anmachen / ausmachen",
         ruleHint: "Electronics, power, devices",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "💡", term: "die Lampe", translation: "the lamp", exampleSentence: "Mach die Lampe an!", exampleTranslation: "Turn on the lamp!" },
           { icon: "📺", term: "der Fernseher", translation: "the TV", exampleSentence: "Er macht den Fernseher aus.", exampleTranslation: "He turns off the TV." },
@@ -72,7 +69,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "wissen",
         ruleHint: "Facts, information, dass/ob clauses",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "📚", term: "Fakten", translation: "facts", exampleSentence: "Ich weiß, dass das stimmt.", exampleTranslation: "I know that that's true." },
           { icon: "❓", term: "Information", translation: "information", exampleSentence: "Weißt du die Antwort?", exampleTranslation: "Do you know the answer?" },
@@ -83,7 +79,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "kennen",
         ruleHint: "People, cities, places",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "👤", term: "Personen", translation: "people", exampleSentence: "Ich kenne Maria gut.", exampleTranslation: "I know Maria well." },
           { icon: "🏙️", term: "Städte", translation: "cities", exampleSentence: "Kennst du Berlin?", exampleTranslation: "Do you know Berlin?" },
@@ -105,7 +100,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "stellen / stehen",
         ruleHint: "Upright, vertical position",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "Standing", term: "stehen", translation: "to stand (state)", exampleSentence: "Die Lampe steht auf dem Tisch.", exampleTranslation: "The lamp stands on the table." },
           { icon: "⬆️", term: "stellen", translation: "to place upright", exampleSentence: "Stell die Vase auf den Tisch.", exampleTranslation: "Place the vase on the table." },
@@ -116,7 +110,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "legen / liegen",
         ruleHint: "Flat, horizontal position",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "Lying", term: "liegen", translation: "to lie (state)", exampleSentence: "Das Buch liegt auf dem Tisch.", exampleTranslation: "The book lies on the table." },
           { icon: "➡️", term: "legen", translation: "to lay flat", exampleSentence: "Leg das Buch auf den Tisch.", exampleTranslation: "Lay the book on the table." },
@@ -138,7 +131,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "nach",
         ruleHint: "Countries, cities, home, direction",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "🇩🇪", term: "Länder", translation: "countries", exampleSentence: "Ich fliege nach Deutschland.", exampleTranslation: "I fly to Germany." },
           { icon: "🏙️", term: "Städte", translation: "cities", exampleSentence: "Wir fahren nach Berlin.", exampleTranslation: "We drive to Berlin." },
@@ -149,7 +141,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "zu",
         ruleHint: "People, appointments, local places",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "👤", term: "Personen", translation: "people", exampleSentence: "Ich gehe zu Anna.", exampleTranslation: "I go to Anna's." },
           { icon: "📅", term: "Termine", translation: "appointments", exampleSentence: "Ich gehe zum Arzt.", exampleTranslation: "I go to the doctor." },
@@ -173,7 +164,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "savoir",
         ruleHint: "Facts, skills, information",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "📚", term: "faits", translation: "facts", exampleSentence: "Je sais que c'est vrai.", exampleTranslation: "I know that it's true." },
           { icon: "🎯", term: "compétences", translation: "skills", exampleSentence: "Je sais nager.", exampleTranslation: "I know how to swim." },
@@ -184,7 +174,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "connaître",
         ruleHint: "People, places, things",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "👤", term: "personnes", translation: "people", exampleSentence: "Je connais Marie.", exampleTranslation: "I know Marie." },
           { icon: "🏙️", term: "lieux", translation: "places", exampleSentence: "Tu connais Paris ?", exampleTranslation: "Do you know Paris?" },
@@ -206,7 +195,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "c'est",
         ruleHint: "General descriptions, professions, nationality",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "👤", term: "profession", translation: "profession", exampleSentence: "C'est un médecin.", exampleTranslation: "He's a doctor." },
           { icon: "🌍", term: "nationalité", translation: "nationality", exampleSentence: "C'est français.", exampleTranslation: "It's French." },
@@ -217,7 +205,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "il/elle est",
         ruleHint: "Specific subject already mentioned",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "👤", term: "personne", translation: "person", exampleSentence: "Il est médecin.", exampleTranslation: "He is a doctor." },
           { icon: "😊", term: "état", translation: "state", exampleSentence: "Elle est fatiguée.", exampleTranslation: "She is tired." },
@@ -239,7 +226,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "depuis",
         ruleHint: "Action still ongoing (present tense)",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "⏳", term: "durée en cours", translation: "ongoing duration", exampleSentence: "J'habite ici depuis 2 ans.", exampleTranslation: "I've been living here for 2 years." },
           { icon: "📅", term: "depuis + présent", translation: "since + present", exampleSentence: "Je travaille depuis 8h.", exampleTranslation: "I've been working since 8." },
@@ -250,7 +236,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "pendant",
         ruleHint: "Completed duration (past tense)",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "✅", term: "durée terminée", translation: "completed duration", exampleSentence: "J'ai travaillé pendant 2 heures.", exampleTranslation: "I worked for 2 hours." },
           { icon: "🎬", term: "événement fini", translation: "finished event", exampleSentence: "Le film a duré pendant 2 heures.", exampleTranslation: "The movie lasted 2 hours." },
@@ -274,7 +259,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "ser",
         ruleHint: "Permanent characteristics, identity",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "🆔", term: "identidad", translation: "identity", exampleSentence: "Soy María.", exampleTranslation: "I am María." },
           { icon: "🌍", term: "origen", translation: "origin", exampleSentence: "Ella es de México.", exampleTranslation: "She is from Mexico." },
@@ -285,7 +269,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "estar",
         ruleHint: "Temporary states, locations",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "😊", term: "estado", translation: "state", exampleSentence: "Estoy cansado.", exampleTranslation: "I am tired." },
           { icon: "📍", term: "ubicación", translation: "location", exampleSentence: "Estoy en casa.", exampleTranslation: "I am at home." },
@@ -307,7 +290,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "por",
         ruleHint: "Cause, duration, exchange, movement",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "🤔", term: "causa", translation: "cause", exampleSentence: "Lo hice por ti.", exampleTranslation: "I did it for you." },
           { icon: "⏳", term: "duración", translation: "duration", exampleSentence: "Estuve allí por 2 horas.", exampleTranslation: "I was there for 2 hours." },
@@ -318,7 +300,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "para",
         ruleHint: "Purpose, destination, deadline",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "🎯", term: "propósito", translation: "purpose", exampleSentence: "Estudio para aprender.", exampleTranslation: "I study to learn." },
           { icon: "🏁", term: "destino", translation: "destination", exampleSentence: "Salgo para Madrid.", exampleTranslation: "I leave for Madrid." },
@@ -340,7 +321,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "saber",
         ruleHint: "Facts, skills, information",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "📚", term: "hechos", translation: "facts", exampleSentence: "Sé que es verdad.", exampleTranslation: "I know that it's true." },
           { icon: "🎯", term: "habilidades", translation: "skills", exampleSentence: "Sé nadar.", exampleTranslation: "I know how to swim." },
@@ -351,7 +331,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "conocer",
         ruleHint: "People, places, things",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "👤", term: "personas", translation: "people", exampleSentence: "Conozco a María.", exampleTranslation: "I know María." },
           { icon: "🏙️", term: "lugares", translation: "places", exampleSentence: "¿Conoces Madrid?", exampleTranslation: "Do you know Madrid?" },
@@ -375,7 +354,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "sapere",
         ruleHint: "Facts, skills, information",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "📚", term: "fatti", translation: "facts", exampleSentence: "So che è vero.", exampleTranslation: "I know that it's true." },
           { icon: "🎯", term: "abilità", translation: "skills", exampleSentence: "So nuotare.", exampleTranslation: "I know how to swim." },
@@ -386,7 +364,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "conoscere",
         ruleHint: "People, places, things",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "👤", term: "persone", translation: "people", exampleSentence: "Conosco Maria.", exampleTranslation: "I know Maria." },
           { icon: "🏙️", term: "luoghi", translation: "places", exampleSentence: "Conosci Roma?", exampleTranslation: "Do you know Rome?" },
@@ -408,7 +385,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "essere",
         ruleHint: "Movement, change of state, reflexive",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "🚶", term: "movimento", translation: "movement", exampleSentence: "Sono andato a casa.", exampleTranslation: "I went home." },
           { icon: "🔄", term: "cambiamento", translation: "change", exampleSentence: "È diventato medico.", exampleTranslation: "He became a doctor." },
@@ -419,7 +395,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "avere",
         ruleHint: "Transitive verbs, most actions",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "📖", term: "transitivo", translation: "transitive", exampleSentence: "Ho mangiato una pizza.", exampleTranslation: "I ate a pizza." },
           { icon: "💼", term: "azione", translation: "action", exampleSentence: "Ho lavorato molto.", exampleTranslation: "I worked a lot." },
@@ -441,7 +416,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "ci",
         ruleHint: "There, here, about it",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "📍", term: "lì", translation: "there", exampleSentence: "Ci vado domani.", exampleTranslation: "I'm going there tomorrow." },
           { icon: "🏠", term: "qui", translation: "here", exampleSentence: "Ci sono molte persone.", exampleTranslation: "There are many people here." },
@@ -452,7 +426,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "ne",
         ruleHint: "Of it/them, some, any",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "📦", term: "di + cosa", translation: "of it/thing", exampleSentence: "Ne voglio due.", exampleTranslation: "I want two (of them)." },
           { icon: "🗣️", term: "ne + parlare", translation: "talk about it", exampleSentence: "Ne parliamo dopo.", exampleTranslation: "We'll talk about it later." },
@@ -476,7 +449,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "ser",
         ruleHint: "Permanent characteristics, identity",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "🆔", term: "identidade", translation: "identity", exampleSentence: "Sou Maria.", exampleTranslation: "I am Maria." },
           { icon: "🌍", term: "origem", translation: "origin", exampleSentence: "Ela é do Brasil.", exampleTranslation: "She is from Brazil." },
@@ -487,7 +459,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "estar / ficar",
         ruleHint: "Temporary states, locations, results",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "😊", term: "estado", translation: "state", exampleSentence: "Estou cansado.", exampleTranslation: "I am tired." },
           { icon: "📍", term: "localização", translation: "location", exampleSentence: "Estou em casa.", exampleTranslation: "I am at home." },
@@ -509,7 +480,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "por",
         ruleHint: "Cause, duration, exchange, movement",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "🤔", term: "causa", translation: "cause", exampleSentence: "Fiz por você.", exampleTranslation: "I did it for you." },
           { icon: "⏳", term: "duração", translation: "duration", exampleSentence: "Fiquei lá por 2 horas.", exampleTranslation: "I stayed there for 2 hours." },
@@ -520,7 +490,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "para",
         ruleHint: "Purpose, destination, deadline",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "🎯", term: "propósito", translation: "purpose", exampleSentence: "Estudo para aprender.", exampleTranslation: "I study to learn." },
           { icon: "🏁", term: "destino", translation: "destination", exampleSentence: "Saio para São Paulo.", exampleTranslation: "I leave for São Paulo." },
@@ -542,7 +511,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "trazer",
         ruleHint: "Bringing to the speaker's location",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "➡️", term: "para cá", translation: "to here", exampleSentence: "Traga o livro para cá.", exampleTranslation: "Bring the book here." },
           { icon: "🏠", term: "para o falante", translation: "to speaker", exampleSentence: "Traga comida para a festa.", exampleTranslation: "Bring food to the party." },
@@ -553,7 +521,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "levar",
         ruleHint: "Taking away from speaker's location",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "➡️", term: "para lá", translation: "to there", exampleSentence: "Leve o livro para lá.", exampleTranslation: "Take the book there." },
           { icon: "🚶", term: "para longe", translation: "away", exampleSentence: "Levo as crianças para escola.", exampleTranslation: "I take the children to school." },
@@ -577,7 +544,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "は (wa)",
         ruleHint: "Topic, contrast, known information",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "📌", term: "トピック", translation: "topic", exampleSentence: "私は学生です。", exampleTranslation: "I am a student." },
           { icon: "🔄", term: "対比", translation: "contrast", exampleSentence: "肉は食べますが、魚は食べません。", exampleTranslation: "I eat meat, but I don't eat fish." },
@@ -588,7 +554,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "が (ga)",
         ruleHint: "Subject, new information, emphasis",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "🆕", term: "新情報", translation: "new info", exampleSentence: "猫がいます。", exampleTranslation: "There is a cat." },
           { icon: "👤", term: "主語", translation: "subject", exampleSentence: "誰が来ましたか。", exampleTranslation: "Who came?" },
@@ -610,7 +575,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "に (ni)",
         ruleHint: "Location of existence, time, direction",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "📍", term: "存在場所", translation: "location of existence", exampleSentence: "本が机の上にあります。", exampleTranslation: "The book is on the desk." },
           { icon: "⏰", term: "時間", translation: "time", exampleSentence: "7時に起きます。", exampleTranslation: "I wake up at 7." },
@@ -621,7 +585,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "で (de)",
         ruleHint: "Location of action, means, method",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "🏃", term: "動作場所", translation: "location of action", exampleSentence: "公園で遊びます。", exampleTranslation: "I play in the park." },
           { icon: "🔧", term: "手段", translation: "means", exampleSentence: "バスで行きます。", exampleTranslation: "I go by bus." },
@@ -643,7 +606,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "あげる / くれる",
         ruleHint: "Giving (speaker's perspective)",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "🎁", term: "あげる", translation: "give (to other)", exampleSentence: "彼に本をあげました。", exampleTranslation: "I gave him a book." },
           { icon: "🤝", term: "くれる", translation: "give (to me)", exampleSentence: "彼が私に本をくれました。", exampleTranslation: "He gave me a book." },
@@ -654,7 +616,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "もらう",
         ruleHint: "Receiving (receiver's perspective)",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "📥", term: "もらう", translation: "receive", exampleSentence: "彼から本をもらいました。", exampleTranslation: "I received a book from him." },
           { icon: "🙏", term: "もらう", translation: "get", exampleSentence: "先生に教えてもらいました。", exampleTranslation: "I was taught by the teacher." },
@@ -678,7 +639,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "اللام الشمسية",
         ruleHint: "Sun letters: ل is silent, next letter doubled",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "☀️", term: "ت ث د ذ ر ز س ش ص ض ط ظ ل ن", translation: "sun letters", exampleSentence: "الشَّمسُ مشرقةٌ.", exampleTranslation: "The sun is shining." },
           { icon: "🔤", term: "الشَّمس", translation: "the sun", exampleSentence: "الشَّمسُ في السماء.", exampleTranslation: "The sun is in the sky." },
@@ -689,7 +649,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "اللام القمرية",
         ruleHint: "Moon letters: ل is pronounced clearly",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "🌙", term: "ب ج ح خ ع غ ف ق ك م هـ و ي", translation: "moon letters", exampleSentence: "القَمَرُ جَميلٌ.", exampleTranslation: "The moon is beautiful." },
           { icon: "🔤", term: "القَمَر", translation: "the moon", exampleSentence: "القَمَرُ في السماء.", exampleTranslation: "The moon is in the sky." },
@@ -711,7 +670,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "هٰذَا / هٰذِهِ",
         ruleHint: "Singular masculine & feminine",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "👨", term: "هٰذَا", translation: "this (masc.)", exampleSentence: "هٰذَا كتابٌ.", exampleTranslation: "This is a book." },
           { icon: "👩", term: "هٰذِهِ", translation: "this (fem.)", exampleSentence: "هٰذِهِ سيارةٌ.", exampleTranslation: "This is a car." },
@@ -722,7 +680,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "هٰؤُلَاءِ / هٰذَاكَ",
         ruleHint: "Plural & distant demonstratives",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "👥", term: "هٰؤُلَاءِ", translation: "these (pl.)", exampleSentence: "هٰؤُلَاءِ طلابٌ.", exampleTranslation: "These are students." },
           { icon: "📍", term: "بعيد", translation: "far (masc.)", exampleSentence: "ذٰلِكَ بيتٌ.", exampleTranslation: "That is a house." },
@@ -744,7 +701,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       leftColumn: {
         badge: "فِي / إِلَى",
         ruleHint: "In / to (location & direction)",
-        bgColor: "#DCFCE7",
         items: [
           { icon: "📍", term: "فِي", translation: "in", exampleSentence: "الكتابُ فِي الحقيبة.", exampleTranslation: "The book is in the bag." },
           { icon: "➡️", term: "إِلَى", translation: "to", exampleSentence: "ذهبتُ إِلَى المدرسة.", exampleTranslation: "I went to school." },
@@ -755,7 +711,6 @@ export const VISUAL_GRAMMAR_PACK: Record<string, VisualGrammarCard[]> = {
       rightColumn: {
         badge: "عَلَى / بَيْنَ",
         ruleHint: "On / between (surface & position)",
-        bgColor: "#FEF9C3",
         items: [
           { icon: "⬆️", term: "عَلَى", translation: "on", exampleSentence: "الكتابُ عَلَى الطاولة.", exampleTranslation: "The book is on the table." },
           { icon: "↔️", term: "بَيْنَ", translation: "between", exampleSentence: "البيتُ بَيْنَ المدرسة والمسجد.", exampleTranslation: "The house is between the school and the mosque." },

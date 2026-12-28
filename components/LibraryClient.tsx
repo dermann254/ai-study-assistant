@@ -185,7 +185,7 @@ function badgeClass(badge: string): string {
   if (key.includes("ARBEITSBUCH") || key.includes("ÜBUNGSBUCH")) return "bg-white/5";
   if (key.includes("ÜBUNGEN")) return "bg-[var(--brand-secondary)] text-[var(--brand-secondary-text)]";
   if (key.includes("AUDIO")) return "bg-[var(--accent)] text-[var(--brand-primary-text)]";
-  if (key.includes("LEHRER")) return "bg-black/50";
+  if (key.includes("LEHRER")) return "bg-zinc-900/45 backdrop-blur-md border border-white/10";
   if (key.includes("GRAMMATIK")) return "bg-white/5 backdrop-blur-lg text-[var(--accent-text)]";
   return "bg-white/5";
 }
@@ -295,7 +295,8 @@ export function LibraryClient({ configured }: { configured: boolean }) {
           setDownloadState({ status: "blocked", book, progress: 0, message: "External source blocked direct download", error: null });
           return;
         }
-        throw new Error(json?.error ?? "Failed to fetch from source");
+        const err = json?.error;
+        throw new Error(typeof err === "string" ? err : typeof err?.message === "string" ? err.message : "Failed to fetch from source");
       }
 
       const contentLength = res.headers.get("content-length");
@@ -343,7 +344,8 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        throw new Error(json?.error ?? "Instant coursebook generation failed");
+        const err = json?.error;
+        throw new Error(typeof err === "string" ? err : typeof err?.message === "string" ? err.message : "Instant coursebook generation failed");
       }
       const blob = await res.blob();
       await finishDownload(blob, book);
@@ -544,7 +546,16 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        throw new Error(json?.error || json?.message || "Sync failed.");
+        const err = json?.error;
+        const detail =
+          typeof err === "string"
+            ? err
+            : typeof err?.message === "string"
+            ? err.message
+            : typeof json?.message === "string"
+            ? json.message
+            : "Sync failed.";
+        throw new Error(detail);
       }
       // API returns syncedPdfs (number) and syncedAudio (number)
       if (json.syncedAudio > 0) {
@@ -808,8 +819,8 @@ export function LibraryClient({ configured }: { configured: boolean }) {
         <div className="mt-6 rounded-2xl border-[1.5px] border-dashed border-white/10 bg-white/5 backdrop-blur-lg p-4 text-sm leading-relaxed text-white/60" role="note">
           <span className="font-semibold text-white">PDF reading and audio work without a key.</span> To use the AI Study
           Coach, add{" "}
-          <code className="rounded bg-black/50 px-1 py-0.5 font-mono text-[0.85em]">NVIDIA_API_KEY=nvapi-…</code> to{" "}
-          <code className="rounded bg-black/50 px-1 py-0.5 font-mono text-[0.85em]">.env.local</code> and restart the app.
+          <code className="rounded bg-zinc-900/45 backdrop-blur-md border border-white/10 px-1 py-0.5 font-mono text-[0.85em]">NVIDIA_API_KEY=nvapi-…</code> to{" "}
+          <code className="rounded bg-zinc-900/45 backdrop-blur-md border border-white/10 px-1 py-0.5 font-mono text-[0.85em]">.env.local</code> and restart the app.
         </div>
       ) : null}
 
@@ -828,7 +839,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
           {offlineBooks.filter((book) => book.languageCode === language.languageCode).length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-2">
               {offlineBooks.filter((book) => book.languageCode === language.languageCode).map((book) => (
-                <span key={book.id} className="text-xs bg-black/50 px-2 py-1 rounded-lg border border-white/10">
+                <span key={book.id} className="text-xs bg-zinc-900/45 backdrop-blur-md border border-white/10 px-2 py-1 rounded-lg border border-white/10">
                   {book.title} ({(book.sizeBytes / 1024 / 1024).toFixed(1)} MB)
                   <button
                     type="button"
@@ -890,7 +901,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
               id="upload-file"
               type="file"
               accept=".pdf"
-              className="block w-full text-sm text-white file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-white/5 backdrop-blur-lg file:text-[var(--accent-text)] hover:file:bg-white/5 backdrop-blur-lg/90"
+              className="block w-full text-sm text-white file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-white/5 backdrop-blur-lg file:text-[var(--accent-text)] hover:file:bg-white/5 backdrop-blur-lg"
               onChange={(event) => {
                 const file = event.target.files?.[0] ?? null;
                 setUploadFile(file);
@@ -983,7 +994,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
           {query ? (
             <button
               type="button"
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 hover:bg-white/5 backdrop-blur-lg/10"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 hover:bg-white/5 backdrop-blur-lg"
               onClick={() => setQuery("")}
               aria-label="Clear search"
             >
@@ -998,7 +1009,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       </form>
 
       {discoverOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/45 backdrop-blur-md border border-white/10 p-4">
           <div className="max-h-[80vh] w-full max-w-3xl overflow-auto rounded-2xl border-2 border-white/10 bg-white/5 backdrop-blur-lg p-5 shadow-hard">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-xl uppercase">Discover Free Coursebooks</h2>
@@ -1019,7 +1030,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
               {OPEN_COURSEBOOKS.filter((book) => (discoverAll || book.language === language.resolveLanguage().name) && (!discoverQuery || book.title.toLowerCase().includes(discoverQuery.toLowerCase()) || book.language.toLowerCase().includes(discoverQuery.toLowerCase())))
                 .slice(0, 40)
                 .map((book) => (
-                  <li key={book.id} className="rounded-xl border-2 border-white/10 bg-black/50 p-3">
+                  <li key={book.id} className="rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="font-bold">{book.title}</p>
@@ -1146,7 +1157,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
           {loading && matchingBooks.length === 0 && matchingTopics.length === 0 ? (
             <div className="mt-4 grid gap-4 md:grid-cols-2" aria-hidden="true">
               {[0, 1].map((item) => (
-                <div key={item} className="card h-36 animate-pulse bg-white/5/70" />
+                <div key={item} className="card h-36 animate-pulse bg-white/5" />
               ))}
             </div>
           ) : matchingBooks.length === 0 && matchingTopics.length === 0 ? (
@@ -1191,7 +1202,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                             </span>
                           </span>
                         </button>
-                        <div className="flex items-center justify-between gap-2 border-t border-white/10/15 px-4 py-2">
+                        <div className="flex items-center justify-between gap-2 border-t border-white/10 px-4 py-2">
                           <span className="text-xs text-white/60">PDF coursebook</span>
                           <div className="flex items-center gap-3">
                             <div className="flex flex-col items-end gap-1">
@@ -1294,7 +1305,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
       ) : loading && sources.length === 0 ? (
         <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
           {[0, 1, 2].map((item) => (
-            <div key={item} className="card h-40 animate-pulse bg-white/5/70" />
+            <div key={item} className="card h-40 animate-pulse bg-white/5" />
           ))}
         </div>
       ) : groupedSections.length === 0 ? (
@@ -1376,7 +1387,7 @@ export function LibraryClient({ configured }: { configured: boolean }) {
                         </span>
                       </span>
                     </button>
-                    <div className="flex items-center justify-between gap-2 border-t border-white/10/15 px-4 py-2">
+                    <div className="flex items-center justify-between gap-2 border-t border-white/10 px-4 py-2">
                       <span className="text-xs text-white/60">PDF coursebook</span>
                       <div className="flex items-center gap-3">
                         <div className="flex flex-col items-end gap-1">

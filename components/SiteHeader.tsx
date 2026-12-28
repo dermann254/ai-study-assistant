@@ -132,14 +132,14 @@ export function SiteHeader() {
 
   const linkBase =
     "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[0.25rem] border-2 px-2.5 py-2 text-[0.68rem] font-bold uppercase tracking-[0.06em] transition-all duration-200 min-h-[42px] xl:text-[0.72rem] hover:scale-105 hover:shadow-[0_0_12px_rgba(255,214,10,0.3)]";
-  const linkIdle = "border-transparent text-[var(--text-secondary)] hover:border-white/10/60 hover:text-[var(--accent-text)]";
+  const linkIdle = "border-transparent text-[var(--text-secondary)] hover:border-white/10 hover:text-[var(--accent-text)]";
   const linkActive = "border-[var(--accent)] bg-[var(--accent)] text-[var(--brand-primary-text)] shadow-[3px_3px_0_0_var(--bg-base)]";
 
   const voiceControls = (
     <div
       role="group"
       aria-label="Assistant voice"
-      className="flex items-center rounded-[0.25rem] border-2 border-white/10/30 bg-white/5 backdrop-blur-lg p-0.5 text-[var(--text-primary)]"
+      className="flex items-center rounded-[0.25rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-0.5 text-[var(--text-primary)]"
     >
       <button
         type="button"
@@ -238,7 +238,7 @@ export function SiteHeader() {
               }}
               aria-label={`Target language: ${targetConfig.name}`}
               aria-expanded={langOpen}
-              className="inline-flex min-h-[42px] max-w-[12rem] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[0.25rem] border-2 border-white/10/60 bg-white/5 px-2.5 py-1.5 text-xs font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
+              className="inline-flex min-h-[42px] max-w-[12rem] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[0.25rem] border-2 border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
             >
               <span aria-hidden="true">{targetConfig.flag}</span>
               <span className="truncate">{targetConfig.name}</span>
@@ -246,7 +246,7 @@ export function SiteHeader() {
             </button>
 
             {langOpen ? (
-              <div className="absolute left-0 top-[calc(100%+0.4rem)] z-50 w-72 rounded-[0.35rem] border border-white/15 bg-zinc-950/85 backdrop-blur-2xl p-3 text-[var(--text-primary)] shadow-[0_20px_50px_rgba(0,0,0,0.85)]">
+              <div className="absolute left-0 top-[calc(100%+0.4rem)] z-50 w-72 rounded-[0.35rem] border border-white/15 bg-zinc-950/90 backdrop-blur-2xl p-3 text-[var(--text-primary)] shadow-[0_20px_50px_rgba(0,0,0,0.85)]">
                 <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-[var(--text-secondary)]">Target language</p>
                 <div className="mt-2 grid grid-cols-2 gap-1.5">
                   {SUPPORTED_LANGUAGES.map((item) => {
@@ -264,7 +264,7 @@ export function SiteHeader() {
                         className={`flex items-center gap-1.5 rounded-[0.25rem] border-2 px-2 py-1.5 text-left text-xs font-bold transition-colors ${
                           active
                             ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--brand-primary-text)]"
-                            : "border-white/10/40 hover:border-white/10"
+                            : "border-white/10 hover:border-white/10"
                         }`}
                       >
                         <span aria-hidden="true">{flag}</span>
@@ -273,7 +273,7 @@ export function SiteHeader() {
                     );
                   })}
                 </div>
-                <div className="mt-3 flex items-center justify-between gap-2 border-t-2 border-white/10/15 pt-3">
+                <div className="mt-3 flex items-center justify-between gap-2 border-t-2 border-white/10 pt-3">
                   <span className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-[0.1em] text-[var(--text-secondary)]">
                     <Globe className="h-3.5 w-3.5" aria-hidden="true" /> Voice
                   </span>
@@ -311,7 +311,7 @@ export function SiteHeader() {
                 {isOpen ? (
                   <div
                     role="menu"
-                    className={`absolute top-[calc(100%+0.4rem)] z-50 w-72 rounded-[0.35rem] border border-white/15 bg-zinc-950/85 backdrop-blur-2xl p-1.5 text-[var(--text-primary)] shadow-[0_20px_50px_rgba(0,0,0,0.85)] ${
+                    className={`absolute top-[calc(100%+0.4rem)] z-50 w-72 rounded-[0.35rem] border border-white/15 bg-zinc-950/90 backdrop-blur-2xl p-1.5 text-[var(--text-primary)] shadow-[0_20px_50px_rgba(0,0,0,0.85)] ${
                       group.id === "tools" ? "right-0" : "left-1/2 -translate-x-1/2"
                     }`}
                   >
@@ -346,7 +346,7 @@ export function SiteHeader() {
           <button
             type="button"
             onClick={() => auth.openAuth(auth.user ? "profile" : "login")}
-            className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-[0.25rem] border-2 border-white/10/70 bg-white/5 px-3 py-1 text-xs font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-[0.25rem] border-2 border-white/10 bg-white/5 px-3 py-1 text-xs font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
             aria-label={auth.user ? "Open profile" : "Log in or sign up"}
           >
             <User className="h-4 w-4" aria-hidden="true" />
@@ -355,7 +355,7 @@ export function SiteHeader() {
 
           <button
             type="button"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[0.25rem] border-2 border-white/10/70 bg-white/5 backdrop-blur-lg p-2 text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent-text)] min-[1180px]:hidden"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[0.25rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-2 text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent-text)] min-[1180px]:hidden"
             onClick={() => setOpen((v) => !v)}
             aria-label="Toggle menu"
             aria-expanded={open}
@@ -370,7 +370,7 @@ export function SiteHeader() {
 
       {/* Mobile drawer */}
       {open ? (
-        <div className="border-t-2 border-white/10 bg-zinc-950/85 backdrop-blur-xl min-[1180px]:hidden">
+        <div className="border-t-2 border-white/10 bg-zinc-950/90 backdrop-blur-xl min-[1180px]:hidden">
           <nav aria-label="Mobile" className="mx-auto max-h-[75vh] w-full max-w-7xl space-y-4 overflow-y-auto px-4 py-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <label className="flex min-w-0 items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-[var(--accent-text)]">
@@ -379,7 +379,7 @@ export function SiteHeader() {
                   aria-label="Target language"
                   value={languageCode}
                   onChange={(event) => setLanguageCode(event.target.value)}
-                  className="min-h-[42px] max-w-[10.5rem] rounded-[0.25rem] border-2 border-white/10/60 bg-white/5 px-2 py-2 text-xs font-bold text-[var(--text-primary)]"
+                  className="min-h-[42px] max-w-[10.5rem] rounded-[0.25rem] border-2 border-white/10 bg-white/5 px-2 py-2 text-xs font-bold text-[var(--text-primary)]"
                 >
                   {SUPPORTED_LANGUAGES.map((item) => (
                     <option key={item.code} value={item.code}>
@@ -395,19 +395,19 @@ export function SiteHeader() {
               href="/"
               onClick={() => setOpen(false)}
               className={`flex min-h-[44px] items-center gap-2 rounded-[0.25rem] border-2 px-3 py-2.5 text-xs font-bold uppercase tracking-[0.08em] ${
-                pathname === "/" ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--brand-primary-text)]" : "border-white/10/30 text-[var(--text-secondary)]"
+                pathname === "/" ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--brand-primary-text)]" : "border-white/10 text-[var(--text-secondary)]"
               }`}
             >
               <House className="h-4 w-4" aria-hidden="true" /> Home
             </Link>
 
             {groups.map((group) => (
-              <details key={group.id} className="rounded-[0.25rem] border-2 border-white/10/30" open={groupActive(group) || undefined}>
+              <details key={group.id} className="rounded-[0.25rem] border-2 border-white/10" open={groupActive(group) || undefined}>
                 <summary className="flex cursor-pointer items-center justify-between px-3 py-3 text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-primary)]">
                   {group.label}
                   <ChevronDown className="h-4 w-4" aria-hidden="true" />
                 </summary>
-                <div className="grid gap-1.5 border-t-2 border-white/10/20 p-2">
+                <div className="grid gap-1.5 border-t-2 border-white/10 p-2">
                   {group.items.map((item) => (
                     <Link
                       key={item.href}
@@ -417,7 +417,7 @@ export function SiteHeader() {
                       className={`flex min-h-[44px] items-center rounded-[0.25rem] border-2 px-3 py-2.5 text-xs font-bold ${
                         isActive(item.href)
                           ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--brand-primary-text)]"
-                          : "border-white/10/20 text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent-text)]"
+                          : "border-white/10 text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent-text)]"
                       }`}
                     >
                       {item.label}
@@ -431,7 +431,7 @@ export function SiteHeader() {
               href="/community"
               onClick={() => setOpen(false)}
               className={`flex min-h-[44px] items-center gap-2 rounded-[0.25rem] border-2 px-3 py-2.5 text-xs font-bold uppercase tracking-[0.08em] ${
-                isActive("/community") ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--brand-primary-text)]" : "border-white/10/30 text-[var(--text-secondary)]"
+                isActive("/community") ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--brand-primary-text)]" : "border-white/10 text-[var(--text-secondary)]"
               }`}
             >
               <Users className="h-4 w-4" aria-hidden="true" /> Community
@@ -443,7 +443,7 @@ export function SiteHeader() {
                 setOpen(false);
                 auth.openAuth(auth.user ? "profile" : "login");
               }}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[0.25rem] border-2 border-white/10/60 bg-white/5 px-3 py-2.5 text-xs font-bold text-[var(--text-primary)]"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[0.25rem] border-2 border-white/10 bg-white/5 px-3 py-2.5 text-xs font-bold text-[var(--text-primary)]"
             >
               <User className="h-4 w-4" aria-hidden="true" />
               {auth.user ? auth.user.displayName : "Log in or sign up"}

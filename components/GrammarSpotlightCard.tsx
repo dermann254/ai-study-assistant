@@ -32,7 +32,7 @@ export function GrammarSpotlightCard({ grammar, isRtl }: GrammarSpotlightCardPro
 function highlightStructures(text: string): string {
   // Highlight anything wrapped in double quotes or guillemets
   return text
-    .replace(/"([^"]+)"/g, '<span class="text-[#FACC15] font-semibold">$1</span>')
-    .replace(/«([^»]+)»/g, '<span class="text-[#FACC15] font-semibold">$1</span>')
-    .replace(/„([^"]+)"/g, '<span class="text-[#FACC15] font-semibold">$1</span>');
+    .replace(/"([^"]+)"/g, '<span class="text-[var(--accent-primary)] font-semibold">$1</span>')
+    .replace(/«([^»]+)»/g, '<span class="text-[var(--accent-primary)] font-semibold">$1</span>')
+    .replace(/„([^"]+)"/g, '<span class="text-[var(--accent-primary)] font-semibold">$1</span>');
 }

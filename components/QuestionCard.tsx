@@ -62,8 +62,8 @@ export function QuestionCard({
                       ? "bg-[#DC2626]/20 border-red-500"
                       : "bg-white/5"
                   : userAns === opt.label
-                    ? "bg-white/5 backdrop-blur-lg/10"
-                    : "bg-white/5 hover:bg-white/5 backdrop-blur-lg/5"
+                    ? "bg-white/5 backdrop-blur-lg"
+                    : "bg-white/5 hover:bg-white/5 backdrop-blur-lg"
               }`}
             >
               <span className="font-bold mr-2">{opt.label}.</span> {opt.text}
@@ -96,8 +96,8 @@ export function QuestionCard({
                         ? "bg-[#DC2626]/20 border-red-500"
                         : "bg-white/5"
                     : (answers[index] ?? "") === val
-                      ? "bg-white/5 backdrop-blur-lg/10"
-                      : "bg-white/5 hover:bg-white/5 backdrop-blur-lg/5"
+                      ? "bg-white/5 backdrop-blur-lg"
+                      : "bg-white/5 hover:bg-white/5 backdrop-blur-lg"
                 }`}
               >
                 {label}

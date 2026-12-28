@@ -322,7 +322,7 @@ export function SchreibenClient() {
             <p className="mt-1 text-xs text-white/60">{prompt.translation}</p>
           ) : null}
           {prompt.rubric ? (
-            <div className="mt-3 rounded-xl border border-white/10/20 bg-black/50 p-3 text-xs text-white/60">
+            <div className="mt-3 rounded-xl border border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3 text-xs text-white/60">
               <span className="font-semibold text-white">Rubric:</span> {prompt.rubric}
             </div>
           ) : null}
@@ -379,7 +379,7 @@ export function SchreibenClient() {
                 key={ch}
                 type="button"
                 onClick={() => insertChar(ch)}
-                className="rounded-lg border-[1.5px] border-white/10 bg-white/5 px-2.5 py-1 text-sm font-bold min-h-[32px] hover:bg-black/50"
+                className="rounded-lg border-[1.5px] border-white/10 bg-white/5 px-2.5 py-1 text-sm font-bold min-h-[32px] hover:bg-zinc-900/45 backdrop-blur-md border border-white/10"
               >
                 {ch}
               </button>

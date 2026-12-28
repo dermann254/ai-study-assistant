@@ -117,11 +117,11 @@ export function LearnClient() {
                     onClick={() => setStageIndex(i)}
                     className={`w-full text-left whitespace-normal break-words [overflow-wrap:anywhere] leading-snug px-3.5 py-3 rounded-xl flex items-start gap-3 transition-colors ${
                       i === stageIndex
-                        ? "bg-[#FACC15] text-zinc-950 font-semibold"
+                        ? "bg-[var(--accent-primary)] text-zinc-950 font-semibold"
                         : "bg-white/5 border border-white/10 text-white hover:bg-white/10"
                     }`}
                   >
-                    <span className="shrink-0 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/20 text-xs font-bold">
+                    <span className="shrink-0 inline-flex h-7 w-7 items-center justify-center rounded-full bg-zinc-900/45 backdrop-blur-md border border-white/10 text-xs font-bold">
                       {String(i + 1).padStart(2, "0")}
                     </span>
                     <span className="min-w-0 break-words [overflow-wrap:anywhere]">{s.title}</span>

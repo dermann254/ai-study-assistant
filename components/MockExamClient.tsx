@@ -100,30 +100,32 @@ function OptionButton({
   text,
   selected,
   onClick,
+  isRtl = false,
 }: {
   letter: string;
   text: string;
   selected: boolean;
   onClick: () => void;
+  isRtl?: boolean;
 }) {
   return (
     <button
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`flex min-h-[48px] w-full items-start gap-3 rounded-[0.25rem] border-2 px-3 py-2.5 text-left text-sm transition-colors ${
-        selected ? "border-white/10 bg-[var(--accent)] font-bold text-[var(--brand-primary-text)] shadow-hard-sm" : "border-white/10/25 bg-white/5 text-white hover:border-white/10"
+      className={`flex min-h-[48px] w-full items-start gap-3 rounded-[0.25rem] border-2 px-3 py-2.5 ${isRtl ? "text-right" : "text-left"} text-sm transition-colors ${
+        selected ? "border-white/10 bg-[var(--accent)] font-bold text-[var(--brand-primary-text)] shadow-hard-sm" : "border-white/10 bg-white/5 text-white hover:border-white/10"
       }`}
     >
       <span
         className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-[0.7rem] font-bold ${
-          selected ? "border-white/10 bg-white/5 backdrop-blur-lg text-[var(--accent-text)]" : "border-white/10/40 text-white/60"
+          selected ? "border-white/10 bg-white/5 backdrop-blur-lg text-[var(--accent-text)]" : "border-white/10 text-white/60"
         }`}
         aria-hidden="true"
       >
         {letter}
       </span>
-      <span className="leading-snug">{text}</span>
+      <span className="leading-snug break-words [overflow-wrap:anywhere]">{text}</span>
     </button>
   );
 }
@@ -134,16 +136,18 @@ function QuestionCard({
   options,
   selected,
   onSelect,
+  isRtl = false,
 }: {
   index: number;
   question: string;
   options: string[];
   selected: number | undefined;
   onSelect: (optionIndex: number) => void;
+  isRtl?: boolean;
 }) {
   return (
-    <div className="rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4">
-      <p className="text-sm font-bold leading-snug text-white">
+    <div className="rounded-[0.25rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-4">
+      <p className="text-sm font-bold leading-snug text-white break-words [overflow-wrap:anywhere]">
         <span className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white/10 bg-white/5 backdrop-blur-lg text-[0.7rem] font-bold text-[var(--accent-text)]">
           {index + 1}
         </span>
@@ -157,6 +161,7 @@ function QuestionCard({
             text={option}
             selected={selected === optionIndex}
             onClick={() => onSelect(optionIndex)}
+            isRtl={isRtl}
           />
         ))}
       </div>
@@ -166,6 +171,8 @@ function QuestionCard({
 
 export function MockExamClient() {
   const language = useLanguageContext();
+  const isRtl = language.languageCode === "ar";
+  const dir = isRtl ? "rtl" : "ltr";
   const config = language.targetConfig;
   const boards = config.exams;
   const skills = config.skills;
@@ -582,7 +589,7 @@ export function MockExamClient() {
   if (phase === "setup") {
     return (
       <>
-        <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
+        <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10" dir={dir}>
           <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-white/10 p-5 text-white/60 shadow-hard sm:p-8 lg:p-12">
             <div className="inline-flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--accent-text)]">
               <span className="h-1.5 w-1.5 bg-[var(--accent)]" aria-hidden="true" />
@@ -666,32 +673,32 @@ export function MockExamClient() {
                   </p>
                 </div>
                 <button type="button" onClick={startExam} className="btn btn-primary min-h-[48px]">
-                  Start exam <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  Start exam {isRtl ? <ArrowLeft className="h-4 w-4" aria-hidden="true" /> : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
                 </button>
               </div>
               <ol className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <li className="rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4 text-white">
+                <li className="rounded-[0.25rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-4 text-white">
                   <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-white/60">1 · {sectionLabels.reading}</p>
                   <p className="mt-1 font-bold">{paper.sections.reading.passageTitle}</p>
                   <p className="mt-1 text-xs text-white/60">
                     {paper.sections.reading.questions.length} questions · {paper.sections.reading.gapFill.blanks.length} gaps
                   </p>
                 </li>
-                <li className="rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4 text-white">
+                <li className="rounded-[0.25rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-4 text-white">
                   <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-white/60">2 · {sectionLabels.listening}</p>
                   <p className="mt-1 font-bold">{paper.sections.listening.audioTitle}</p>
                   <p className="mt-1 text-xs text-white/60">
                     {paper.sections.listening.questions.length} questions · {paper.sections.listening.maxPlays} plays
                   </p>
                 </li>
-                <li className="rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4 text-white">
+                <li className="rounded-[0.25rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-4 text-white">
                   <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-white/60">3 · {sectionLabels.writing}</p>
                   <p className="mt-1 font-bold">{paper.sections.writing.taskTitle}</p>
                   <p className="mt-1 text-xs text-white/60">
                     {paper.sections.writing.minWords}–{paper.sections.writing.maxWords} words · {paper.sections.writing.bulletPoints.length} bullet points
                   </p>
                 </li>
-                <li className="rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4 text-white">
+                <li className="rounded-[0.25rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-4 text-white">
                   <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-white/60">4 · {sectionLabels.speaking}</p>
                   <p className="mt-1 font-bold">{paper.sections.speaking.part2.topic}</p>
                   <p className="mt-1 text-xs text-white/60">2 parts · recording · AI examiner</p>
@@ -699,7 +706,7 @@ export function MockExamClient() {
               </ol>
             </section>
           ) : (
-            <section className="mt-8 rounded-[0.5rem] border-2 border-dashed border-white/10/40 bg-white/5 backdrop-blur-lg/60 p-6 text-sm leading-relaxed text-white/60">
+            <section className="mt-8 rounded-[0.5rem] border-2 border-dashed border-white/10 bg-white/5 backdrop-blur-lg p-6 text-sm leading-relaxed text-white/60">
               Choose a board and level, then select <strong className="text-white">Generate exam</strong>. The paper is validated
               before it is shown, so it always contains a full passage, questions, audio transcript, writing task and speaking prompts.
             </section>
@@ -718,7 +725,7 @@ export function MockExamClient() {
   if (phase === "scoring") {
     return (
       <>
-        <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-10 sm:px-6 lg:px-10">
+        <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-10 sm:px-6 lg:px-10" dir={dir}>
           <section className="card mx-auto max-w-2xl p-8 text-center">
             <LoaderCircle className="mx-auto h-8 w-8 animate-spin text-white" aria-hidden="true" />
             <h1 className="mt-4 font-display text-2xl uppercase tracking-tight text-white">Scoring your exam…</h1>
@@ -736,7 +743,7 @@ export function MockExamClient() {
   if (phase === "report" && evaluation && readingResult && listeningResult) {
     return (
       <>
-        <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
+        <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10" dir={dir}>
           <MockExamReport
             paper={paper}
             answers={{ readingMc, gapAnswers, listening: listeningAnswers, writingText, speakingTranscript }}
@@ -766,7 +773,7 @@ export function MockExamClient() {
 
   return (
     <>
-      <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
+      <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10" dir={dir}>
         {/* Exam header: title, stepper, countdown, finish */}
         <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-white/10 p-4 text-white/60 shadow-hard sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -826,10 +833,10 @@ export function MockExamClient() {
               <article className="card p-5 sm:p-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
                 <p className="eyebrow">1 · {sectionLabels.reading} · passage</p>
                 <h2 className="mt-3 font-display text-2xl uppercase leading-none tracking-tight text-white">{reading.passageTitle}</h2>
-                <p className="mt-4 whitespace-pre-line text-[0.95rem] leading-7 text-white">{reading.passageText}</p>
+                <p className="mt-4 whitespace-pre-line text-[0.95rem] leading-7 text-white break-words [overflow-wrap:anywhere]">{reading.passageText}</p>
                 <div className="mt-6 border-t-2 border-white/10 pt-5">
                   <p className="eyebrow">Gap fill · {reading.gapFill.title}</p>
-                  <p className="mt-3 text-[0.95rem] leading-8 text-white">
+                  <p className="mt-3 text-[0.95rem] leading-8 text-white break-words [overflow-wrap:anywhere]">
                     {reading.gapFill.textWithBlanks.split(/(\[\d+\])/g).map((part, index) => {
                       const match = part.match(/^\[(\d+)\]$/);
                       if (match) {
@@ -867,6 +874,7 @@ export function MockExamClient() {
                         options={question.options}
                         selected={readingMc[question.id]}
                         onSelect={(optionIndex) => setReadingMc((prev) => ({ ...prev, [question.id]: optionIndex }))}
+                        isRtl={isRtl}
                       />
                     ))}
                   </div>
@@ -879,7 +887,7 @@ export function MockExamClient() {
                     {reading.gapFill.blanks.map((blank) => {
                       const selected = gapAnswers[blank.blankNumber];
                       return (
-                        <div key={blank.blankNumber} className="rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4">
+                        <div key={blank.blankNumber} className="rounded-[0.25rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-4">
                           <p className="text-sm font-bold text-white">
                             Blank [{blank.blankNumber}]
                           </p>
@@ -895,7 +903,7 @@ export function MockExamClient() {
                                   className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[0.25rem] border-2 px-3 py-2 text-sm transition-colors ${
                                     active
                                       ? "border-white/10 bg-[var(--accent)] font-bold text-[var(--brand-primary-text)] shadow-hard-sm"
-                                      : "border-white/10/25 bg-white/5 text-white hover:border-white/10"
+                                      : "border-white/10 bg-white/5 text-white hover:border-white/10"
                                   }`}
                                 >
                                   <span className="text-[0.65rem] font-bold text-white/60">{String.fromCharCode(65 + optionIndex)}</span>
@@ -955,7 +963,7 @@ export function MockExamClient() {
                     </button>
                   </div>
                   {audioPlaying ? (
-                    <div className="mt-4 flex items-center gap-3 rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-3" role="status">
+                    <div className="mt-4 flex items-center gap-3 rounded-[0.25rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3" role="status">
                       <Volume2 className="h-5 w-5 shrink-0 animate-pulse text-white" aria-hidden="true" />
                       <div className="flex h-4 flex-1 items-end gap-1" aria-hidden="true">
                         {[35, 70, 45, 90, 60, 80, 40, 75, 55, 95, 50, 65].map((height, index) => (
@@ -968,7 +976,7 @@ export function MockExamClient() {
                   {playsLeft === 0 && !audioPlaying ? (
                     <div className="mt-4">
                       <p className="text-xs font-bold uppercase tracking-[0.08em] text-white/60">Transcript (available after your last play)</p>
-                      <p className="mt-2 max-h-56 overflow-y-auto whitespace-pre-line rounded-[0.25rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-3 text-sm leading-relaxed text-white">
+                      <p className="mt-2 max-h-56 overflow-y-auto whitespace-pre-line rounded-[0.25rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-3 text-sm leading-relaxed text-white break-words [overflow-wrap:anywhere]">
                         {listening.transcript}
                       </p>
                       <button
@@ -1005,6 +1013,7 @@ export function MockExamClient() {
                       options={question.options}
                       selected={listeningAnswers[question.id]}
                       onSelect={(optionIndex) => setListeningAnswers((prev) => ({ ...prev, [question.id]: optionIndex }))}
+                      isRtl={isRtl}
                     />
                   ))}
                 </div>
@@ -1022,7 +1031,7 @@ export function MockExamClient() {
                 <section className="card p-5 sm:p-6">
                   <p className="eyebrow">3 · {sectionLabels.writing}</p>
                   <h2 className="mt-3 font-display text-2xl uppercase leading-none tracking-tight text-white">{writing.taskTitle}</h2>
-                  <p className="mt-3 text-[0.95rem] leading-relaxed text-white">{writing.scenario}</p>
+                  <p className="mt-3 text-[0.95rem] leading-relaxed text-white break-words [overflow-wrap:anywhere]">{writing.scenario}</p>
                   <p className="mt-3 text-xs font-bold uppercase tracking-[0.08em] text-white/60">
                     Target length: {writing.minWords}–{writing.maxWords} words
                   </p>
@@ -1047,18 +1056,18 @@ export function MockExamClient() {
                               })
                             }
                             className={`flex min-h-[44px] w-full items-start gap-2.5 rounded-[0.25rem] border-2 px-3 py-2 text-left text-sm transition-colors ${
-                              covered ? "border-green-500 bg-green-500/20 text-white" : "border-white/10/30 bg-white/5 text-white hover:border-white/10"
+                              covered ? "border-green-500 bg-green-500/20 text-white" : "border-white/10 bg-white/5 text-white hover:border-white/10"
                             }`}
                           >
                             <span
                               className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[0.15rem] border-2 ${
-                                covered ? "border-green-500 bg-green-500 text-white" : "border-white/10/40 text-transparent"
+                                covered ? "border-green-500 bg-green-500 text-white" : "border-white/10 text-transparent"
                               }`}
                               aria-hidden="true"
                             >
                               <Check className="h-3.5 w-3.5" />
                             </span>
-                            <span className="leading-snug">{bullet}</span>
+                            <span className="leading-snug break-words [overflow-wrap:anywhere]">{bullet}</span>
                           </button>
                         </li>
                       );
@@ -1072,7 +1081,7 @@ export function MockExamClient() {
                   <p className="eyebrow">Your text</p>
                   <span
                     className={`rounded-[0.2rem] border-2 px-2.5 py-1 text-xs font-bold tabular-nums ${
-                      inRange ? "border-green-500 bg-green-500 text-white" : words > writing.maxWords ? "border-red-500 bg-red-500/15 text-white" : "border-white/10 bg-black/50 text-white"
+                      inRange ? "border-green-500 bg-green-500 text-white" : words > writing.maxWords ? "border-red-500 bg-red-500/15 text-white" : "border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 text-white"
                     }`}
                     role="status"
                     aria-live="polite"
@@ -1150,7 +1159,7 @@ export function MockExamClient() {
             </button>
             {section < 3 ? (
               <button type="button" onClick={() => changeSection(section + 1)} className="btn btn-primary min-h-[46px]">
-                Next section <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                Next section {isRtl ? <ArrowLeft className="h-4 w-4" aria-hidden="true" /> : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
               </button>
             ) : null}
           </div>

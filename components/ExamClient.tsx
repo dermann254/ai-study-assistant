@@ -54,7 +54,7 @@ export function ExamClient() {
                 onClick={() => setActive(body.name)}
                 aria-pressed={active === body.name}
                 className={`rounded-2xl border-[1.5px] border-white/10 p-3 text-left transition-colors ${
-                  active === body.name ? "bg-[var(--accent)] text-[var(--brand-primary-text)] shadow-hard-sm" : "bg-white/5 hover:bg-black/50"
+                  active === body.name ? "bg-[var(--accent)] text-[var(--brand-primary-text)] shadow-hard-sm" : "bg-white/5 hover:bg-zinc-900/45 backdrop-blur-md border border-white/10"
                 }`}
               >
                 <span className="block text-sm font-bold">{body.name}</span>

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { getLanguage, getTargetLanguageConfig, resolveLanguage, getSkillLabels, getExamBodies, OTHER_LANGUAGE_CODE, isLevel, isTease, type TargetLanguageConfig } from "@/lib/languages";
 import { languageThemeTokens } from "@/lib/theme";
+import { applyLanguageTheme } from "@/lib/languageTheme";
 import { Level, Tease } from "@/lib/types";
 
 import { saveSettings, loadSettingsFromProfile, sessionStore, BRIEF_KEY, QUEUE_KEY, clearSessionChats } from "@/lib/storage";
@@ -236,6 +237,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     root.dataset.targetLanguage = languageRef.code;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.primary);
   }, [targetConfig, languageRef.code]);
+
+  useEffect(() => {
+    applyLanguageTheme(languageRef.code);
+  }, [languageRef.code]);
   const skillLabels = useMemo(() => getSkillLabels(languageRef.code), [languageRef.code]);
   const examBodies = useMemo(() => getExamBodies(languageRef.code), [languageRef.code]);
   const resolveLanguageStable = useCallback(() => languageRef, [languageRef]);

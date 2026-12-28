@@ -869,7 +869,7 @@ export function ListenClient() {
         className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-8"
       >
         {/* Glass hero + studio controls */}
-        <section className="rounded-3xl border border-white/10 bg-black/50 p-5 text-white shadow-2xl backdrop-blur-lg sm:p-7 rise-in-2">
+        <section className="rounded-3xl border border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-5 text-white shadow-2xl backdrop-blur-lg sm:p-7 rise-in-2">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <h1 className="font-display text-3xl uppercase leading-tight tracking-tight sm:text-4xl">

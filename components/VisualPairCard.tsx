@@ -3,9 +3,31 @@
 import { useState } from "react";
 import { useLanguageContext } from "@/lib/language-context";
 import { playNativeSpeech } from "@/lib/speak";
-import { speakText } from "@/lib/speech-client";
-import { Volume2, CheckCircle2, XCircle, RotateCcw, Zap } from "lucide-react";
+import { Volume2, CheckCircle2, XCircle, RotateCcw, Zap, ArrowUpDown, MoveHorizontal, Globe, MapPin, BookOpen, User, Clock, Compass } from "lucide-react";
 import type { VisualGrammarCard } from "@/lib/visual-grammar-pack";
+
+const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  Standing: ArrowUpDown,
+  Lying: MoveHorizontal,
+  Globe: Globe,
+  MapPin: MapPin,
+  BookOpen: BookOpen,
+  User: User,
+  Clock: Clock,
+  Compass: Compass,
+};
+
+function GrammarIcon({ icon }: { icon: string }) {
+  const IconComponent = ICON_MAP[icon];
+  if (IconComponent) {
+    return (
+      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10">
+        <IconComponent className="h-4 w-4 text-zinc-300" />
+      </span>
+    );
+  }
+  return <span className="text-xl" aria-hidden="true">{icon}</span>;
+}
 
 export function VisualPairCard({ card }: { card: VisualGrammarCard }) {
   const { voiceGender, jaVoiceStyle, resolveLanguage } = useLanguageContext();
@@ -51,32 +73,36 @@ export function VisualPairCard({ card }: { card: VisualGrammarCard }) {
   }
 
   function renderColumn(column: typeof card.leftColumn, side: "left" | "right") {
+    const isLeft = side === "left";
+    const columnClasses = isLeft
+      ? "bg-emerald-950/55 backdrop-blur-xl border border-emerald-400/30"
+      : "bg-amber-950/55 backdrop-blur-xl border border-amber-400/30";
+    const headerColor = isLeft ? "text-emerald-300" : "text-[var(--accent-primary)]";
+    const badgeBorder = isLeft ? "border-emerald-400/30" : "border-amber-400/30";
+
     return (
-      <div
-        className="flex-1 rounded-[0.25rem] border-2 border-white/10 p-4"
-        style={{ backgroundColor: column.bgColor }}
-      >
+      <div className={`flex-1 rounded-[0.25rem] border-2 p-4 ${columnClasses}`}>
         <div className="mb-3 flex items-center gap-2">
-          <span className="rounded-[0.2rem] border-2 border-white/10 bg-white/5 px-2 py-0.5 text-xs font-bold uppercase tracking-[0.08em] text-white">
+          <span className={`rounded-[0.2rem] border-2 px-2 py-0.5 text-xs font-bold uppercase tracking-[0.08em] ${badgeBorder} bg-zinc-950/50 ${headerColor}`}>
             {column.badge}
           </span>
         </div>
-        <p className="mb-3 text-xs font-bold uppercase tracking-[0.08em] text-white-soft">{column.ruleHint}</p>
+        <p className={`mb-3 text-xs font-bold uppercase tracking-[0.08em] ${headerColor}`}>{column.ruleHint}</p>
         <div className="space-y-2">
           {column.items.map((item, i) => {
             const key = `${card.id}-${side}-${i}`;
             const speaking = speakingKey === key;
             const articleColor =
-              item.article === "der" ? "text-blue-700" :
-              item.article === "die" ? "text-red-700" :
-              item.article === "das" ? "text-green-700" : "text-white";
+              item.article === "der" ? "text-blue-400" :
+              item.article === "die" ? "text-red-400" :
+              item.article === "das" ? "text-green-400" : "text-zinc-300";
             return (
               <div
                 key={i}
-                className="rounded-[0.25rem] border-2 border-white/10/20 bg-white/5 backdrop-blur-lg/80 p-2.5"
+                className="rounded-[0.25rem] border border-white/10 bg-zinc-950/50 py-2.5 px-3.5"
               >
                 <div className="flex items-start gap-2">
-                  <span className="text-xl" aria-hidden="true">{item.icon}</span>
+                  <GrammarIcon icon={item.icon} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       {item.article ? (
@@ -84,13 +110,13 @@ export function VisualPairCard({ card }: { card: VisualGrammarCard }) {
                       ) : null}
                       <span className="font-bold text-white">{item.term}</span>
                     </div>
-                    <p className="text-xs text-white-soft">{item.translation}</p>
+                    <p className="text-xs text-zinc-300">{item.translation}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleSpeak(item.exampleSentence, key)}
                     aria-label={speaking ? `Stop: ${item.exampleSentence}` : `Play: ${item.exampleSentence}`}
-                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-white/10 transition-colors ${speaking ? "bg-white/5 backdrop-blur-lg text-[var(--accent-text)]" : "bg-white/5 text-white hover:bg-[var(--accent)] hover:text-[var(--brand-primary-text)]"}`}
+                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-white/10 transition-colors ${speaking ? "bg-zinc-950/50 text-[var(--accent-primary)]" : "bg-zinc-950/50 text-white hover:bg-[var(--accent-primary)] hover:text-zinc-950"}`}
                   >
                     <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -102,7 +128,7 @@ export function VisualPairCard({ card }: { card: VisualGrammarCard }) {
                 >
                   {item.exampleSentence}
                 </p>
-                <p className="mt-0.5 text-xs text-white-soft">{item.exampleTranslation}</p>
+                <p className="mt-0.5 text-xs text-zinc-300">{item.exampleTranslation}</p>
               </div>
             );
           })}
@@ -112,13 +138,13 @@ export function VisualPairCard({ card }: { card: VisualGrammarCard }) {
   }
 
   return (
-    <div className="rounded-[0.5rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-4 shadow-hard sm:p-6">
+    <div className="rounded-[0.5rem] border-2 border-white/15 bg-zinc-900/45 backdrop-blur-xl p-4 shadow-hard sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="font-display text-xl uppercase leading-none tracking-tight text-white">{card.title}</h3>
-          <p className="mt-1 text-xs text-white-soft">{card.subtitle}</p>
+          <p className="mt-1 text-xs text-zinc-300">{card.subtitle}</p>
         </div>
-        <span className="rounded-[0.2rem] border border-white/10/30 bg-black/50 px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.08em] text-white-soft">
+        <span className="rounded-[0.2rem] border border-white/15 bg-zinc-950/50 px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.08em] text-zinc-300">
           {card.level}
         </span>
       </div>
@@ -129,12 +155,12 @@ export function VisualPairCard({ card }: { card: VisualGrammarCard }) {
       </div>
 
       {/* 8-Item Quick Drill */}
-      <div className="mt-4 rounded-[0.25rem] border-2 border-dashed border-white/10/40 bg-black/50 p-4">
+      <div className="mt-4 rounded-b-[0.5rem] border-t border-white/10 bg-zinc-950/50 p-4">
         {!drillMode ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-              <span className="text-xs font-bold uppercase tracking-[0.08em] text-white">⚡ 8-Item Quick Drill</span>
+              <Zap className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              <span className="text-xs font-bold uppercase tracking-[0.08em] text-white">8-Item Quick Drill</span>
             </div>
             <button
               type="button"
@@ -147,8 +173,8 @@ export function VisualPairCard({ card }: { card: VisualGrammarCard }) {
         ) : (
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-[0.08em] text-white">⚡ Quick Drill</span>
-              <span className="text-xs font-bold text-white-soft">XP: {xp}</span>
+              <span className="text-xs font-bold uppercase tracking-[0.08em] text-white">Quick Drill</span>
+              <span className="text-xs font-bold text-zinc-300">XP: {xp}</span>
             </div>
             <p
               dir={isArabic ? "rtl" : undefined}
@@ -166,7 +192,7 @@ export function VisualPairCard({ card }: { card: VisualGrammarCard }) {
                     ? drillCorrect
                       ? "border-green-500 bg-green-500/30 text-white"
                       : "border-[#DC2626] bg-[#DC2626]/10 text-white"
-                    : "border-white/10/25 bg-white/5 text-white hover:border-white/10"
+                    : "border-white/15 bg-zinc-950/50 text-white hover:border-white/30"
                 }`}
               >
                 {card.drillLeft}
@@ -182,7 +208,7 @@ export function VisualPairCard({ card }: { card: VisualGrammarCard }) {
                     ? drillCorrect
                       ? "border-green-500 bg-green-500/30 text-white"
                       : "border-[#DC2626] bg-[#DC2626]/10 text-white"
-                    : "border-white/10/25 bg-white/5 text-white hover:border-white/10"
+                    : "border-white/15 bg-zinc-950/50 text-white hover:border-white/30"
                 }`}
               >
                 {card.drillRight}
@@ -198,7 +224,7 @@ export function VisualPairCard({ card }: { card: VisualGrammarCard }) {
                 <button
                   type="button"
                   onClick={resetDrill}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-white-soft hover:text-white"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-zinc-300 hover:text-white"
                 >
                   <RotateCcw className="h-3 w-3" /> Try again
                 </button>

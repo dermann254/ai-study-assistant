@@ -204,7 +204,7 @@ export function ReviewClient({ configured }: { configured: boolean }) {
         ) : null}
 
         {confirming ? (
-          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border-[1.5px] border-white/10 bg-black/50 p-3" role="group" aria-label="Confirm delete">
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border-[1.5px] border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3" role="group" aria-label="Confirm delete">
             <p className="mr-auto text-sm font-semibold">Delete this fix? It will be removed from your saved fixes.</p>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => deleteCard(card.id)}>
               Delete
@@ -293,8 +293,8 @@ export function ReviewClient({ configured }: { configured: boolean }) {
       {!configured ? (
         <div className="mt-6 rounded-2xl border-[1.5px] border-dashed border-white/10 bg-white/5 backdrop-blur-lg p-4 text-sm leading-relaxed text-white/60" role="note">
           <span className="font-semibold text-white">Review sessions need the NVIDIA key.</span> Add{" "}
-          <code className="rounded bg-black/50 px-1 py-0.5 font-mono text-[0.85em]">NVIDIA_API_KEY=nvapi-…</code> to{" "}
-          <code className="rounded bg-black/50 px-1 py-0.5 font-mono text-[0.85em]">.env.local</code> and restart the app. You can
+          <code className="rounded bg-zinc-900/45 backdrop-blur-md border border-white/10 px-1 py-0.5 font-mono text-[0.85em]">NVIDIA_API_KEY=nvapi-…</code> to{" "}
+          <code className="rounded bg-zinc-900/45 backdrop-blur-md border border-white/10 px-1 py-0.5 font-mono text-[0.85em]">.env.local</code> and restart the app. You can
           still browse and delete your saved fixes here.
         </div>
       ) : null}
@@ -318,7 +318,7 @@ export function ReviewClient({ configured }: { configured: boolean }) {
           aria-live="polite"
         >
           <span className="flex-1">{notice}</span>
-          <button type="button" className="rounded p-1 hover:bg-white/5 backdrop-blur-lg/10" onClick={() => setNotice(null)} aria-label="Dismiss notice">
+          <button type="button" className="rounded p-1 hover:bg-white/5 backdrop-blur-lg" onClick={() => setNotice(null)} aria-label="Dismiss notice">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
@@ -400,7 +400,7 @@ export function ReviewClient({ configured }: { configured: boolean }) {
             ) : null}
 
             {due.length === 0 ? (
-              <div className="mt-4 rounded-2xl border-[1.5px] border-dashed border-white/10/40 bg-white/5 backdrop-blur-lg/60 p-4 text-sm leading-relaxed text-white/60">
+              <div className="mt-4 rounded-2xl border-[1.5px] border-dashed border-white/10 bg-white/5 backdrop-blur-lg p-4 text-sm leading-relaxed text-white/60">
                 Have a few spare minutes? <span className="font-semibold text-white">Practice anyway</span> opens your 5 oldest
                 fixes. A correct retry moves each one to its next review step.
               </div>
@@ -427,7 +427,7 @@ export function ReviewClient({ configured }: { configured: boolean }) {
               {recentlySaved.map((card) => (
                 <li
                   key={`recent-${card.id}`}
-                  className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-xl border border-white/10/15 bg-white/5/70 px-3.5 py-2.5 text-sm"
+                  className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm"
                 >
                   <span className="font-semibold">
                     <span className="mark">{card.fix}</span>

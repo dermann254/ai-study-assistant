@@ -54,7 +54,7 @@ export function RegisterCompareCard({ formal, casual, onPlay, isRtl, isJa = fals
                 type="button"
                 onClick={() => void onPlay(casual.target)}
                 aria-label={`Hear: ${casual.target}`}
-                className="shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/10 hover:bg-amber-400 hover:text-zinc-950 transition-colors"
+                className="shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/10 hover:bg-[var(--accent-primary)] hover:text-[var(--accent-foreground)] transition-colors"
               >
                 <Volume2 className="h-4 w-4" aria-hidden="true" />
               </button>

@@ -412,7 +412,7 @@ export function SpeakingExamRoom({
             </button>
           </div>
 
-          <article className="mt-4 rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4">
+          <article className="mt-4 rounded-[0.25rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-4">
             <h3 className="font-display text-lg uppercase tracking-tight text-[var(--text-primary)]">{partData.title}</h3>
             {part === 1 ? (
               <>
@@ -459,7 +459,7 @@ export function SpeakingExamRoom({
             {showPhrases ? (
               <div className="mt-3 flex flex-wrap gap-2 rounded-[0.25rem] border-2 border-white/10 bg-white/5 backdrop-blur-lg p-3">
                 {speaking.usefulPhrases.map((phrase) => (
-                  <span key={phrase} className="rounded-[0.2rem] border border-white/10/30 bg-[var(--brand-accent-soft)] px-2.5 py-1 text-xs font-bold text-[var(--brand-soft-text)]">
+                  <span key={phrase} className="rounded-[0.2rem] border border-white/10 bg-[var(--brand-accent-soft)] px-2.5 py-1 text-xs font-bold text-[var(--brand-soft-text)]">
                     {phrase}
                   </span>
                 ))}
@@ -510,7 +510,7 @@ export function SpeakingExamRoom({
               <h3 className="font-display text-lg uppercase tracking-tight text-[var(--text-primary)]">AI Examiner · Part 1 dialogue</h3>
               <span className="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-white/60">Speak or type your reply</span>
             </div>
-            <div className="mt-3 max-h-64 space-y-2.5 overflow-y-auto rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-3" aria-live="polite">
+            <div className="mt-3 max-h-64 space-y-2.5 overflow-y-auto rounded-[0.25rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3" aria-live="polite">
               {examinerHistory.length === 0 ? (
                 <p className="text-sm text-white/60">
                   Start the dialogue. The AI examiner plays your partner and replies to what you say. Each reply is read aloud.
@@ -664,7 +664,7 @@ export function SpeakingExamRoom({
         <div className="card p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="eyebrow">Record your answer</p>
-            <span className={`rounded-[0.2rem] border px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.1em] ${recording ? "border-[#DC2626] bg-[#DC2626]/10 text-white" : "border-white/10/30 text-white/60"}`}>
+            <span className={`rounded-[0.2rem] border px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.1em] ${recording ? "border-[#DC2626] bg-[#DC2626]/10 text-white" : "border-white/10 text-white/60"}`}>
               {recording ? "Recording" : "Idle"}
             </span>
           </div>

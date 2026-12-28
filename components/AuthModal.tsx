@@ -102,7 +102,7 @@ export function AuthModal() {
   const isProfile = auth.authMode === "profile" && auth.user;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-white/5 backdrop-blur-lg/70 p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-white/5 backdrop-blur-lg p-4" role="dialog" aria-modal="true">
       <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border-2 border-white/10 bg-white/5 backdrop-blur-lg p-5 ">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl uppercase">
@@ -138,7 +138,7 @@ export function AuthModal() {
               {auth.authMode === "signup" ? (
                 <>
                   <input
-                    className="w-full rounded-xl border-2 border-white/10 bg-black/50 px-3 py-2 text-sm"
+                    className="w-full rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-3 py-2 text-sm"
                     placeholder="Display name"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
@@ -146,7 +146,7 @@ export function AuthModal() {
                   <label className="block text-xs font-bold uppercase tracking-[0.12em] text-white-soft">
                     I speak (native language)
                     <select
-                      className="mt-1 w-full rounded-xl border-2 border-white/10 bg-black/50 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-3 py-2 text-sm"
                       value={nativeLanguage}
                       onChange={(e) => setNativeLanguage(e.target.value)}
                     >
@@ -167,7 +167,7 @@ export function AuthModal() {
                             key={code}
                             type="button"
                             className={`flex flex-col items-center gap-1 rounded-xl border-2 px-2 py-2 text-xs font-bold ${
-                              active ? "border-white/10 bg-[var(--brand-primary)] text-[var(--brand-primary-text)]" : "border-white/10/30 bg-black/50 text-white"
+                              active ? "border-white/10 bg-[var(--brand-primary)] text-[var(--brand-primary-text)]" : "border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 text-white"
                             }`}
                             onClick={() => setTargetLanguage(code)}
                           >
@@ -190,7 +190,7 @@ export function AuthModal() {
                             className={`rounded-xl border-2 px-3 py-1.5 text-xs font-bold ${
                               active
                                 ? "border-white/10 bg-[var(--brand-primary)] text-[var(--brand-primary-text)]"
-                                : "border-white/10/30 bg-black/50 text-white"
+                                : "border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 text-white"
                             }`}
                             onClick={() => setTargetLevel(pill.level)}
                           >
@@ -207,7 +207,7 @@ export function AuthModal() {
                 </>
               ) : null}
               <input
-                className="w-full rounded-xl border-2 border-white/10 bg-black/50 px-3 py-2 text-sm"
+                className="w-full rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-3 py-2 text-sm"
                 placeholder="Email"
                 type="email"
                 value={email}
@@ -215,7 +215,7 @@ export function AuthModal() {
                 required
               />
               <input
-                className="w-full rounded-xl border-2 border-white/10 bg-black/50 px-3 py-2 text-sm"
+                className="w-full rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-3 py-2 text-sm"
                 placeholder="Password"
                 type="password"
                 value={password}
@@ -232,7 +232,7 @@ export function AuthModal() {
               </button>
             </form>
 
-            <div className="mt-4 border-t-2 border-white/10/20 pt-3">
+            <div className="mt-4 border-t-2 border-white/10 pt-3">
               <button type="button" className="btn btn-secondary w-full" onClick={handleGuest} disabled={busy}>
                 Continue as Guest
               </button>
@@ -332,14 +332,14 @@ function ProfileForm() {
     <form className="mt-4 space-y-3" onSubmit={save}>
       {fieldLabel("DISPLAY NAME")}
       <input
-        className="w-full rounded-xl border-2 border-white/10 bg-black/50 px-3 py-2 text-sm"
+        className="w-full rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-3 py-2 text-sm"
         value={displayName}
         onChange={(e) => setDisplayName(e.target.value)}
         placeholder="Display name"
       />
       {fieldLabel("BIO")}
       <textarea
-        className="w-full rounded-xl border-2 border-white/10 bg-black/50 px-3 py-2 text-sm"
+        className="w-full rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-3 py-2 text-sm"
         value={bio}
         onChange={(e) => setBio(e.target.value)}
         placeholder="Bio"
@@ -347,7 +347,7 @@ function ProfileForm() {
       />
       {fieldLabel("TARGET LANGUAGE")}
       <select
-        className="w-full rounded-xl border-2 border-white/10 bg-black/50 px-3 py-2 text-sm focus:outline-none"
+        className="w-full rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-3 py-2 text-sm focus:outline-none"
         value={targetLanguage}
         onChange={(e) => {
           const code = e.target.value;
@@ -363,7 +363,7 @@ function ProfileForm() {
       </select>
       {fieldLabel("CEFR LEVEL")}
       <select
-        className="w-full rounded-xl border-2 border-white/10 bg-black/50 px-3 py-2 text-sm focus:outline-none"
+        className="w-full rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-3 py-2 text-sm focus:outline-none"
         value={cefrLevel}
         onChange={(e) => setCefrLevel(e.target.value as Level)}
       >
@@ -375,7 +375,7 @@ function ProfileForm() {
       </select>
       {fieldLabel("NATIVE LANGUAGE")}
       <select
-        className="w-full rounded-xl border-2 border-white/10 bg-black/50 px-3 py-2 text-sm focus:outline-none"
+        className="w-full rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-3 py-2 text-sm focus:outline-none"
         value={nativeLanguage}
         onChange={(e) => setNativeLanguage(e.target.value)}
       >
@@ -389,7 +389,7 @@ function ProfileForm() {
           type="checkbox"
           checked={isPublicProfile}
           onChange={(e) => setIsPublicProfile(e.target.checked)}
-          className="mt-0.5 h-4 w-4 rounded border-white/10 bg-black/50"
+          className="mt-0.5 h-4 w-4 rounded border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10"
         />
         <label htmlFor="profile-public" className="text-sm font-medium text-white cursor-pointer">
           Public Profile

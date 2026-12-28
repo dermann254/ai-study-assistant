@@ -78,7 +78,7 @@ export function ShadowingStudio({ text, language }: Props) {
   const spokenSet = new Set(spokenWords);
 
   return (
-    <div className="mt-3 rounded-xl border-2 border-white/10 bg-black/50 p-3">
+    <div className="mt-3 rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-xs font-bold uppercase">Shadowing</p>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSpeed(1)} aria-pressed={speed === 1}>1.0x</button>

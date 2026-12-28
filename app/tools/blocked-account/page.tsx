@@ -216,7 +216,7 @@ export default function BlockedAccountPage() {
     <>
       <style>{`@media print { body * { visibility: hidden; } #sponsor-print, #sponsor-print * { visibility: visible; } #sponsor-print { position: absolute; left: 0; top: 0; width: 100%; padding: 24px; } .print\\:hidden { display: none !important; } }`}</style>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
+      <main className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-6 sm:px-6 sm:pt-10 lg:px-10">
         <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-[var(--border-panel)] p-5 text-[var(--text-primary)] shadow-hard sm:p-8 lg:p-12">
           <div className="inline-flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--accent-text)]">
             <span className="h-1.5 w-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />

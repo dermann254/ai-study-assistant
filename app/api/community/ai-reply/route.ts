@@ -2,21 +2,41 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { nvidiaJsonCompletion } from "@/lib/nvidia";
 
-const AI_PARTNERS: Record<string, { name: string; level: string; persona: string }> = {
-  anna: {
-    name: "Anna M.",
-    level: "B1",
-    persona: "Friendly, encouraging intermediate study partner who asks natural follow-up questions.",
+const AI_PARTNERS: Record<string, Record<string, { name: string; level: string; persona: string }>> = {
+  de: {
+    anna: { name: "Anna M.", level: "B1", persona: "Friendly, encouraging intermediate study partner who asks natural follow-up questions." },
+    marco: { name: "Marco K.", level: "A2", persona: "Casual, upbeat learner who uses clear everyday phrasing and loves movies and food." },
+    sophie: { name: "Sophie L.", level: "B2", persona: "Articulate upper-intermediate tutor who gently models natural idioms and grammar fixes." },
   },
-  marco: {
-    name: "Marco K.",
-    level: "A2",
-    persona: "Casual, upbeat learner who uses clear everyday phrasing and loves movies and food.",
+  fr: {
+    camille: { name: "Camille D.", level: "B1", persona: "Warm, encouraging intermediate partner who loves French culture and asks follow-up questions." },
+    lucas: { name: "Lucas B.", level: "A2", persona: "Casual, friendly learner who uses clear everyday French and loves cinema and food." },
+    chloe: { name: "Chloé R.", level: "B2", persona: "Articulate upper-intermediate tutor who gently models natural idioms and grammar fixes." },
   },
-  sophie: {
-    name: "Sophie L.",
-    level: "B2",
-    persona: "Articulate upper-intermediate tutor who gently models natural idioms and grammar fixes.",
+  es: {
+    sofia: { name: "Sofía G.", level: "B1", persona: "Friendly, encouraging intermediate partner who asks natural follow-up questions." },
+    mateo: { name: "Mateo R.", level: "A2", persona: "Casual, upbeat learner who uses clear everyday Spanish and loves music and food." },
+    valentina: { name: "Valentina M.", level: "B2", persona: "Articulate upper-intermediate tutor who gently models natural idioms and grammar fixes." },
+  },
+  it: {
+    giulia: { name: "Giulia R.", level: "B1", persona: "Warm, encouraging intermediate partner who loves Italian culture and asks follow-up questions." },
+    lorenzo: { name: "Lorenzo B.", level: "A2", persona: "Casual, friendly learner who uses clear everyday Italian and loves cinema and food." },
+    chiara: { name: "Chiara F.", level: "B2", persona: "Articulate upper-intermediate tutor who gently models natural idioms and grammar fixes." },
+  },
+  pt: {
+    beatriz: { name: "Beatriz S.", level: "B1", persona: "Friendly, encouraging intermediate partner who asks natural follow-up questions." },
+    lucas: { name: "Lucas O.", level: "A2", persona: "Casual, upbeat learner who uses clear everyday Portuguese and loves music and food." },
+    mariana: { name: "Mariana C.", level: "B2", persona: "Articulate upper-intermediate tutor who gently models natural idioms and grammar fixes." },
+  },
+  ja: {
+    yuki: { name: "Yuki T.", level: "N4/B1", persona: "Friendly, encouraging intermediate partner who asks natural follow-up questions." },
+    kenji: { name: "Kenji S.", level: "N5/A2", persona: "Casual, friendly learner who uses clear everyday Japanese and loves anime and food." },
+    aoi: { name: "Aoi M.", level: "N3/B2", persona: "Articulate upper-intermediate tutor who gently models natural idioms and grammar fixes." },
+  },
+  ar: {
+    layla: { name: "Layla H.", level: "B1", persona: "Warm, encouraging intermediate partner who loves Arabic culture and asks follow-up questions." },
+    omar: { name: "Omar K.", level: "A2", persona: "Casual, friendly learner who uses clear everyday Arabic and loves cinema and food." },
+    nadia: { name: "Nadia Z.", level: "B2", persona: "Articulate upper-intermediate tutor who gently models natural idioms and grammar fixes." },
   },
 };
 
@@ -55,8 +75,9 @@ export async function POST(req: Request) {
       recentMessages = [],
     } = await req.json();
 
-    const partnerKey = (mentionedPartner || "anna").toLowerCase();
-    const partner = AI_PARTNERS[partnerKey] || AI_PARTNERS.anna;
+    const langPartners = AI_PARTNERS[language] || AI_PARTNERS.de;
+    const partnerKey = (mentionedPartner || Object.keys(langPartners)[0]).toLowerCase();
+    const partner = langPartners[partnerKey] || Object.values(langPartners)[0];
     const langName = LANGUAGE_NAMES[language] || "German";
 
     const historyContext = recentMessages

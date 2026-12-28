@@ -51,6 +51,7 @@ export default function CheatSheetsPage() {
   const [generateError, setGenerateError] = useState("");
   const [activeSheetId, setActiveSheetId] = useState<string | null>(null);
   const [showVisualPack, setShowVisualPack] = useState(false);
+  const [activeVisualCard, setActiveVisualCard] = useState(0);
   const [quizMode, setQuizMode] = useState(false);
   const [selected, setSelected] = useState<Record<number, string>>({});
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
@@ -58,6 +59,10 @@ export default function CheatSheetsPage() {
 
   const isJapanese = languageCode === "ja";
   const isArabic = languageCode === "ar";
+
+  useEffect(() => {
+    setActiveVisualCard(0);
+  }, [languageCode]);
 
   const sheets = useMemo(
     () => [...(customSheets[languageCode] ?? []), ...getCheatSheets(languageCode)],
@@ -238,7 +243,7 @@ export default function CheatSheetsPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
+      <main className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-6 sm:px-6 sm:pt-10 lg:px-10">
         <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-[var(--border-panel)] p-5 text-[var(--text-secondary)] shadow-hard sm:p-8 lg:p-12">
           <div className="inline-flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--accent-text)]">
             <span className="h-1.5 w-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
@@ -285,7 +290,7 @@ export default function CheatSheetsPage() {
                     className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-[0.25rem] border-2 px-2.5 py-1.5 text-xs font-bold transition-colors ${
                       active
                         ? "border-[var(--brand-border)] bg-[var(--brand-primary)] text-[var(--brand-primary-text)]"
-                        : "border-white/40 bg-white/30 text-[var(--text-secondary)] hover:border-[var(--brand-border)] hover:text-[var(--accent-text)]"
+                        : "border-white/15 bg-zinc-950/55 text-zinc-300 hover:border-[var(--brand-border)] hover:text-[var(--accent-text)] backdrop-blur-xl"
                     }`}
                   >
                     <span aria-hidden="true">{getLanguageFlag(item.code)}</span>
@@ -296,13 +301,23 @@ export default function CheatSheetsPage() {
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Quick topic filters">
             {targetConfig.grammarHighlights.map((highlight) => (
-              <span key={highlight} className="rounded-[0.2rem] border border-[var(--brand-border)]/50 bg-white/40 px-2.5 py-1 text-xs font-bold text-[var(--accent-text)]">
+              <button
+                key={highlight}
+                type="button"
+                onClick={() => {
+                  setQuery(highlight);
+                  const el = document.getElementById("sheets-heading");
+                  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                className="bg-zinc-950/55 hover:bg-[var(--accent-primary)] hover:text-[var(--accent-foreground)] border border-white/15 text-zinc-100 px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all"
+              >
                 {highlight}
-              </span>
+              </button>
             ))}
           </div>
+
         </section>
 
         <section className="mt-8 card rounded-[0.5rem] p-5 text-[var(--text-primary)] sm:p-6" aria-label="Cheat sheet filters and custom generator">
@@ -379,11 +394,31 @@ export default function CheatSheetsPage() {
                 {targetConfig.name} Visual Grammar
               </h2>
             </div>
-            <div className="space-y-6">
-              {getVisualGrammarCards(languageCode).map((card) => (
-                <VisualPairCard key={card.id} card={card} />
-              ))}
-            </div>
+            {getVisualGrammarCards(languageCode).length > 0 ? (
+              <div className="rounded-2xl border border-white/15 bg-zinc-900/45 backdrop-blur-xl p-4 sm:p-6">
+                <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Visual grammar topics">
+                  {getVisualGrammarCards(languageCode).map((card, idx) => (
+                    <button
+                      key={card.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeVisualCard === idx}
+                      onClick={() => setActiveVisualCard(idx)}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all ${
+                        activeVisualCard === idx
+                          ? "bg-[var(--accent-primary)] text-zinc-950 border-[var(--accent-primary)]"
+                          : "bg-zinc-950/55 text-zinc-100 border-white/15 hover:bg-zinc-800/60"
+                      }`}
+                    >
+                      {idx + 1}. {card.title}
+                    </button>
+                  ))}
+                </div>
+                {getVisualGrammarCards(languageCode)[activeVisualCard] ? (
+                  <VisualPairCard card={getVisualGrammarCards(languageCode)[activeVisualCard]} />
+                ) : null}
+              </div>
+            ) : null}
             {getVisualGrammarCards(languageCode).length === 0 ? (
               <p className="mt-4 text-sm text-[var(--text-secondary)]">No visual grammar cards for this language yet.</p>
             ) : null}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, Mic } from "lucide-react";
@@ -11,10 +11,29 @@ import { loadCards, saveSettings, storageAvailable } from "@/lib/storage";
 import { useLanguageContext } from "@/lib/language-context";
 import { saveStoredVoiceGender } from "@/lib/voices";
 import { LEVELS, TEASE_LEVELS, type Level, type Tease } from "@/lib/types";
+import { createRecognizer, isRecognitionSupported } from "@/lib/speech-client";
 
 const ASK_IDEAS = ["Translate", "Explain grammar", "Quiz me", "Role-play", "Check writing", "Study plan"];
 
-export function StartForm({ configured = true }: { configured?: boolean }) {
+const CHIP_PROMPTS: Record<string, (lang: string, level: string) => string> = {
+  "Translate": (lang, level) => `Translate a sentence into ${lang}`,
+  "Explain grammar": (lang, level) => `Explain a grammar rule in ${lang} at ${level} level`,
+  "Quiz me": (lang, level) => `Quiz me on ${lang} vocabulary at ${level} level`,
+  "Role-play": (lang, level) => `Role-play a scene in ${lang} at ${level} level`,
+  "Check writing": (lang, level) => `Check my writing in ${lang}`,
+  "Study plan": (lang, level) => `Create a study plan for ${lang} at ${level} level`,
+};
+
+const CHIP_PLACEHOLDERS: Record<string, (lang: string) => string> = {
+  "Translate": (lang) => `Enter a sentence to translate into ${lang}...`,
+  "Explain grammar": (lang) => `Ask about a grammar rule in ${lang}...`,
+  "Quiz me": (lang) => `Type a topic to quiz on in ${lang}...`,
+  "Role-play": (lang) => `Describe a scene to role-play in ${lang}...`,
+  "Check writing": (lang) => `Paste your writing in ${lang} to check...`,
+  "Study plan": (lang) => `Describe your goals for ${lang}...`,
+};
+
+export function StartForm({ configured = true, scenarioPrompt }: { configured?: boolean; scenarioPrompt?: string | null }) {
   const router = useRouter();
   const {
     languageCode: ctxLanguageCode,
@@ -30,6 +49,13 @@ export function StartForm({ configured = true }: { configured?: boolean }) {
   const [progress, setProgress] = useState({ total: 0, due: 0, strong: 0 });
   const [savingOff, setSavingOff] = useState(false);
   const [quickInput, setQuickInput] = useState("");
+  const [activeChip, setActiveChip] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const recognizerRef = useRef<ReturnType<typeof createRecognizer> | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const resolved = resolveLanguage();
+  const languageName = resolved.name;
 
   useEffect(() => {
     let cancelled = false;
@@ -49,10 +75,17 @@ export function StartForm({ configured = true }: { configured?: boolean }) {
     };
   }, []);
 
+  // Pre-fill quick input when scenarioPrompt changes
+  useEffect(() => {
+    if (scenarioPrompt) {
+      setQuickInput(scenarioPrompt);
+      setActiveChip(null);
+      setTimeout(() => inputRef.current?.focus(), 100);
+    }
+  }, [scenarioPrompt]);
+
   function go(path: string, prompt?: string) {
     const url = prompt ? `${path}?prompt=${encodeURIComponent(prompt)}` : path;
-    // Read the active language and voice gender from the shared context (set by
-    // the top navbar) and persist them right before launching the next page.
     const active = resolveLanguage();
     saveSettings({
       languageCode: active.code === "other" ? ctxLanguageCode : active.code,
@@ -71,11 +104,44 @@ export function StartForm({ configured = true }: { configured?: boolean }) {
     if (!text) return;
     go("/session?mode=free", text);
     setQuickInput("");
+    setActiveChip(null);
   }
+
+  function handleChipClick(chip: string) {
+    const prompt = CHIP_PROMPTS[chip]?.(languageName, level) ?? chip;
+    setActiveChip(chip);
+    setQuickInput(prompt);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  }
+
+  const handleMicClick = useCallback(() => {
+    if (listening) {
+      recognizerRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    if (!isRecognitionSupported()) return;
+    const locale = resolved.locale || "en-US";
+    const recognizer = createRecognizer(locale, {
+      onInterim: (text) => setQuickInput(text),
+      onFinal: (text) => setQuickInput(text),
+      onNotice: () => {},
+      onEnd: () => setListening(false),
+    });
+    if (recognizer) {
+      recognizerRef.current = recognizer;
+      setListening(true);
+      recognizer.start();
+    }
+  }, [listening, resolved.locale]);
+
+  const placeholder = activeChip
+    ? CHIP_PLACEHOLDERS[activeChip]?.(languageName) ?? "Type a request..."
+    : "Type a request...";
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
-      <section className="card min-w-0 border-t-[10px] p-5 sm:p-7 lg:col-span-7 rise-in-1" aria-labelledby="setup-heading">
+      <section className="card min-w-0 border-t-[10px] p-5 sm:p-7 lg:col-span-7 rise-in-1" aria-labelledby="setup-heading" id="setup">
         <p className="eyebrow">Your study desk</p>
         <h2 id="setup-heading" className="mt-3 font-display text-3xl uppercase leading-[0.95] tracking-tight sm:text-4xl">
           Set up today&apos;s practice
@@ -111,10 +177,17 @@ export function StartForm({ configured = true }: { configured?: boolean }) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setTease(teaseOption)}
-                    className={"rounded-2xl border-[1.5px] border-white/10 p-3 text-left transition-colors " + (active ? "bg-[var(--accent)] text-[var(--brand-primary-text)] shadow-hard-sm" : "bg-black/50 hover:bg-black/50")}
+                    className={
+                      "rounded-2xl border-[1.5px] border-white/10 p-3 text-left transition-colors " +
+                      (active ? "bg-[var(--accent-primary)] text-[var(--accent-foreground)] shadow-hard-sm" : "bg-zinc-900/45 backdrop-blur-md border border-white/10 hover:bg-zinc-900/45 backdrop-blur-md border border-white/10")
+                    }
                   >
-                    <span className="block text-sm font-bold">{TEASE_LABELS[teaseOption].name}</span>
-                    <span className="mt-0.5 block text-xs leading-snug text-[var(--text-secondary)]">{TEASE_LABELS[teaseOption].hint}</span>
+                    <span className={`block text-sm font-bold ${active ? "text-[var(--accent-foreground)]" : ""}`}>
+                      {TEASE_LABELS[teaseOption].name}
+                    </span>
+                    <span className={`mt-0.5 block text-xs leading-snug ${active ? "text-[var(--accent-foreground)]" : "text-[var(--text-secondary)]"}`}>
+                      {TEASE_LABELS[teaseOption].hint}
+                    </span>
                   </button>
                 );
               })}
@@ -140,7 +213,7 @@ export function StartForm({ configured = true }: { configured?: boolean }) {
             </button>
           </div>
 
-          <div className="rounded-[0.3rem] border-2 border-white/10 bg-black/50 p-3 shadow-hard-sm sm:p-4" aria-label="Your progress">
+          <div className="rounded-[0.3rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3 shadow-hard-sm sm:p-4" aria-label="Your progress">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold">Your progress</p>
               <Link
@@ -151,15 +224,15 @@ export function StartForm({ configured = true }: { configured?: boolean }) {
               </Link>
             </div>
             <dl className="mt-3 grid grid-cols-3 gap-2">
-              <div className="rounded-xl border-[1.5px] border-white/10 bg-black/50 px-3 py-2">
+              <div className="rounded-xl border-[1.5px] border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-3 py-2">
                 <dt className="mini-label">Due now</dt>
                 <dd className="mt-0.5 font-display text-3xl leading-none">{progress.due}</dd>
               </div>
-              <div className="rounded-xl border-[1.5px] border-white/10 bg-black/50 px-3 py-2">
+              <div className="rounded-xl border-[1.5px] border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-3 py-2">
                 <dt className="mini-label">Saved fixes</dt>
                 <dd className="mt-0.5 font-display text-3xl leading-none">{progress.total}</dd>
               </div>
-              <div className="rounded-xl border-[1.5px] border-white/10 bg-black/50 px-3 py-2">
+              <div className="rounded-xl border-[1.5px] border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-3 py-2">
                 <dt className="mini-label">3+ correct</dt>
                 <dd className="mt-0.5 font-display text-3xl leading-none">{progress.strong}</dd>
               </div>
@@ -202,8 +275,13 @@ export function StartForm({ configured = true }: { configured?: boolean }) {
               <li key={item}>
                 <button
                   type="button"
-                  onClick={() => go("/session?mode=free", item)}
-                  className="rounded-full border border-white/10 bg-[var(--bg-base)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:opacity-80"
+                  onClick={() => handleChipClick(item)}
+                  className={
+                    "rounded-full border border-white/10 px-2.5 py-1 text-xs font-semibold transition-colors " +
+                    (activeChip === item
+                      ? "bg-zinc-950 text-[var(--accent-primary)]"
+                      : "bg-[var(--bg-base)] text-[var(--text-primary)] hover:opacity-80")
+                  }
                 >
                   {item}
                 </button>
@@ -212,11 +290,12 @@ export function StartForm({ configured = true }: { configured?: boolean }) {
           </ul>
           <div className="mt-4 flex gap-2">
             <input
+              ref={inputRef}
               type="text"
               value={quickInput}
               onChange={(event) => setQuickInput(event.target.value)}
               className="flex-1 rounded-[0.3rem] border-2 border-white/10 bg-[var(--bg-base)] px-3 py-2 text-sm text-[var(--text-primary)] min-h-[44px]"
-              placeholder="Type a request..."
+              placeholder={placeholder}
               aria-label="Quick request"
               onKeyDown={(event) => {
                 if (event.key === "Enter") submitQuickRequest();
@@ -232,9 +311,9 @@ export function StartForm({ configured = true }: { configured?: boolean }) {
             </button>
             <button
               type="button"
-              className="btn btn-secondary btn-sm min-h-[44px]"
+              className={`btn btn-secondary btn-sm min-h-[44px] ${listening ? "bg-[#DC2626] text-white" : ""}`}
               aria-label="Speak"
-              onClick={() => go("/session?mode=free", quickInput.trim())}
+              onClick={handleMicClick}
             >
               <Mic className="h-4 w-4" aria-hidden="true" />
             </button>

@@ -141,7 +141,7 @@ export function HistoricBackground() {
       <div className="historic-tools pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-end px-3 print:hidden">
         <div className="pointer-events-auto flex max-w-[min(23rem,calc(100vw-1.5rem))] flex-col items-end gap-2">
           {photo && captionVisible && showCaptionCard ? (
-            <div className="historic-caption flex items-start gap-2 rounded-2xl px-3 py-2 shadow-lg">
+            <div className="historic-caption flex max-w-[260px] items-start gap-2 rounded-2xl px-3 py-2 text-xs opacity-80 shadow-lg transition-opacity hover:opacity-100">
               <Landmark className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="truncate text-xs font-bold" title={photo.title}>

@@ -572,7 +572,7 @@ export function CommunityClient() {
             <div className="flex-1 space-y-3 overflow-auto p-4">
               {messages.length === 0 ? <p className="text-sm text-white/60">No messages yet. Say hello!</p> : null}
               {messages.map((message) => (
-                <div key={message.id} className="rounded-xl border-2 border-white/10 bg-black/50 p-3">
+                <div key={message.id} className="rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-bold">{message.displayName}</p>
                     <button type="button" className="text-xs text-[var(--accent-text)]" onClick={() => translateMessage(message.body)}>
@@ -631,7 +631,7 @@ export function CommunityClient() {
             <ul className="mt-3 space-y-2">
               {allLearners.length === 0 ? <li className="text-xs text-white/60">No learners yet.</li> : null}
               {allLearners.map((learner) => (
-                <li key={learner.id} className="rounded-xl border-2 border-white/10 bg-black/50 p-2 text-xs flex items-start gap-2">
+                <li key={learner.id} className="rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-2 text-xs flex items-start gap-2">
                   <span className={`inline-block w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${learner.isOnline ? "bg-emerald-500 shadow-[0_0_8px_#10b981] animate-pulse" : "bg-red-500 shadow-[0_0_6px_#ef4444]"}`} />
                   <div>
                     <p className="font-bold">{learner.displayName} {learner.isBot ? <span className="text-white/60">· AI Tutor</span> : null}</p>
@@ -647,7 +647,7 @@ export function CommunityClient() {
             <ul className="mt-3 space-y-2">
               {allDecks.length === 0 ? <li className="text-xs text-white/60">No shared decks yet.</li> : null}
               {allDecks.map((deck) => (
-                <li key={deck.id} className="rounded-xl border-2 border-white/10 bg-black/50 p-2 text-xs">
+                <li key={deck.id} className="rounded-xl border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-2 text-xs">
                   <p className="font-bold">{deck.title}</p>
                   <p className="text-white/60">{deck.ownerName} · {deck.cards.length} cards</p>
                   <button type="button" className="btn btn-secondary btn-sm mt-1" onClick={() => startSoloQuiz(deck)}>

@@ -1427,15 +1427,15 @@ function SessionRoom({ initialMode, initialPrompt }: { initialMode: SessionMode;
               Every fix from this chat is saved for review. Come back tomorrow and try them again.
             </p>
             <dl className="mt-6 grid grid-cols-3 gap-2.5 sm:gap-3">
-              <div className="rounded-xl border-[1.5px] border-white/10 bg-black/50 p-3">
+              <div className="rounded-xl border-[1.5px] border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3">
                 <dt className="text-xs font-semibold text-white/60">Turns</dt>
                 <dd className="mt-1 font-display text-3xl font-bold">{turnsCount}</dd>
               </div>
-              <div className="rounded-xl border-[1.5px] border-white/10 bg-black/50 p-3">
+              <div className="rounded-xl border-[1.5px] border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3">
                 <dt className="text-xs font-semibold text-white/60">Fixes</dt>
                 <dd className="mt-1 font-display text-3xl font-bold">{fixesCount}</dd>
               </div>
-              <div className="rounded-xl border-[1.5px] border-white/10 bg-black/50 p-3">
+              <div className="rounded-xl border-[1.5px] border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3">
                 <dt className="text-xs font-semibold text-white/60">Cards saved</dt>
                 <dd className="mt-1 font-display text-3xl font-bold">{cardsSavedCount}</dd>
               </div>

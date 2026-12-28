@@ -52,7 +52,7 @@ function ScoreCard({
         </span>
       </div>
       <p className="mt-1 text-[0.65rem] font-bold uppercase tracking-[0.1em] text-white/60">{english}</p>
-      <div className="mt-3 h-2 w-full overflow-hidden rounded-full border border-white/10 bg-black/50">
+      <div className="mt-3 h-2 w-full overflow-hidden rounded-full border border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10">
         <div className={`h-full ${score >= 15 ? "bg-white/5" : score >= 10 ? "bg-[var(--accent)]" : "bg-[#DC2626]/10"}`} style={{ width: `${pct}%` }} />
       </div>
       <p className="mt-1 text-right text-[0.65rem] font-bold text-white/60">{pct}%</p>
@@ -115,7 +115,7 @@ function CriteriaBlock({ evaluation }: { evaluation: CefrEvaluation }) {
             <p className="text-xs font-bold uppercase tracking-[0.06em] text-white/60">{criterion.name}</p>
             <span className="text-sm font-bold text-white">{criterion.score.toFixed(1)} / 5</span>
           </div>
-          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full border border-white/10 bg-black/50">
+          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full border border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10">
             <div className="h-full bg-[var(--accent)]" style={{ width: `${(criterion.score / 5) * 100}%` }} />
           </div>
           <p className="mt-2 text-xs leading-relaxed text-white/60">{criterion.comment}</p>
@@ -133,7 +133,7 @@ function CorrectionsBlock({ corrections }: { corrections: CefrEvaluation["correc
     <div className="mt-3 space-y-2">
       <p className="text-xs font-bold uppercase tracking-[0.08em] text-white/60">Inline corrections</p>
       {corrections.map((correction, index) => (
-        <div key={index} className="rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-3 text-sm text-white">
+        <div key={index} className="rounded-[0.25rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3 text-sm text-white">
           <p>
             <span className="font-bold text-white line-through">{correction.original}</span>
             <span className="mx-2 text-white/60" aria-hidden="true">→</span>
@@ -242,10 +242,10 @@ export function MockExamReport({
         <p className="eyebrow">Objective review</p>
         <h2 className="mt-2 font-display text-2xl uppercase tracking-tight text-white">Reading &amp; Listening answers</h2>
         <div className="mt-2 flex flex-wrap gap-2 text-xs font-bold uppercase tracking-[0.08em]">
-          <span className="rounded-[0.2rem] border-2 border-white/10 bg-white/5/20 px-2.5 py-1 text-white">
+          <span className="rounded-[0.2rem] border-2 border-white/10 bg-white/5 px-2.5 py-1 text-white">
             Reading: {reading.correct}/{reading.total} correct
           </span>
-          <span className="rounded-[0.2rem] border-2 border-white/10 bg-white/5/20 px-2.5 py-1 text-white">
+          <span className="rounded-[0.2rem] border-2 border-white/10 bg-white/5 px-2.5 py-1 text-white">
             Listening: {listening.correct}/{listening.total} correct
           </span>
         </div>
@@ -257,11 +257,11 @@ export function MockExamReport({
         <p className="eyebrow">AI evaluation · {sectionLabels.writing}</p>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-2xl uppercase tracking-tight text-white">Writing feedback</h2>
-          <span className="rounded-[0.2rem] border-2 border-white/10 bg-black/50 px-2.5 py-1 text-xs font-bold text-white">
+          <span className="rounded-[0.2rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-2.5 py-1 text-xs font-bold text-white">
             {writingWords} words · target {paper.sections.writing.minWords}–{paper.sections.writing.maxWords}
           </span>
         </div>
-        <div className="mt-4 rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4">
+        <div className="mt-4 rounded-[0.25rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-4">
           <p className="text-[0.68rem] font-bold uppercase tracking-[0.08em] text-white/60">Task</p>
           <p className="mt-1 text-sm text-white">{paper.sections.writing.scenario}</p>
           <p className="mt-3 text-[0.68rem] font-bold uppercase tracking-[0.08em] text-white/60">Your answer</p>
@@ -282,11 +282,11 @@ export function MockExamReport({
         <p className="eyebrow">AI evaluation · {sectionLabels.speaking}</p>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-2xl uppercase tracking-tight text-white">Speaking feedback</h2>
-          <span className="rounded-[0.2rem] border-2 border-white/10 bg-black/50 px-2.5 py-1 text-xs font-bold text-white">
+          <span className="rounded-[0.2rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-2.5 py-1 text-xs font-bold text-white">
             {speakingWords} transcript words
           </span>
         </div>
-        <div className="mt-4 rounded-[0.25rem] border-2 border-white/10 bg-black/50 p-4">
+        <div className="mt-4 rounded-[0.25rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-4">
           <p className="text-[0.68rem] font-bold uppercase tracking-[0.08em] text-white/60">Your transcript</p>
           <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-white">
             {answers.speakingTranscript.trim() || "No transcript was recorded."}

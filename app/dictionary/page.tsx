@@ -10,7 +10,7 @@ import { getDictionarySeed, getDictionarySeedByCategory, DICTIONARY_CATEGORIES }
 import { playNativeSpeech } from "@/lib/speak";
 import { loadCards, saveCards } from "@/lib/storage";
 import type { ReviewCard } from "@/lib/types";
-import { Volume2, Search, Plus, BookOpen, LoaderCircle } from "lucide-react";
+import { Volume2, Search, BookOpen, LoaderCircle, Bookmark } from "lucide-react";
 
 const SUPPORTED_LANGUAGES = PRIMARY_LANGUAGES
   .map((code) => LANGUAGES.find((language) => language.code === code))
@@ -42,6 +42,14 @@ export default function DictionaryPage() {
   const [loading, setLoading] = useState(false);
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
   const [savedWords, setSavedWords] = useState<Set<string>>(new Set());
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
   const [allSavedWords, setAllSavedWords] = useState<DictEntry[]>([]);
   const [showSeed, setShowSeed] = useState(true);
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -56,6 +64,16 @@ export default function DictionaryPage() {
     setResults([]);
     setShowSeed(true);
     setCategory("All");
+  }, [languageCode]);
+
+  useEffect(() => {
+    const cards = loadCards();
+    const saved = new Set(
+      cards
+        .filter((c) => c.source === "dictionary" && c.languageCode === languageCode)
+        .map((c) => c.said),
+    );
+    setSavedWords(saved);
   }, [languageCode]);
 
   const search = useCallback(
@@ -172,6 +190,37 @@ export default function DictionaryPage() {
     // saveCards persists to localStorage AND syncs to API (delete+replace)
     saveCards(merged);
     setSavedWords((prev) => new Set(prev).add(entry.headword));
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast("Saved to Review Deck");
+    toastTimerRef.current = setTimeout(() => setToast(null), 3000);
+  }
+
+  async function saveSeedToReview(seed: { headword: string; partOfSpeech: string; cefrLevel: string; grammarBadge: string; definition: string; example: string; exampleTranslation: string }) {
+    if (savedWords.has(seed.headword)) return;
+    const newCard: ReviewCard = {
+      id: `dict_${seed.headword}_${Date.now()}`,
+      languageCode,
+      languageName: targetConfig.name,
+      locale: targetConfig.locale,
+      said: seed.headword,
+      fix: seed.definition,
+      why: seed.example,
+      source: "dictionary",
+      createdAt: Date.now(),
+      dueAt: Date.now(),
+      intervalDays: 1,
+      successes: 0,
+    };
+    const existing = loadCards();
+    const filtered = existing.filter(
+      (c) => !(c.source === "dictionary" && c.languageCode === languageCode && c.said === seed.headword),
+    );
+    const merged = [...filtered, newCard];
+    saveCards(merged);
+    setSavedWords((prev) => new Set(prev).add(seed.headword));
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast("Saved to Review Deck");
+    toastTimerRef.current = setTimeout(() => setToast(null), 3000);
   }
 
   const isArabic = languageCode === "ar";
@@ -222,14 +271,19 @@ export default function DictionaryPage() {
               type="button"
               onClick={() => saveToReview(entry)}
               disabled={savedWords.has(entry.headword)}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[0.25rem] border-2 px-3 py-1.5 text-xs font-bold transition-colors ${
+              aria-label={savedWords.has(entry.headword) ? "Saved to Review Deck" : "Save to Review Deck"}
+              className={`inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-full border-2 transition-colors ${
                 savedWords.has(entry.headword)
-                  ? "border-emerald-600 bg-emerald-500/30 text-[var(--text-primary)]"
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-primary)]"
                   : "border-[var(--border-panel)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:bg-[var(--accent)] hover:text-[var(--brand-primary-text)]"
               }`}
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              {savedWords.has(entry.headword) ? "Saved" : "Save to Review"}
+              <Bookmark
+                className="h-4 w-4"
+                fill={savedWords.has(entry.headword) ? "var(--accent-primary)" : "none"}
+                stroke={savedWords.has(entry.headword) ? "var(--accent-primary)" : "currentColor"}
+                aria-hidden="true"
+              />
             </button>
           </div>
         </div>
@@ -262,7 +316,7 @@ export default function DictionaryPage() {
           <div className="mt-4 space-y-2">
             <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">Examples</p>
             {entry.examples.map((ex, i) => (
-              <div key={i} className="flex items-start justify-between gap-3 rounded-[0.25rem] border-2 border-white/20 bg-[var(--bg-base)] p-3">
+              <div key={i} className="flex items-start justify-between gap-3 rounded-[0.25rem] border-2 border-white/20 bg-[var(--bg-panel)] backdrop-blur-lg p-3">
                 <div className="min-w-0 flex-1">
                   <p
                     dir={isArabic ? "rtl" : undefined}
@@ -298,7 +352,7 @@ export default function DictionaryPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
+      <main className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-6 sm:px-6 sm:pt-10 lg:px-10">
         <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-[var(--border-panel)] p-5 text-[var(--text-primary)] shadow-hard sm:p-8 lg:p-12">
           <div className="inline-flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--accent-text)]">
             <span className="h-1.5 w-1.5 bg-[var(--brand-primary)]" aria-hidden="true" />
@@ -420,14 +474,34 @@ export default function DictionaryPage() {
                       <p className="mt-1 text-xs text-[var(--text-secondary)]">{entry.grammarBadge}</p>
                       <p className="mt-1.5 text-sm text-[var(--text-primary)]">{entry.definition}</p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleSpeak(entry.headword, `seed-${idx}`)}
-                      aria-label={`Play: ${entry.headword}`}
-                      className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-panel)] bg-[var(--bg-panel)] text-[var(--text-primary)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--brand-primary-text)]"
-                    >
-                      <Volume2 className={`h-3.5 w-3.5 ${speakingKey === `seed-${idx}` ? "animate-pulse" : ""}`} aria-hidden="true" />
-                    </button>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSpeak(entry.headword, `seed-${idx}`)}
+                        aria-label={`Play: ${entry.headword}`}
+                        className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-full border-2 border-[var(--border-panel)] bg-[var(--bg-panel)] text-[var(--text-primary)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--brand-primary-text)]"
+                      >
+                        <Volume2 className={`h-3.5 w-3.5 ${speakingKey === `seed-${idx}` ? "animate-pulse" : ""}`} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => saveSeedToReview(entry)}
+                        disabled={savedWords.has(entry.headword)}
+                        aria-label={savedWords.has(entry.headword) ? "Saved to Review Deck" : "Save to Review Deck"}
+                        className={`inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-full border-2 transition-colors ${
+                          savedWords.has(entry.headword)
+                            ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-primary)]"
+                            : "border-[var(--border-panel)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:bg-[var(--accent)] hover:text-[var(--brand-primary-text)]"
+                        }`}
+                      >
+                        <Bookmark
+                          className="h-4 w-4"
+                          fill={savedWords.has(entry.headword) ? "var(--accent-primary)" : "none"}
+                          stroke={savedWords.has(entry.headword) ? "var(--accent-primary)" : "currentColor"}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
                   </div>
                   <div className="mt-2 space-y-1">
                     {entry.collocations.slice(0, 2).map((c, i) => (
@@ -436,7 +510,7 @@ export default function DictionaryPage() {
                       </span>
                     ))}
                   </div>
-                  <div className="mt-2 rounded-[0.25rem] border border-white/20 bg-[var(--bg-base)] p-2">
+                  <div className="mt-2 rounded-[0.25rem] border border-white/20 bg-[var(--bg-panel)] backdrop-blur-lg p-2">
                     <p
                       dir={isArabic ? "rtl" : undefined}
                       lang={isArabic ? "ar" : isJapanese ? "ja" : languageCode}
@@ -470,6 +544,11 @@ export default function DictionaryPage() {
             <p className="mt-2 text-sm text-[var(--text-secondary)]">Try a different word or phrase.</p>
           </div>
         ) : null}
+      {toast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-zinc-900/90 backdrop-blur-xl border border-white/15 shadow-lg text-sm font-medium text-white transition-all">
+          {toast}
+        </div>
+      )}
       </main>
     </>
   );

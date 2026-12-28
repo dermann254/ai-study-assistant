@@ -55,7 +55,7 @@ function badgeClass(badge: string): string {
   if (key.includes("ARBEITSBUCH") || key.includes("ÜBUNGSBUCH")) return "bg-white/5";
   if (key.includes("ÜBUNGEN")) return "bg-[var(--brand-secondary)] text-[var(--brand-secondary-text)]";
   if (key.includes("AUDIO")) return "bg-[var(--accent)] text-[var(--brand-primary-text)]";
-  if (key.includes("LEHRER")) return "bg-black/50";
+  if (key.includes("LEHRER")) return "bg-zinc-900/45 backdrop-blur-md border border-white/10";
   if (key.includes("GRAMMATIK")) return "bg-white/5 backdrop-blur-lg text-[var(--accent-text)]";
   return "bg-white/5";
 }
@@ -579,7 +579,7 @@ export function CourseReader({
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         {/* Left pane: PDF viewer, page/chapter navigation and audio */}
         <section className="card flex min-w-0 flex-col overflow-hidden" aria-label="Course PDF reader">
-          <div className="flex flex-wrap items-center gap-2 border-b-2 border-white/10 bg-black/50/60 p-3">
+          <div className="flex flex-wrap items-center gap-2 border-b-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3">
             <button
               type="button"
               className="icon-btn"
@@ -725,7 +725,7 @@ export function CourseReader({
                             Your browser cannot play this audio track.
                           </audio>
                         ) : (
-                          <p className="rounded-[0.25rem] border border-white/10/30 bg-black/50 px-3 py-2 text-xs leading-relaxed text-white/60">
+                          <p className="rounded-[0.25rem] border border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-3 py-2 text-xs leading-relaxed text-white/60">
                             {audioFolder ?? "This audio folder"} contains {currentTrack.ext.toUpperCase()} files.
                             Browsers cannot play WMA directly. Use an MP3 workbook audio folder, or open this WMA file on your computer.
                           </p>
@@ -785,9 +785,9 @@ export function CourseReader({
                   Text pages open fast. Scanned pages are rendered one page at a time and read with AI OCR on demand.
                 </p>
                 <div className="space-y-2" aria-hidden="true">
-                  <div className="h-4 w-3/4 animate-pulse rounded bg-black/50" />
-                  <div className="h-4 w-full animate-pulse rounded bg-black/50" />
-                  <div className="h-20 w-full animate-pulse rounded bg-black/50" />
+                  <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-900/45 backdrop-blur-md border border-white/10" />
+                  <div className="h-4 w-full animate-pulse rounded bg-zinc-900/45 backdrop-blur-md border border-white/10" />
+                  <div className="h-20 w-full animate-pulse rounded bg-zinc-900/45 backdrop-blur-md border border-white/10" />
                 </div>
               </div>
             ) : guideError ? (
@@ -816,7 +816,7 @@ export function CourseReader({
                           ? "Scanned page"
                           : "Page text"}
                   </span>
-                  {!configured ? <span className="tag bg-black/50">AI key missing</span> : null}
+                  {!configured ? <span className="tag bg-zinc-900/45 backdrop-blur-md border border-white/10">AI key missing</span> : null}
                 </div>
 
                 <div>
@@ -865,7 +865,7 @@ export function CourseReader({
                       {guide.vocabulary.map((item, index) => (
                         <li
                           key={`${index}-${item.german.slice(0, 20)}`}
-                          className="rounded-[0.25rem] border border-white/10/20 bg-black/50 px-2.5 py-1.5 text-xs leading-relaxed"
+                          className="rounded-[0.25rem] border border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 px-2.5 py-1.5 text-xs leading-relaxed"
                         >
                           <span className="font-semibold">{item.german}</span>
                           <span className="text-white/60"> — {item.english}</span>
@@ -891,7 +891,7 @@ export function CourseReader({
 
                 {guide?.examFocus &&
                 ((guide.examFocus.memorize?.length ?? 0) > 0 || (guide.examFocus.skim?.length ?? 0) > 0) ? (
-                  <div className="rounded-[0.35rem] border-[1.5px] border-white/10 bg-black/50 p-3">
+                  <div className="rounded-[0.35rem] border-[1.5px] border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3">
                     <p className="mini-label flex items-center gap-1.5">
                       <Target className="h-3.5 w-3.5" aria-hidden="true" />
                       Exam / practical focus
@@ -925,7 +925,7 @@ export function CourseReader({
                 {(!guide?.keyTakeaways || guide.keyTakeaways.length === 0) && pageText ? (
                   <div>
                     <p className="mini-label">Page text excerpt</p>
-                    <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-[0.3rem] border border-white/10/20 bg-black/50 p-3 text-xs leading-relaxed">
+                    <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-[0.3rem] border border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3 text-xs leading-relaxed">
                       {pageText.slice(0, 1800)}
                     </p>
                   </div>
@@ -952,7 +952,7 @@ export function CourseReader({
                       ))}
                     </div>
                     {trackPlaying && (trackAudioUrl || trackBadge) ? (
-                      <div className="mt-3 space-y-2 rounded-[0.25rem] border border-white/10/20 bg-white/5 backdrop-blur-lg p-2">
+                      <div className="mt-3 space-y-2 rounded-[0.25rem] border border-white/10 bg-white/5 backdrop-blur-lg p-2">
                         {trackBadge ? (
                           <span className="tag text-xs">{trackBadge}</span>
                         ) : null}
@@ -989,7 +989,7 @@ export function CourseReader({
                           </button>
                         ) : null}
                         {trackTranscriptOpen && trackTranscript ? (
-                          <p className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap rounded-[0.25rem] border border-white/10/20 bg-black/50 p-2 text-xs leading-relaxed">
+                          <p className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap rounded-[0.25rem] border border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-2 text-xs leading-relaxed">
                             {trackTranscript}
                           </p>
                         ) : null}
@@ -1064,12 +1064,12 @@ export function CourseReader({
                                   const isChosen = selected === optionIndex;
                                   const isRight = optionIndex === question.answerIndex;
                                   const classes = !answered
-                                    ? "border-white/10/25 bg-black/50 hover:bg-[var(--accent)] hover:text-[var(--brand-primary-text)]"
+                                    ? "border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 hover:bg-[var(--accent)] hover:text-[var(--brand-primary-text)]"
                                     : isRight
                                       ? "border-green-500 bg-white/5"
                                       : isChosen
                                         ? "border-red-500 bg-[#DC2626]/15"
-                                        : "border-white/10/15 bg-black/50 opacity-70";
+                                        : "border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 opacity-70";
                                   return (
                                     <button
                                       key={`${optionIndex}-${option.slice(0, 20)}`}
@@ -1210,7 +1210,7 @@ export function CourseReader({
                 ) : null}
 
                 {needsOcr && !pageText ? (
-                  <div className="rounded-[0.35rem] border-[1.5px] border-dashed border-white/10 bg-black/50 p-3 text-xs leading-relaxed">
+                  <div className="rounded-[0.35rem] border-[1.5px] border-dashed border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3 text-xs leading-relaxed">
                     This page is a scanned image and could not be read yet. The PDF is still shown on the left.
                     <button
                       type="button"

@@ -110,7 +110,7 @@ export default function ProgressPage() {
     return (
       <>
         <SiteHeader />
-        <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10 lg:pt-10">
+        <main className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-6 sm:px-6 sm:pt-10 lg:px-10 lg:pt-10">
           <p className="text-[var(--text-secondary)]">Loading progress…</p>
         </main>
       </>
@@ -129,7 +129,7 @@ export default function ProgressPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10 lg:pt-10">
+      <main className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-6 sm:px-6 sm:pt-10 lg:px-10 lg:pt-10">
         <section className="hero-dark relative overflow-hidden rounded-[0.5rem] border-2 border-[var(--border-panel)] p-5 text-[var(--text-secondary)] shadow-hard sm:p-8 lg:p-12">
           <div className="flex items-center gap-2 rounded-[0.2rem] border border-[var(--brand-border)]/70 px-2.5 py-1 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-[var(--accent-text)] inline-flex">
             <span className="h-1.5 w-1.5 bg-[var(--brand-primary)]" aria-hidden="true" /> Your progress

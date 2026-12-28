@@ -390,7 +390,7 @@ export function SprechenClient() {
             </div>
 
             {scene ? (
-              <div className="mt-3 rounded-[0.3rem] border-2 border-white/10 bg-black/50 p-4">
+              <div className="mt-3 rounded-[0.3rem] border-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-4">
                 <p className="mini-label">Scene</p>
                 <p className="mt-1 text-sm">{scene}</p>
                 {characters.length > 0 ? (
@@ -444,7 +444,7 @@ export function SprechenClient() {
                   <div className="flex items-start gap-2">
                     {/* Tutor badge */}
                     <span
-                      className="rounded bg-black/50/50 px-2.5 py-0.5 text-xs font-medium text-white/60"
+                      className="rounded bg-zinc-900/45 backdrop-blur-md border border-white/10 px-2.5 py-0.5 text-xs font-medium text-white/60"
                     >
                       {showEnglish ? "Tutor (EN)" : "Tutor"}
                     </span>
@@ -478,7 +478,7 @@ export function SprechenClient() {
                     {t.corrections.map((c, ci) => (
                       <div
                         key={ci}
-                        className="rounded-lg border border-white/10/20 bg-black/50 p-2 text-xs"
+                        className="rounded-lg border border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-2 text-xs"
                       >
                         <span className="font-semibold text-white">You said:</span> {c.said}
                         <span className="font-semibold text-emerald-400"> →</span> {c.fix}
@@ -498,7 +498,7 @@ export function SprechenClient() {
             ) : null}
           </div>
 
-          <div className="space-y-2.5 border-t-2 border-white/10 bg-black/50 p-3">
+          <div className="space-y-2.5 border-t-2 border-white/10 bg-zinc-900/45 backdrop-blur-md border border-white/10 p-3">
           {/* Talk button + text input */}
           <div className="flex items-center gap-2">
             <button

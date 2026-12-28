@@ -19,7 +19,7 @@
     --brand-accent-soft: #1A1A00;
     --brand-border: #FFD60A;
     --accent: var(--brand-primary);
-    --accent-text: #FACC15;
+    --accent-text: var(--accent-primary);
     --brand-secondary-text: #FFFFFF;
     --brand-soft-text: #111111;
     --bg-base: #0A0A0A;
@@ -87,11 +87,15 @@ body {
 
 @layer components {
   .hero-dark {
-    background-color: var(--bg-base);
+    background-color: rgba(24, 24, 27, 0.45);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
     background-image:
-      radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px),
+      radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
       linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, transparent) 0%, transparent 45%);
     background-size: 20px 20px, 100% 100%;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
   }
 
   .card {
@@ -583,7 +587,7 @@ body.has-mini-player {
 .app-shell { position: relative; isolation: isolate; min-height: 100vh; }
 .historic-backdrop { pointer-events: none; position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--bg-base); }
 .historic-image { position: absolute; inset: 0; background-size: cover; background-position: center; filter: none; }
-.historic-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6, 10, 18, .52), rgba(6, 10, 18, .72)); }
+.historic-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .45); }
 .historic-caption { background: #111827; color: var(--text-primary); border: 1px solid var(--border-panel); }
 .historic-caption button { color: var(--text-secondary); }
 .historic-caption button:hover { background: var(--bg-panel-hover); color: var(--text-primary); }
