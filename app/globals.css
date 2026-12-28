@@ -533,6 +533,15 @@ body.has-mini-player {
   }
 }
 
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
 .historic-photo {
   animation: historic-fade 1.2s ease both;
 }

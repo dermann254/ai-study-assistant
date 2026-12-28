@@ -131,7 +131,7 @@ export function SiteHeader() {
   }
 
   const linkBase =
-    "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[0.25rem] border-2 px-2.5 py-2 text-[0.68rem] font-bold uppercase tracking-[0.06em] transition-colors min-h-[42px] xl:text-[0.72rem]";
+    "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[0.25rem] border-2 px-2.5 py-2 text-[0.68rem] font-bold uppercase tracking-[0.06em] transition-all duration-200 min-h-[42px] xl:text-[0.72rem] hover:scale-105 hover:shadow-[0_0_12px_rgba(255,214,10,0.3)]";
   const linkIdle = "border-transparent text-[var(--text-secondary)] hover:border-white/10/60 hover:text-[var(--accent-text)]";
   const linkActive = "border-[var(--accent)] bg-[var(--accent)] text-[var(--brand-primary-text)] shadow-[3px_3px_0_0_var(--bg-base)]";
 
@@ -215,13 +215,14 @@ export function SiteHeader() {
   );
 
   return (
-    <header ref={navRef} className="sticky top-0 z-50 border-b-2 border-white/10 bg-white/5 backdrop-blur-lg text-[var(--text-primary)]">
+    <header ref={navRef} className="sticky top-0 z-50 border-b-2 border-white/10 bg-white/5 backdrop-blur-lg text-[var(--text-primary)] shadow-[0_4px_30px_rgba(0,0,0,0.3)] transition-all duration-300">
       <div className="mx-auto flex min-h-[4.25rem] w-full max-w-7xl items-center justify-between gap-4 px-4 py-2.5">
         {/* Left slot: brand + target language switcher pill */}
         <div className="flex shrink-0 items-center gap-2">
           <Link href="/" className="flex shrink-0 items-center gap-2 rounded-sm" aria-label="Say It Again — home">
-            <span className="logo-mark" aria-hidden="true">
+            <span className="logo-mark relative" aria-hidden="true">
               S
+              <span className="absolute inset-0 rounded-full bg-[var(--accent)] opacity-20 blur-md animate-pulse" />
             </span>
             <span className="whitespace-nowrap font-display text-sm uppercase tracking-tight text-[var(--text-primary)] lg:text-base xl:text-lg">
               Say It Again
@@ -363,7 +364,9 @@ export function SiteHeader() {
           </button>
         </div>
       </div>
-      <div className="h-1 bg-[var(--accent)]" aria-hidden="true" />
+      <div className="h-1 bg-[var(--accent)] relative overflow-hidden" aria-hidden="true">
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-[shimmer_2s_ease-in-out_infinite]" />
+      </div>
 
       {/* Mobile drawer */}
       {open ? (

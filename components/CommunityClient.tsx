@@ -12,23 +12,31 @@ interface Message {
   createdAt: string;
 }
 
-// Deduplicate messages by id and collapse identical consecutive {sender, body} within 3s
+// Deduplicate messages by id and collapse identical {sender, body} within 10s
 function dedupeMessages(msgs: Message[]): Message[] {
-  const seen = new Set<string>();
+  const seenIds = new Set<string>();
+  const seenContent = new Set<string>();
   const result: Message[] = [];
   for (const m of msgs) {
-    if (seen.has(m.id)) continue;
-    seen.add(m.id);
-    // Collapse identical consecutive sender+body within 3 seconds
+    if (seenIds.has(m.id)) continue;
+    seenIds.add(m.id);
+    // Collapse identical sender+body within 10 seconds (handles optimistic + DB duplicates)
+    const contentKey = `${m.displayName}::${m.body}`;
     const last = result[result.length - 1];
     if (
       last &&
       last.displayName === m.displayName &&
       last.body === m.body &&
-      Math.abs(new Date(m.createdAt).getTime() - new Date(last.createdAt).getTime()) < 3000
+      Math.abs(new Date(m.createdAt).getTime() - new Date(last.createdAt).getTime()) < 10000
     ) {
       continue;
     }
+    // Also dedupe by content if seen recently (within 10s)
+    if (seenContent.has(contentKey)) {
+      const recent = result.find((r) => r.displayName === m.displayName && r.body === m.body && Math.abs(new Date(m.createdAt).getTime() - new Date(r.createdAt).getTime()) < 10000);
+      if (recent) continue;
+    }
+    seenContent.add(contentKey);
     result.push(m);
   }
   return result;
